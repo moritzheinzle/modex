@@ -1,0 +1,37 @@
+// Modex Theme: Paper Editorial (Crisp Light)
+overview {
+    zoom 0.55
+    backdrop-color "#ECE8DF"
+}
+
+layout {
+    gaps 10
+    background-color "#ECE8DF"
+    border {
+        on
+        width 1
+        active-color "#1A19172E"
+        inactive-color "#1A191714"
+    }
+    focus-ring {
+        off
+    }
+    shadow {
+        on
+        softness 22
+        spread 2
+        offset x=0 y=6
+        color "#1A191722"
+    }
+}
+
+window-rule {
+    geometry-corner-radius 13
+    clip-to-geometry true
+    opacity 0.99
+}
+
+window-rule {
+    match is-active=false
+    opacity 0.95
+}

@@ -1,0 +1,27 @@
+//
+// Modex Niri Shell Configuration Snippet
+// Modular KDL configuration for spawning Quickshell and window manager keybinds.
+//
+
+// Startup applications
+spawn-at-startup "qs" "-c" "modex"
+
+// Keybindings configuration block for Niri
+// Place these bindings inside your main niri config.kdl `binds { ... }` block.
+
+binds {
+    // Notch / Gemini Assistant Canvas (Mod+Space)
+    Mod+Space { spawn "/home/mo/modex/scripts/modex-ctl" "assistant"; }
+
+    // Toggle Calendar / Quick Controls (Mod+C)
+    Mod+C { spawn "/home/mo/modex/scripts/modex-ctl" "calendar"; }
+
+    // Cycle Theme (Mod+Shift+T)
+    Mod+Shift+T { spawn "/home/mo/modex/scripts/modex-ctl" "theme" "cycle"; }
+
+    // Cycle Layout Mode (Mod+Shift+L)
+    Mod+Shift+L { spawn "/home/mo/modex/scripts/modex-ctl" "layout" "cycle"; }
+
+    // Dismiss any Modex overlay. Never bind bare Escape here: niri would take it from every app.
+    Mod+Backspace { spawn "/home/mo/modex/scripts/modex-ctl" "dismiss"; }
+}

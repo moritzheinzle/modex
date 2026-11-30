@@ -1,0 +1,33 @@
+// Modex Theme: Midnight Ink (Ultra-Deep Charcoal OLED)
+overview {
+    zoom 0.55
+    backdrop-color "#000000"
+}
+
+layout {
+    gaps 8
+    background-color "#000000"
+    border {
+        on
+        width 1
+        active-color "#E5E5EA30"
+        inactive-color "#FFFFFF0A"
+    }
+    focus-ring {
+        off
+    }
+    shadow {
+        off
+    }
+}
+
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+    opacity 0.99
+}
+
+window-rule {
+    match is-active=false
+    opacity 0.94
+}

@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+#
+# modex-ctl: Clean CLI wrapper around Quickshell IPC for Modex
+#
+
+set -euo pipefail
+
+usage() {
+    cat <<EOF
+Usage: modex-ctl <command> [args]
+
+Commands:
+  theme <apple|glass|paper|oled|cycle>
+  layout <open|continuous|magnetic|cycle>
+  calendar | media | dismiss
+  assistant [prompt]
+  assistant-state <ready|listening|thinking|responding> [text]
+  custom <title> [subtitle] [icon] [durationMs]
+EOF
+    exit 1
+}
+
+if [ $# -eq 0 ]; then
+    usage
+fi
+
+CMD="$1"
+shift
+
+ipc_call() {
+    qs -c modex ipc call modex "$@" 2>/dev/null || true
+}
+
+case "$CMD" in
+    theme)
+        THEME="${1:-}"
+        if [ -z "$THEME" ]; then
+            echo "Error: theme requires <apple|glass|paper|oled|cycle>"
+            exit 1
+        fi
+        if [ "$THEME" = "cycle" ]; then
+            ipc_call cycleTheme
+        else
+            ipc_call setTheme "$THEME"
+        fi
+        ;;
+
+    layout)
+        LAYOUT="${1:-}"
+        if [ -z "$LAYOUT" ]; then
+            echo "Error: layout requires <open|continuous|magnetic|cycle>"
+            exit 1
+        fi
+        if [ "$LAYOUT" = "cycle" ]; then
+            ipc_call cycleLayout
+        else
+            ipc_call setLayout "$LAYOUT"
+        fi
+        ;;
+
+    calendar)
+        ipc_call toggleCalendar
+        ;;
+
+    spotlight)
+        ipc_call toggleSpotlight
+        ;;
+
+    focus)
+        ipc_call toggleFocus
+        ;;
+
+    media)
+        ipc_call toggleMedia
+        ;;
+
+    dismiss)
+        ipc_call dismiss
+        ;;
+
+    assistant)
+        PROMPT="${1:-}"
+        ipc_call openAssistant "$PROMPT"
+        if [ -n "$PROMPT" ]; then
+            HOOK_SCRIPT="$HOME/.config/modex/assistant-hook"
+            if [ -x "$HOOK_SCRIPT" ]; then
+                "$HOOK_SCRIPT" "$PROMPT" &
+            fi
+        fi
+        ;;
+
+    assistant-state)
+        STATE="${1:-ready}"
+        TEXT="${2:-}"
+        ipc_call setAssistantState "$STATE" "$TEXT"
+        ;;
+
+    assistant-hook-exec)
+        PROMPT="${1:-}"
+        HOOK_SCRIPT="$HOME/.config/modex/assistant-hook"
+        if [ -x "$HOOK_SCRIPT" ]; then
+            "$HOOK_SCRIPT" "$PROMPT"
+        else
+            sleep 1
+            ipc_call setAssistantResponse "Gemini API received: '$PROMPT'. (Configure ~/.config/modex/assistant-hook for live AI integration)"
+            ipc_call setAssistantState "responding"
+        fi
+        ;;
+
+    custom)
+        TITLE="${1:-Notification}"
+        SUBTITLE="${2:-}"
+        ICON="${3:-✦}"
+        DURATION="${4:-3000}"
+        ipc_call showCustom "$TITLE" "$SUBTITLE" "$ICON" "$DURATION"
+        ;;
+
+    *)
+        echo "Unknown command: $CMD"
+        usage
+        ;;
+esac

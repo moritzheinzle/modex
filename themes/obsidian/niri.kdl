@@ -1,0 +1,42 @@
+// Modex Theme: Obsidian Black (Default — Pure Black, Zero Blue Ring)
+overview {
+    zoom 0.55
+    backdrop-color "#000000"
+}
+
+layout {
+    gaps 10
+    background-color "#000000"
+    border {
+        on
+        width 1
+        active-color "#FFFFFF26"
+        inactive-color "#FFFFFF0C"
+    }
+    focus-ring {
+        off
+    }
+    shadow {
+        on
+        softness 32
+        spread 4
+        offset x=0 y=8
+        color "#000000CC"
+    }
+}
+
+window-rule {
+    geometry-corner-radius 14
+    clip-to-geometry true
+    opacity 0.98
+}
+
+window-rule {
+    match is-active=false
+    opacity 0.94
+}
+
+window-rule {
+    match app-id=r#"^(Alacritty|com\.mitchellh\.ghostty|kitty|org\.wezfurlong\.wezterm)$"#
+    opacity 0.92
+}

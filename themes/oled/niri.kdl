@@ -1,0 +1,24 @@
+// Modex Theme: OLED Monochrome
+layout {
+    gaps 8
+    border {
+        on
+        width 1
+        active-color "#FFFFFF38"
+        inactive-color "#FFFFFF14"
+    }
+    focus-ring {
+        width 1
+        active-color "#FFFFFF"
+        inactive-color "#262626"
+        urgent-color "#FACC15"
+    }
+    shadow {
+        off
+    }
+}
+
+window-rule {
+    geometry-corner-radius 10
+    clip-to-geometry true
+}

@@ -1,0 +1,6 @@
+singleton WallpaperService WallpaperService.qml
+singleton NiriService NiriService.qml
+singleton SystemStats SystemStats.qml
+singleton NotificationService NotificationService.qml
+singleton MediaService MediaService.qml
+ModexIpc ModexIpc.qml
