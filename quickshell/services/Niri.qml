@@ -15,6 +15,7 @@ Singleton {
     readonly property var focusedWindow: { for (const w of windows) if (w.is_focused) return w; return null; }
     readonly property string windowTitle: focusedWindow ? (focusedWindow.title || focusedWindow.app_id || "") : ""
     signal workspaceChanged(var ws)
+    onWorkspaceChanged: ws => { if (ws.is_focused) Island.osd("workspace", "", String(ws.idx), -1); }
 
     function wsFor(output) {
         return workspaces.filter(w => w.output === output).sort((a, b) => a.idx - b.idx);

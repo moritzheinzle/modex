@@ -12,12 +12,13 @@ Singleton {
     readonly property real progress: 1 - remaining / (Settings.focusMinutes * 60)
     function toggle() { if (done) reset(); running = !running; }
     function reset() { running = false; done = false; remaining = Settings.focusMinutes * 60; }
-    Connections { target: Settings; function onFocusMinutesChanged() { if (!root.running) root.reset(); } }
+    property int minutes: Settings.focusMinutes
+    onMinutesChanged: if (!running) reset()
     Timer {
         interval: 1000; repeat: true; running: root.running
         onTriggered: {
             root.remaining--;
-            if (root.remaining <= 0) { root.running = false; root.done = true; Ui.flash("", "Focus session done", -1); }
+            if (root.remaining <= 0) { root.running = false; root.done = true; Island.osd("focus", "\uf017", "Focus session done", -1); }
         }
     }
 }

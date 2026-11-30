@@ -45,6 +45,21 @@ class ThemeFiles(unittest.TestCase):
                     self.assertTrue((Path(d) / i / f).is_file())
                 self.assertEqual(json.loads((Path(d) / i / "theme.json").read_text())["id"], i)
 
+    def test_layer_rule_for_blur_themes_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            for i in IDS:
+                self.assertEqual(run(THEME, "apply", i, "--out", Path(d) / i).returncode, 0)
+                kdl = (Path(d) / i / "niri.kdl").read_text()
+                blur = json.loads((ROOT / "themes" / f"{i}.json").read_text())["blur"]
+                self.assertNotIn("blur true", kdl, i)
+                self.assertNotIn("modex-notch", kdl, i)
+                if blur:
+                    self.assertIn('match namespace="^modex-(bar|island|panel)"', kdl, i)
+                    self.assertIn("background-effect { xray false; }", kdl, i)
+                    self.assertEqual(kdl.count("layer-rule"), 1, i)
+                else:
+                    self.assertNotIn("layer-rule", kdl, i)
+
     def test_unknown_id_and_bad_theme_leave_state(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "o"

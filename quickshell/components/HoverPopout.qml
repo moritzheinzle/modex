@@ -6,6 +6,7 @@ Item {
     id: h
     property string popId: ""
     property var screenObj: null
+    property bool interactive: true
     default property alias content: holder.data
     property bool hot: Ui.isOpen(popId, screenObj ? screenObj.name : "")
     signal wheel(int dy)
@@ -14,9 +15,10 @@ Item {
     Item { id: holder; anchors.fill: parent }
     function anchor() { return h.mapToItem(null, h.width / 2, 0).x; }
     HoverHandler {
+        enabled: h.interactive
         cursorShape: Qt.PointingHandCursor
         onHoveredChanged: if (hovered) Ui.hover(h.popId, h.screenObj.name, h.anchor()); else Ui.leave()
     }
-    TapHandler { onTapped: Ui.toggle(h.popId, h.screenObj.name, h.anchor()) }
+    TapHandler { enabled: h.interactive; onTapped: Ui.toggle(h.popId, h.screenObj.name, h.anchor()) }
     WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: e => h.wheel(e.angleDelta.y) }
 }

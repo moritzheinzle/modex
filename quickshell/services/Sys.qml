@@ -55,9 +55,28 @@ Singleton {
     readonly property bool muted: audioReady ? sink.audio.muted : false
     readonly property string sinkName: sink ? (sink.description || sink.name) : ""
     property bool _volInit: false
-    onVolumeChanged: { if (_volInit) Ui.flash(volGlyph, "Volume", muted ? 0 : volume); }
-    onMutedChanged: { if (_volInit) Ui.flash(volGlyph, muted ? "Muted" : "Volume", muted ? 0 : volume); }
+    onVolumeChanged: { if (_volInit) Island.osd("volume", volGlyph, muted ? "Muted" : "Volume", muted ? 0 : volume); }
+    onMutedChanged: { if (_volInit) Island.osd("volume", volGlyph, muted ? "Muted" : "Volume", muted ? 0 : volume); }
     Timer { interval: 1500; running: true; onTriggered: root._volInit = true }
+
+    // --- microphone mute, power and connectivity events (only after start-up has settled)
+    readonly property var source: Pipewire.defaultAudioSource
+    PwObjectTracker { objects: [root.source] }
+    readonly property bool micMuted: source !== null && source.audio !== null ? source.audio.muted : false
+    onMicMutedChanged: { if (_volInit) Island.osd("mic", micMuted ? "\uf131" : "\uf130", micMuted ? "Microphone muted" : "Microphone on", -1); }
+    onChargingChanged: { if (_volInit && hasBattery) Island.osd("power", charging ? "\uf1e6" : "\uf240", charging ? "Plugged in" : "On battery", batteryPct / 100); }
+    property bool lowShown: false
+    onBatteryPctChanged: {
+        if (!_volInit || !hasBattery) return;
+        if (batteryPct <= 15 && !charging && !lowShown) { lowShown = true; Island.osd("power", "\uf243", "Battery low", batteryPct / 100); }
+        else if (batteryPct > 20 || charging) lowShown = false;
+    }
+    onNetUpChanged: { if (_volInit) Island.osd("network", "\uf1eb", netUp ? (netName !== "" ? "Connected to " + netName : "Connected") : "Disconnected", -1); }
+    property int _btCount: 0
+    onBtDevicesChanged: {
+        if (_volInit && btDevices.length !== _btCount) Island.osd("bluetooth", "\uf293", btDevices.length > _btCount ? (btDevices[btDevices.length - 1] || "Bluetooth") + " connected" : "Bluetooth device disconnected", -1);
+        _btCount = btDevices.length;
+    }
     readonly property string volGlyph: muted || volume <= 0 ? "" : volume < 0.5 ? "" : ""
     function setVolume(v) { if (audioReady) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1, v)); } }
     function stepVolume(d) { setVolume(volume + d); }
@@ -76,12 +95,12 @@ Singleton {
         } }
     }
     Process { id: brSet }
-    Timer { id: brDebounce; interval: 60; onTriggered: { brSet.command = ["brightnessctl", "-q", "set", Math.round(root.brightness * 100) + "%"]; brSet.running = true; } }
+    Timer { id: brDebounce; interval: 120; onTriggered: { brSet.command = ["brightnessctl", "-q", "set", Math.round(root.brightness * 100) + "%"]; brSet.running = true; } }
     function setBrightness(v) {
         if (!brightAvail) return;
         brightness = Math.max(0.01, Math.min(1, v));
         brDebounce.restart();
-        Ui.flash("", "Brightness", brightness);
+        Island.osd("brightness", "\uf185", "Brightness", brightness);
     }
     function stepBrightness(d) { setBrightness(brightness + d); }
     Component.onCompleted: readBright()

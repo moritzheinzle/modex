@@ -27,8 +27,8 @@ Singleton {
     readonly property bool light: !!d.light
     readonly property bool blur: !!d.blur
     // Glass keeps a floor so text stays readable on bright wallpapers.
-    readonly property color surface: alpha(floorAlpha(pick("surface"), blur ? 0.6 : 1), Math.min(1, floorAlpha(pick("surface"), blur ? 0.6 : 1).a * Settings.barOpacity))
-    readonly property color panel: alpha(floorAlpha(pick("surface"), blur ? 0.72 : 1), Math.min(1, floorAlpha(pick("surface"), blur ? 0.72 : 1).a * Math.max(0.75, (d.windowOpacity || 1))))
+    readonly property color surface: alpha(floorAlpha(pick("surface"), blur ? 0.74 : 1), Math.min(1, floorAlpha(pick("surface"), blur ? 0.74 : 1).a * Settings.barOpacity))
+    readonly property color panel: alpha(floorAlpha(pick("surface"), blur ? 0.8 : 1), Math.min(1, floorAlpha(pick("surface"), blur ? 0.8 : 1).a * Math.max(0.75, (d.windowOpacity || 1))))
     readonly property color surfaceAlt: pick("surfaceAlt")
     readonly property color text: pick("text")
     readonly property color muted: pick("muted")
@@ -49,6 +49,15 @@ Singleton {
     readonly property bool motion: Settings.animation > 0
     readonly property string font: "Inter"
     readonly property string iconFont: "JetBrainsMono Nerd Font"
+
+    // island geometry and glass look
+    readonly property int islandH: sp(34)
+    readonly property int islandTop: sp(8)
+    readonly property int islandSide: sp(12)
+    readonly property int glassMargin: sp(18)
+    readonly property real glassAmt: blur ? 1 : 0.28
+    readonly property color shadowColor: d.shadow === false ? "transparent" : (light ? "#26000000" : "#66000000")
+    readonly property real springK: 2.4 * Settings.spring
 
     // sizes on a 4 px grid (scaled)
     readonly property int bar: sp(30)

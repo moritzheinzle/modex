@@ -15,7 +15,9 @@ Usage: modex-ctl <command> [args]
 
   theme <id|cycle>      ids: $THEMES
   bar <style|cycle>     styles: $BARS   (alias: layout)
-  calendar | launcher | media | settings | dismiss
+  calendar | launcher | media | settings | hub | dismiss
+  osd <volume|brightness|mic|power|network|bluetooth|workspace|theme|focus> [0..1]
+  state                 island state as "state|output|kbd"
   assistant [prompt]
   custom <title> [subtitle] [icon] [durationMs]
 USAGE
@@ -66,6 +68,13 @@ case "$CMD" in
     media)     ipc_call toggleMedia ;;
     settings)  ipc_call toggleSettings ;;
     dismiss)   ipc_call dismiss ;;
+    hub)       ipc_call toggleHub ;;
+    state)     ipc_call islandState ;;
+    osd)
+        [ $# -ge 1 ] || die "osd needs <kind> [value 0..1]"
+        case "${2:--1}" in -1|0|1|0.*|.[0-9]*) ;; *) die "value must be between 0 and 1" ;; esac
+        ipc_call showOsd "$1" "${2:--1}"
+        ;;
     spotlight) ipc_call toggleSpotlight ;;
     focus)     ipc_call toggleFocus ;;
     assistant) ipc_call toggleAssistant "${1:-}" ;;

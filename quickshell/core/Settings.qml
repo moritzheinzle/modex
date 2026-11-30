@@ -19,6 +19,9 @@ Singleton {
     readonly property var styles: ["tabs", "frame", "islands", "strip", "hairline"]
     readonly property var themeIds: ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper"]
     readonly property var allModules: ["workspaces", "title", "clock", "media", "volume", "brightness", "network", "bluetooth", "battery", "cpu", "ram", "tray", "notifications", "focus", "ai"]
+    readonly property var eventKeys: ["volume", "brightness", "mic", "power", "network", "bluetooth", "workspace", "theme", "focus", "notifications"]
+    readonly property var eventNames: ({ volume: "Volume and mute", brightness: "Brightness", mic: "Microphone mute", power: "Charging and low battery",
+        network: "Wi-Fi", bluetooth: "Bluetooth", workspace: "Workspace change", theme: "Theme change", focus: "Focus timer", notifications: "Notifications" })
     readonly property var allHub: ["calendar", "media", "system", "notifications", "shelf", "ask"]
     readonly property var moduleNames: ({
         workspaces: "Workspaces", title: "Window title", clock: "Clock", media: "Media", volume: "Volume",
@@ -28,7 +31,7 @@ Singleton {
     readonly property var hubNames: ({ calendar: "Calendar", media: "Media", system: "System", notifications: "Notifications", shelf: "Drop shelf", ask: "Ask" })
 
     readonly property var defaults: ({
-        theme: "obsidian", barStyle: "tabs", accent: "", scale: 1, radius: -1, animation: 1,
+        theme: "obsidian", barStyle: "islands", topGap: 10, islandWidth: 150, islandScale: 1, spring: 1, notifSeconds: 5, accent: "", scale: 1, radius: -1, animation: 1,
         clock24: true, showSeconds: false,
         left: ["workspaces", "title"], center: ["clock"],
         right: ["tray", "volume", "network", "battery", "notifications"],
@@ -68,6 +71,14 @@ Singleton {
         const a = (c.ai && typeof c.ai === "object") ? c.ai : {};
         o.ai = { perMinute: Math.round(num(a.perMinute, 1, 600, d.ai.perMinute)), perDay: Math.round(num(a.perDay, 1, 100000, d.ai.perDay)) };
         o.osd = bool(c.osd, d.osd);
+        o.topGap = Math.round(num(c.topGap, 0, 24, d.topGap));
+        o.islandWidth = Math.round(num(c.islandWidth, 100, 260, d.islandWidth));
+        o.islandScale = num(c.islandScale, 0.8, 1.3, d.islandScale);
+        o.spring = num(c.spring, 0.5, 2, d.spring);
+        o.notifSeconds = Math.round(num(c.notifSeconds, 2, 20, d.notifSeconds));
+        const ev = (c.events && typeof c.events === "object") ? c.events : {};
+        o.events = {};
+        for (const k of eventKeys) o.events[k] = bool(ev[k], true);
         o.focusMinutes = Math.round(num(c.focusMinutes, 1, 180, d.focusMinutes));
         return o;
     }
@@ -89,6 +100,14 @@ Singleton {
     readonly property string wallpaper: v.wallpaper
     readonly property var ai: v.ai
     readonly property bool osd: v.osd
+    readonly property int topGap: v.topGap
+    readonly property int islandWidth: v.islandWidth
+    readonly property real islandScale: v.islandScale
+    readonly property real spring: v.spring
+    readonly property int notifSeconds: v.notifSeconds
+    readonly property var events: v.events
+    function eventOn(k) { return osd && events[k] !== false; }
+    function setEvent(k, on) { set("events", Object.assign({}, events, { [k]: on })); }
     readonly property int focusMinutes: v.focusMinutes
 
     function has(id) { return left.indexOf(id) >= 0 || center.indexOf(id) >= 0 || right.indexOf(id) >= 0; }
@@ -104,8 +123,10 @@ Singleton {
 
     function setTheme(id) {
         if (!/^[a-z0-9-]{1,32}$/.test(id)) return;
+        const changed = id !== theme;
         set("theme", id);
         checkScript.running = true;
+        if (changed && loaded) Island.osd("theme", "", id, -1);
     }
     function cycleTheme() { setTheme(themeIds[(themeIds.indexOf(theme) + 1) % themeIds.length]); }
     function setBarStyle(id) { if (styles.indexOf(id) >= 0) set("barStyle", id); }
@@ -126,6 +147,25 @@ Singleton {
         a.splice(i, 1); a.splice(j, 0, id);
         set(w, a);
     }
+    // Drag and drop reorder: put `id` into lane `where` before `beforeId` (or at the end).
+    function moveModule(id, where, beforeId) {
+        if (id === beforeId || allModules.indexOf(id) < 0) return;
+        const c = Object.assign({}, cfg);
+        for (const k of ["left", "center", "right"]) c[k] = v[k].filter(i => i !== id);
+        if (where) {
+            const a = c[where].slice(), i = beforeId ? a.indexOf(beforeId) : -1;
+            if (i >= 0) a.splice(i, 0, id); else a.push(id);
+            c[where] = a;
+        }
+        cfg = c; saveTimer.restart();
+    }
+    function moveHub(id, beforeId) {
+        if (id === beforeId || allHub.indexOf(id) < 0) return;
+        const a = hub.filter(i => i !== id), i = beforeId ? a.indexOf(beforeId) : -1;
+        if (i >= 0) a.splice(i, 0, id); else a.push(id);
+        set("hub", a);
+    }
+    function hubHide(id) { set("hub", hub.filter(i => i !== id)); }
     function hubToggle(id) { set("hub", hubHas(id) ? hub.filter(i => i !== id) : hub.concat([id])); }
     function hubNudge(id, dir) {
         const a = hub.slice(), i = a.indexOf(id), j = i + dir;

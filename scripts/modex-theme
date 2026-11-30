@@ -248,8 +248,11 @@ def render_niri(t: dict) -> str:
         lines += ["    shadow { off; }"]
     lines += ["}", "", "window-rule {", f"    geometry-corner-radius {r}", "    clip-to-geometry true",
               f"    opacity {float(wo):.2f}", "}", "",
-              "// Blur is requested per shape by the shell (BackgroundEffect.blurRegion). A layer-rule would blur",
-              "// the whole transparent surface, which for hover panels is the entire screen."]
+              "// Blur is requested per shape by the shell (BackgroundEffect.blurRegion); a plain layer blur would",
+              "// blur the whole transparent surface. xray false lets those regions blur windows behind them too."]
+    if t["blur"]:
+        lines += ["", "layer-rule {", '    match namespace="^modex-(bar|island|panel)"',
+                  "    background-effect { xray false; }", "}"]
     return "\n".join(lines) + "\n"
 
 

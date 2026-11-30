@@ -31,7 +31,7 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         mask: Region {}
-        WlrLayershell.namespace: "modex-frame"
+        WlrLayershell.namespace: "modex-bar"
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         Shape {

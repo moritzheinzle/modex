@@ -59,13 +59,37 @@ Flickable {
         Title { text: "Clock" }
         Row2 { Label { text: "24 hour"; Layout.fillWidth: true } Toggle { checked: Settings.clock24; onToggled: c => Settings.set("clock24", c) } }
         Row2 { Label { text: "Show seconds"; Layout.fillWidth: true } Toggle { checked: Settings.showSeconds; onToggled: c => Settings.set("showSeconds", c) } }
-        Row2 { Label { text: "Volume and brightness pop-ups"; Layout.fillWidth: true } Toggle { checked: Settings.osd; onToggled: c => Settings.set("osd", c) } }
+        Row2 { Label { text: "Island events (all)"; Layout.fillWidth: true } Toggle { checked: Settings.osd; onToggled: c => Settings.set("osd", c) } }
         Row2 { Label { text: "Focus minutes"; Layout.fillWidth: true }
             IconButton { icon: ""; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Settings.set("focusMinutes", Settings.focusMinutes - 5) }
             Label { text: Settings.focusMinutes; Layout.preferredWidth: Theme.sp(28); horizontalAlignment: Text.AlignHCenter }
             IconButton { icon: ""; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Settings.set("focusMinutes", Settings.focusMinutes + 5) } }
 
+        Title { text: "Island" }
+        Row2 { Label { text: "Top gap"; Layout.preferredWidth: Theme.sp(90) }
+            Slider { Layout.fillWidth: true; from: 0; to: 24; step: 0.04; value: Settings.topGap; onMoved: x => Settings.set("topGap", Math.round(x)) }
+            Label { text: Settings.topGap + " px"; Layout.preferredWidth: Theme.sp(44); horizontalAlignment: Text.AlignRight } }
+        Row2 { Label { text: "Resting width"; Layout.preferredWidth: Theme.sp(90) }
+            Slider { Layout.fillWidth: true; from: 100; to: 260; step: 0.03; value: Settings.islandWidth; onMoved: x => Settings.set("islandWidth", Math.round(x)) }
+            Label { text: Settings.islandWidth; Layout.preferredWidth: Theme.sp(44); horizontalAlignment: Text.AlignRight } }
+        Row2 { Label { text: "Expansion size"; Layout.preferredWidth: Theme.sp(90) }
+            Slider { Layout.fillWidth: true; from: 0.8; to: 1.3; step: 0.02; value: Settings.islandScale; onMoved: x => Settings.set("islandScale", Math.round(x * 100) / 100) }
+            Label { text: Settings.islandScale.toFixed(2); Layout.preferredWidth: Theme.sp(44); horizontalAlignment: Text.AlignRight } }
+        Row2 { Label { text: "Spring strength"; Layout.preferredWidth: Theme.sp(90) }
+            Slider { Layout.fillWidth: true; from: 0.5; to: 2; step: 0.03; value: Settings.spring; onMoved: x => Settings.set("spring", Math.round(x * 100) / 100) }
+            Label { text: Settings.spring.toFixed(2); Layout.preferredWidth: Theme.sp(44); horizontalAlignment: Text.AlignRight } }
+        Row2 { Label { text: "Notification time"; Layout.fillWidth: true }
+            IconButton { icon: "\uf068"; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Settings.set("notifSeconds", Settings.notifSeconds - 1) }
+            Label { text: Settings.notifSeconds + " s"; Layout.preferredWidth: Theme.sp(40); horizontalAlignment: Text.AlignHCenter }
+            IconButton { icon: "\uf067"; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Settings.set("notifSeconds", Settings.notifSeconds + 1) } }
+        Label { text: "Show in the island"; color: Theme.muted; font.pixelSize: Theme.fsSmall }
+        Repeater { model: Settings.eventKeys
+            Row2 { Label { text: Settings.eventNames[modelData]; Layout.fillWidth: true }
+                Toggle { checked: Settings.events[modelData] !== false; onToggled: c => Settings.setEvent(modelData, c) } } }
+
         Title { text: "Bar modules" }
+        Label { text: "Drag a chip onto a lane or another chip. Buttons below do the same."; color: Theme.muted; font.pixelSize: Theme.fsSmall; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        ReorderLanes { Layout.fillWidth: true; kind: "mod" }
         Repeater { model: Settings.allModules
             Row2 {
                 readonly property string where: Settings.placeOf(modelData)
@@ -73,9 +97,10 @@ Flickable {
                 Label { text: Settings.moduleNames[modelData]; Layout.fillWidth: true }
                 IconButton { visible: where !== ""; icon: ""; implicitWidth: Theme.sp(22); implicitHeight: Theme.sp(22); onClicked: Settings.nudge(modelData, -1) }
                 IconButton { visible: where !== ""; icon: ""; implicitWidth: Theme.sp(22); implicitHeight: Theme.sp(22); onClicked: Settings.nudge(modelData, 1) }
-                Seg { options: [{ id: "left", label: "Left" }, { id: "center", label: "Notch" }, { id: "right", label: "Right" }, { id: "", label: "Hidden" }]; current: where; onPicked: id => Settings.place(modelData, id) } } }
+                Seg { options: [{ id: "left", label: "Left" }, { id: "center", label: "Island" }, { id: "right", label: "Right" }, { id: "", label: "Hidden" }]; current: where; onPicked: id => Settings.place(modelData, id) } } }
 
-        Title { text: "Notch hub" }
+        Title { text: "Island hub" }
+        ReorderLanes { Layout.fillWidth: true; kind: "hub" }
         Repeater { model: Settings.allHub
             Row2 {
                 readonly property bool on: Settings.hubHas(modelData)

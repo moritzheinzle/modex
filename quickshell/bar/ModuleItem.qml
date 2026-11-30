@@ -4,12 +4,13 @@ import Quickshell.Services.SystemTray
 import "../core"
 import "../services"
 import "../components"
-// One bar module. Same component for every style and for the notch.
+// One bar module. Same component for every style and for the centre island.
 Item {
     id: m
     required property string modId
     property var screenObj
     property bool compact: false
+    property bool plain: false      // inside the centre island: no hover popouts of its own
     readonly property bool avail: modId === "battery" ? Sys.hasBattery : modId === "brightness" ? Sys.brightAvail : true
     visible: avail
     height: Theme.bar
@@ -41,7 +42,7 @@ Item {
         return { g: "", t: "", c: Theme.text };
     }
     property real wheelAcc: 0
-    function onWheel(dy) {
+    function doWheel(dy) {
         switch (modId) {
         case "volume": Sys.stepVolume(dy > 0 ? 0.03 : -0.03); break;
         case "brightness": Sys.stepBrightness(dy > 0 ? 0.05 : -0.05); break;
@@ -62,9 +63,9 @@ Item {
     Component {
         id: genericC
         HoverPopout {
-            popId: m.modId === "__gear" ? "settings" : m.modId; screenObj: m.screenObj
+            popId: m.modId === "__gear" ? "settings" : m.modId; screenObj: m.screenObj; interactive: !m.plain
             implicitWidth: row.implicitWidth + Theme.sp(m.modId === "clock" ? 8 : 6) * 2
-            onWheel: dy => m.onWheel(dy)
+            onWheel: dy => m.doWheel(dy)
             Row {
                 id: row; anchors.centerIn: parent; spacing: Theme.sp(5)
                 Pulse { visible: m.modId === "ai" && (AiService.busy || AiService.attention); running: visible; tone: AiService.attention ? Theme.warn : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
@@ -78,9 +79,13 @@ Item {
     Component {
         id: titleC
         HoverPopout {
-            popId: "title"; screenObj: m.screenObj
-            implicitWidth: Math.min(Theme.sp(260), tl.implicitWidth) + Theme.sp(12)
-            Label { id: tl; anchors.verticalCenter: parent.verticalCenter; x: Theme.sp(6); width: Math.min(Theme.sp(260), implicitWidth)
+            id: tpop
+            popId: "title"; screenObj: m.screenObj; interactive: !m.plain
+            implicitWidth: Math.min(Theme.sp(240), tl.implicitWidth) + Theme.sp(14) + (ti.visible ? Theme.sp(24) : 0)
+            readonly property string iconSrc: Niri.focusedWindow ? Niri.iconFor(Niri.focusedWindow.app_id) : ""
+            Image { id: ti; visible: status === Image.Ready; anchors.verticalCenter: parent.verticalCenter; x: Theme.sp(6); width: Theme.sp(18); height: width
+                source: tpop.iconSrc; sourceSize.width: 36; sourceSize.height: 36; fillMode: Image.PreserveAspectFit; asynchronous: true }
+            Label { id: tl; anchors.verticalCenter: parent.verticalCenter; x: Theme.sp(6) + (ti.visible ? Theme.sp(24) : 0); width: Math.min(Theme.sp(240), implicitWidth)
                 text: Niri.windowTitle; color: Theme.muted; font.weight: Font.Medium }
         }
     }
@@ -88,10 +93,10 @@ Item {
         id: wsC
         HoverPopout {
             id: wh
-            popId: "workspaces"; screenObj: m.screenObj
+            popId: "workspaces"; screenObj: m.screenObj; interactive: !m.plain
             readonly property var list: Niri.wsFor(m.screenObj ? m.screenObj.name : "")
             implicitWidth: dots.implicitWidth + Theme.sp(14)
-            onWheel: dy => m.onWheel(dy)
+            onWheel: dy => m.doWheel(dy)
             Row {
                 id: dots; anchors.centerIn: parent; spacing: Theme.sp(5)
                 Repeater { model: wh.list

@@ -29,7 +29,7 @@ Singleton {
         case "route": model = e.model || ""; break;
         case "tool": tools = tools.concat([{ icon: e.icon || "", label: e.label || "" }]); break;
         case "confirm": confirmCmd = String(e.command || ""); confirmReason = String(e.reason || ""); break;
-        case "response": response = String(e.text || ""); break;
+        case "response": response = String(e.text || ""); Island.answerReady(); break;
         case "error": error = String(e.text || ""); break;
         case "quota": minuteLeft = e.minuteLeft; dayLeft = e.dayLeft; break;
         }

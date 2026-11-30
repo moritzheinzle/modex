@@ -3,7 +3,8 @@ import QtQuick
 import Quickshell
 import "../services"
 
-// Shared transient UI state: which popout is open, pins, keyboard grab, toasts.
+// Shared transient UI state: which popout is open, pins, keyboard grab.
+// The island itself is decided in Island.qml.
 Singleton {
     id: root
 
@@ -11,23 +12,23 @@ Singleton {
     property string openScreen: ""
     property real anchorX: 0
     property bool pinned: false
-    property bool kbd: false          // a text entry asked for the keyboard
-    property bool launcherOpen: false
-    property string launcherScreen: ""
     property int calOffset: 0         // months shown by calendar (wheel on clock)
 
-    property string toastIcon: ""
-    property string toastText: ""
-    property real toastValue: -1
-    property string toastScreen: ""
+    // A text entry asked for the keyboard. The grab is tied to the exact surface and island state it
+    // was taken in: when any of that changes the grab is gone, so it can never follow the pointer.
+    property bool grabbed: false
+    property string grabKey: ""
+    readonly property bool kbd: grabbed && grabKey === Island.ownerKey
+    onKbdChanged: if (!kbd) grabbed = false
+    function grab() { grabKey = Island.ownerKey; grabbed = true; }
+    function release() { grabbed = false; }
 
-    readonly property bool needsCatcher: pinned || kbd || launcherOpen
+    readonly property bool needsCatcher: pinned || kbd || Island.userState !== ""
 
     function hover(id, screenName, x) {
+        if (Island.userState !== "") return;   // a user-opened island owns the pointer
         closeTimer.stop();
-        if (openId !== id || openScreen !== screenName) calOffset = 0;
-        // A keyboard grab belongs to one panel and must never follow the pointer to another.
-        if (openId !== id || openScreen !== screenName) { pinned = false; kbd = false; }
+        if (openId !== id || openScreen !== screenName) { calOffset = 0; pinned = false; grabbed = false; }
         openId = id; openScreen = screenName;
         if (x !== undefined) anchorX = x;
     }
@@ -38,23 +39,19 @@ Singleton {
         hover(id, screenName, x);
         pinned = true;
     }
-    function pin(id, screenName, x) { hover(id, screenName, x); pinned = true; }
-    function dismiss() {
+    function pin(id, screenName, x) {
+        if (Island.userState !== "") Island.userState = "";
         closeTimer.stop();
-        openId = ""; pinned = false; kbd = false; launcherOpen = false; calOffset = 0;
+        if (openId !== id || openScreen !== screenName) { calOffset = 0; grabbed = false; }
+        openId = id; openScreen = screenName; anchorX = x === undefined ? anchorX : x; pinned = true;
     }
+    function closePanels() { closeTimer.stop(); openId = ""; pinned = false; grabbed = false; calOffset = 0; }
+    function dismiss() { closePanels(); Island.reset(); }
     function isOpen(id, screenName) { return openId === id && openScreen === screenName; }
-    function flash(icon, text, value, screenName) {
-        if (!Settings.osd) return;
-        toastIcon = icon; toastText = text; toastValue = value === undefined ? -1 : value;
-        toastScreen = screenName || Niri.focusedOutput;
-        toastTimer.restart();
-    }
 
     Timer {
         id: closeTimer
         interval: 250
         onTriggered: if (!root.pinned && !root.kbd) { root.openId = ""; root.calOffset = 0; }
     }
-    Timer { id: toastTimer; interval: 1400; onTriggered: { root.toastText = ""; root.toastIcon = ""; } }
 }
