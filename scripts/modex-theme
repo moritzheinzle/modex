@@ -1,0 +1,561 @@
+#!/usr/bin/env python3
+"""modex-theme: validate, render and atomically apply a Modex theme.
+
+  modex-theme list | current | apply <id> | refresh  [--out DIR] [--dry-run]
+
+Environment: MODEX_STATE_DIR (default ~/.local/state/modex),
+             MODEX_CONFIG_DIR (default ~/.config/modex),
+             MODEX_THEMES_DIR (default <repo>/themes),
+             MODEX_NO_GSETTINGS=1 skips gsettings (tests).
+Python standard library only.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+THEME_IDS = ("glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper")
+DEFAULT_ID = "obsidian"
+MARK_BEGIN = "/* modex:begin (managed by modex-theme) */"
+MARK_END = "/* modex:end */"
+HEX = re.compile(r"^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")
+HEX6 = re.compile(r"^#[0-9A-Fa-f]{6}$")
+COLOR_KEYS = ("surface", "surfaceAlt", "text", "muted", "chip", "chipHover", "rim", "accent", "good", "warn", "bad")
+ALL_KEYS = {"id", "name", "light", *COLOR_KEYS, "radius", "gap", "blur", "shadow", "windowOpacity", "wall", "terminal"}
+
+
+class ThemeError(Exception):
+    pass
+
+
+def warn(msg: str) -> None:
+    print(f"modex-theme: {msg}", file=sys.stderr)
+
+
+# ---------------------------------------------------------------- paths
+
+def home() -> Path:
+    return Path(os.environ.get("HOME") or os.path.expanduser("~"))
+
+
+def state_dir() -> Path:
+    return Path(os.environ.get("MODEX_STATE_DIR") or home() / ".local/state/modex")
+
+
+def config_dir() -> Path:
+    return Path(os.environ.get("MODEX_CONFIG_DIR") or home() / ".config/modex")
+
+
+def themes_dir() -> Path:
+    env = os.environ.get("MODEX_THEMES_DIR")
+    return Path(env) if env else Path(__file__).resolve().parent.parent / "themes"
+
+
+# ---------------------------------------------------------------- colour helpers
+
+def split(c: str) -> tuple[int, int, int, int]:
+    """Qt order #RRGGBB / #AARRGGBB -> (r, g, b, a) 0..255."""
+    h = c.lstrip("#")
+    a = 255
+    if len(h) == 8:
+        a, h = int(h[:2], 16), h[2:]
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a
+
+
+def css(c: str) -> str:
+    """CSS / niri / rofi order #RRGGBB[AA]."""
+    r, g, b, a = split(c)
+    return f"#{r:02x}{g:02x}{b:02x}" + ("" if a == 255 else f"{a:02x}")
+
+
+def rgba_css(c: str) -> str:
+    r, g, b, a = split(c)
+    return f"rgba({r}, {g}, {b}, {a / 255:.3f})" if a != 255 else f"#{r:02x}{g:02x}{b:02x}"
+
+
+def flatten(c: str, over: str) -> str:
+    r, g, b, a = split(c)
+    r2, g2, b2, _ = split(over)
+    f = a / 255
+    return "#%02x%02x%02x" % (round(r * f + r2 * (1 - f)), round(g * f + g2 * (1 - f)), round(b * f + b2 * (1 - f)))
+
+
+def luminance(c: str) -> float:
+    def f(v: int) -> float:
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b, _ = split(c)
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def contrast(a: str, b: str) -> float:
+    x, y = sorted((luminance(a), luminance(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+# ---------------------------------------------------------------- schema
+
+def validate_theme(t: object, expect_id: str | None = None) -> dict:
+    if not isinstance(t, dict):
+        raise ThemeError("theme must be a JSON object")
+    missing = ALL_KEYS - set(t)
+    if missing:
+        raise ThemeError("missing keys: " + ", ".join(sorted(missing)))
+    extra = set(t) - ALL_KEYS
+    if extra:
+        raise ThemeError("unknown keys: " + ", ".join(sorted(extra)))
+    if not isinstance(t["id"], str) or t["id"] not in THEME_IDS:
+        raise ThemeError(f"bad id {t['id']!r}")
+    if expect_id and t["id"] != expect_id:
+        raise ThemeError(f"id {t['id']!r} does not match {expect_id!r}")
+    if not isinstance(t["name"], str) or not t["name"].strip():
+        raise ThemeError("name must be a non-empty string")
+    for k in ("light", "blur", "shadow"):
+        if not isinstance(t[k], bool):
+            raise ThemeError(f"{k} must be a boolean")
+    for k in COLOR_KEYS:
+        if not isinstance(t[k], str) or not HEX.match(t[k]):
+            raise ThemeError(f"{k}: expected #RRGGBB or #AARRGGBB, got {t[k]!r}")
+    for k, lo, hi in (("radius", 0, 40), ("gap", 0, 40)):
+        v = t[k]
+        if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+            raise ThemeError(f"{k}: integer {lo}..{hi} expected")
+    wo = t["windowOpacity"]
+    if isinstance(wo, bool) or not isinstance(wo, (int, float)) or not 0.3 <= wo <= 1:
+        raise ThemeError("windowOpacity: number 0.3..1 expected")
+    w = t["wall"]
+    if not isinstance(w, list) or len(w) != 3 or not all(isinstance(x, str) and HEX6.match(x) for x in w):
+        raise ThemeError("wall: three #RRGGBB colours expected")
+    term = t["terminal"]
+    if not isinstance(term, dict) or set(term) != {"bg", "fg", "cursor", "ansi"}:
+        raise ThemeError("terminal: needs exactly bg, fg, cursor, ansi")
+    for k in ("bg", "fg", "cursor"):
+        if not isinstance(term[k], str) or not HEX6.match(term[k]):
+            raise ThemeError(f"terminal.{k}: #RRGGBB expected")
+    an = term["ansi"]
+    if not isinstance(an, list) or len(an) != 16 or not all(isinstance(x, str) and HEX6.match(x) for x in an):
+        raise ThemeError("terminal.ansi: 16 #RRGGBB colours expected")
+    return t
+
+
+def load_theme(tid: str) -> dict:
+    if tid not in THEME_IDS:
+        raise ThemeError(f"unknown theme {tid!r} (known: {', '.join(THEME_IDS)})")
+    p = themes_dir() / f"{tid}.json"
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ThemeError(f"cannot read {p}: {e}")
+    return validate_theme(data, tid)
+
+
+# ---------------------------------------------------------------- matugen
+
+def matugen_palette(base: dict) -> dict | None:
+    """Derive a palette from the wallpaper via matugen; None on any failure."""
+    wp = config_dir() / "wallpaper"
+    try:
+        img = wp.resolve(strict=True)
+        if not img.is_file():
+            return None
+    except OSError:
+        return None
+    exe = shutil.which("matugen")
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe, "image", str(img), "--json", "hex", "--dry-run"],
+                           capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+        if r.returncode != 0:
+            return None
+        colors = json.loads(r.stdout)["colors"]
+
+        def get(name: str) -> str:
+            v = colors["dark"][name] if "dark" in colors else colors[name]["dark"]
+            if isinstance(v, dict):
+                v = v.get("color", v)
+            if not isinstance(v, str) or not HEX6.match(v):
+                raise ValueError(name)
+            return v.upper()
+
+        surface, text = get("surface"), get("on_surface")
+        t = json.loads(json.dumps(base))
+        t.update(
+            light=False,
+            surface=surface,
+            surfaceAlt=get("surface_container"),
+            text=text,
+            muted=get("on_surface_variant"),
+            chip="#2E" + text[1:],
+            chipHover="#47" + text[1:],
+            rim="#2E" + get("outline")[1:],
+            accent=get("primary"),
+            bad=get("error"),
+        )
+        t["wall"] = [get("surface_container_lowest"), surface, get("primary_container")]
+        t["terminal"] = dict(base["terminal"], bg=surface, fg=text, cursor=get("primary"))
+        validate_theme(t, "wallpaper")
+        # the text colours must be readable; otherwise the derived palette is rejected
+        if min(contrast(t["text"], t["surface"]), contrast(t["muted"], t["surface"]),
+               contrast(t["accent"], t["surface"])) < 4.5:
+            return None
+        return t
+    except Exception:
+        return None
+
+
+def resolve_theme(tid: str) -> dict:
+    t = load_theme(tid)
+    if tid == "wallpaper":
+        d = matugen_palette(t)
+        if d:
+            return d
+    return t
+
+
+# ---------------------------------------------------------------- rendering
+
+def render_niri(t: dict) -> str:
+    rim = css(t["rim"])
+    r = t["radius"]
+    wo = t["windowOpacity"]
+    lines = [
+        "// Generated by modex-theme (theme: %s). Do not edit." % t["id"],
+        "overview {",
+        f'    backdrop-color "{css(flatten(t["surface"], t["wall"][0]))}"',
+        "}",
+        "",
+        "layout {",
+        f"    gaps {t['gap']}",
+        "    focus-ring { off; }",
+        "    border {",
+        "        on",
+        "        width 1",
+        f'        active-color "{rim}"',
+        f'        inactive-color "{css("#" + "%02X" % (split(t["rim"])[3] // 3) + t["rim"][-6:])}"',
+        "    }",
+    ]
+    if t["shadow"]:
+        lines += ["    shadow {", "        on", "        softness 30", "        spread 3", "        offset x=0 y=6",
+                  f'        color "{"#00000066" if t["light"] else "#000000A0"}"', "    }"]
+    else:
+        lines += ["    shadow { off; }"]
+    lines += ["}", "", "window-rule {", f"    geometry-corner-radius {r}", "    clip-to-geometry true",
+              f"    opacity {float(wo):.2f}", "}", "",
+              "layer-rule {",
+              '    match namespace="^modex-(bar|notch|panel|launcher)"',
+              f"    geometry-corner-radius {r}"]
+    if t["blur"]:
+        lines.append("    background-effect { blur true; }")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def render_alacritty(t: dict) -> str:
+    tm = t["terminal"]
+    names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
+    out = ["# Generated by modex-theme. Do not edit.", "[colors.primary]",
+           f'background = "{tm["bg"].lower()}"', f'foreground = "{tm["fg"].lower()}"', "",
+           "[colors.cursor]", f'text = "{tm["bg"].lower()}"', f'cursor = "{tm["cursor"].lower()}"', ""]
+    for section, off in (("normal", 0), ("bright", 8)):
+        out.append(f"[colors.{section}]")
+        for i, n in enumerate(names):
+            out.append(f'{n} = "{tm["ansi"][off + i].lower()}"')
+        out.append("")
+    return "\n".join(out)
+
+
+def render_rofi(t: dict) -> str:
+    a = css(t["accent"])
+    opaque = flatten(t["surface"], t["wall"][1]) if split(t["surface"])[3] < 255 else t["surface"]
+    return (
+        "/* Generated by modex-theme. Colours only. */\n"
+        "* {\n"
+        f"    bg: {css(t['surface'])};\n"
+        f"    bg-opaque: {css(opaque)};\n"
+        f"    bg-alt: {css(t['surfaceAlt'])};\n"
+        f"    fg: {css(t['text'])};\n"
+        f"    fg-muted: {css(t['muted'])};\n"
+        f"    chip: {css(t['chip'])};\n"
+        f"    chip-hover: {css(t['chipHover'])};\n"
+        f"    rim: {css(t['rim'])};\n"
+        f"    accent: {a};\n"
+        f"    good: {css(t['good'])};\n"
+        f"    warn: {css(t['warn'])};\n"
+        f"    bad: {css(t['bad'])};\n"
+        "}\n"
+    )
+
+
+def render_gtk(t: dict) -> str:
+    ground = t["wall"][1]
+    bg = flatten(t["surface"], ground)
+    bgalt = flatten(t["surfaceAlt"], ground)
+    fg = t["text"][-6:]
+    acc = t["accent"][-6:]
+    on_acc = "#000000" if contrast("#000000", "#" + acc) >= contrast("#FFFFFF", "#" + acc) else "#FFFFFF"
+    defs = {
+        "window_bg_color": bg, "window_fg_color": "#" + fg,
+        "view_bg_color": bgalt, "view_fg_color": "#" + fg,
+        "headerbar_bg_color": bg, "headerbar_fg_color": "#" + fg,
+        "card_bg_color": bgalt, "card_fg_color": "#" + fg,
+        "popover_bg_color": bgalt, "popover_fg_color": "#" + fg,
+        "sidebar_bg_color": bg, "sidebar_fg_color": "#" + fg,
+        "dialog_bg_color": bg, "dialog_fg_color": "#" + fg,
+        "accent_color": "#" + acc, "accent_bg_color": "#" + acc, "accent_fg_color": on_acc,
+        "success_color": "#" + t["good"][-6:], "warning_color": "#" + t["warn"][-6:],
+        "error_color": "#" + t["bad"][-6:], "destructive_color": "#" + t["bad"][-6:],
+        "destructive_bg_color": "#" + t["bad"][-6:],
+        "destructive_fg_color": "#000000" if contrast("#000000", "#" + t["bad"][-6:]) >= 4.5 else "#FFFFFF",
+        # legacy GTK3 names used by adw-gtk3
+        "theme_bg_color": bg, "theme_fg_color": "#" + fg, "theme_base_color": bgalt,
+        "theme_text_color": "#" + fg, "theme_selected_bg_color": "#" + acc, "theme_selected_fg_color": on_acc,
+    }
+    body = "".join(f"@define-color {k} {v.lower()};\n" for k, v in defs.items())
+    return "/* Generated by modex-theme. Colour definitions only. */\n" + body
+
+
+def render_all(t: dict) -> dict[str, str]:
+    return {
+        "niri.kdl": render_niri(t),
+        "alacritty.toml": render_alacritty(t),
+        "rofi.rasi": render_rofi(t),
+        "gtk.css": render_gtk(t),
+        "theme.json": json.dumps(t, indent=2) + "\n",
+    }
+
+
+# ---------------------------------------------------------------- niri validation
+
+def niri_validate(kdl: str) -> None:
+    exe = shutil.which("niri")
+    if not exe:
+        warn("niri not found: skipping niri validate")
+        return
+    with tempfile.TemporaryDirectory(prefix="modex-niri-") as d:
+        Path(d, "niri.kdl").write_text(kdl, encoding="utf-8")
+        Path(d, "config.kdl").write_text('include "niri.kdl"\n', encoding="utf-8")
+        try:
+            r = subprocess.run([exe, "validate", "-c", str(Path(d, "config.kdl"))],
+                               capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise ThemeError(f"niri validate could not run: {e}")
+        if r.returncode != 0:
+            raise ThemeError("niri validate rejected the generated niri.kdl:\n" + (r.stderr or r.stdout).strip())
+
+
+# ---------------------------------------------------------------- atomic IO
+
+def atomic_write(path: Path, data: bytes) -> None:
+    """Write via temp + rename in the same directory. If path is a symlink the link itself is
+    replaced, so the file it pointed at is never touched."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def snapshot(path: Path):
+    """Remember what is at path so it can be restored: ('link', target) | ('file', bytes) | None."""
+    if path.is_symlink():
+        return ("link", os.readlink(path))
+    if path.exists():
+        return ("file", path.read_bytes())
+    return None
+
+
+def restore(path: Path, snap) -> None:
+    try:
+        if snap is None:
+            if path.is_symlink() or path.exists():
+                path.unlink()
+        elif snap[0] == "link":
+            tmp = path.with_name(f".{path.name}.restore")
+            if tmp.is_symlink() or tmp.exists():
+                tmp.unlink()
+            os.symlink(snap[1], tmp)
+            os.replace(tmp, path)
+        else:
+            atomic_write(path, snap[1])
+    except OSError as e:
+        warn(f"could not restore {path}: {e}")
+
+
+def gtk_block(import_path: Path) -> str:
+    return f'{MARK_BEGIN}\n@import url("{import_path.resolve().as_uri()}");\n{MARK_END}\n'
+
+
+def gtk_edited(original: bytes | None, import_path: Path) -> bytes:
+    """Return the user's css with exactly one managed @import block at the top. Their bytes are kept."""
+    block = gtk_block(import_path).encode()
+    if original is None:
+        return block
+    b, e = MARK_BEGIN.encode(), MARK_END.encode()
+    i = original.find(b)
+    if i != -1:
+        j = original.find(e, i)
+        if j != -1:
+            j += len(e)
+            if original[j:j + 1] == b"\n":
+                j += 1
+            return original[:i] + block + original[j:]
+    return block + original
+
+
+def apply_gtk(gtk_root: Path, import_path: Path, dry: bool) -> list[tuple[Path, object]]:
+    """Edit gtk-3.0/gtk.css and gtk-4.0/gtk.css. Symlinked css files are edited in place at their
+    real location (the link stays). Returns undo records [(realpath, snapshot)]."""
+    undo = []
+    for sub in ("gtk-3.0", "gtk-4.0"):
+        p = gtk_root / sub / "gtk.css"
+        real = Path(os.path.realpath(p))
+        orig = real.read_bytes() if real.is_file() else None
+        new = gtk_edited(orig, import_path)
+        if new == orig:
+            continue
+        if dry:
+            print(f"  would edit {p} (add managed @import)")
+            continue
+        if orig is not None:
+            bak = real.with_name(real.name + ".modex-backup-orig")
+            if not bak.exists():
+                atomic_write(bak, orig)
+        undo.append((real, snapshot(real)))
+        atomic_write(real, new)
+    return undo
+
+
+# ---------------------------------------------------------------- gsettings
+
+def gsettings(args: list[str]) -> bool:
+    try:
+        r = subprocess.run(["gsettings", *args], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+        return r.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def adw_installed() -> bool:
+    data = Path(os.environ.get("XDG_DATA_HOME") or home() / ".local/share")
+    return any((d / "themes/adw-gtk3").is_dir() for d in (data, Path("/usr/share"), Path("/usr/local/share")))
+
+
+def apply_gsettings(t: dict) -> None:
+    if os.environ.get("MODEX_NO_GSETTINGS"):  # test/migration escape hatch
+        return
+    ok = gsettings(["set", "org.gnome.desktop.interface", "color-scheme", "prefer-light" if t["light"] else "prefer-dark"])
+    if adw_installed():
+        ok &= gsettings(["set", "org.gnome.desktop.interface", "gtk-theme", "adw-gtk3" if t["light"] else "adw-gtk3-dark"])
+    if not ok:
+        warn("gsettings failed (files were applied)")
+
+
+# ---------------------------------------------------------------- commands
+
+def current_id(sdir: Path) -> str:
+    try:
+        tid = json.loads((sdir / "theme.json").read_text(encoding="utf-8")).get("id")
+        if tid in THEME_IDS:
+            return tid
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        tid = json.loads((config_dir() / "shell.json").read_text(encoding="utf-8")).get("theme")
+        if tid in THEME_IDS:
+            return tid
+    except (OSError, ValueError, AttributeError):
+        pass
+    return DEFAULT_ID
+
+
+def apply(tid: str, out: Path | None, dry: bool) -> None:
+    t = resolve_theme(tid)
+    files = render_all(t)
+    niri_validate(files["niri.kdl"])
+    if dry:
+        print(f"theme {tid}: schema ok, niri.kdl validated")
+        for name in files:
+            print(f"  would write {(out or state_dir()) / name}")
+        if out is None:
+            apply_gtk(config_dir().parent, state_dir() / "gtk.css", True)
+        return
+    target = out if out is not None else state_dir()
+    target.mkdir(parents=True, exist_ok=True)
+    undo: list[tuple[Path, object]] = []
+    try:
+        # theme.json is last: the shell reacts to it, so everything else must already be in place.
+        for name in ("niri.kdl", "alacritty.toml", "rofi.rasi", "gtk.css", "theme.json"):
+            p = target / name
+            undo.append((p, snapshot(p)))
+            atomic_write(p, files[name].encode())
+        gtk_root = target if out is not None else config_dir().parent
+        undo += apply_gtk(gtk_root, target / "gtk.css", False)
+    except BaseException:
+        for p, snap in reversed(undo):
+            restore(p, snap)
+        raise
+    if out is None:
+        apply_gsettings(t)
+    print(f"applied {tid}")
+
+
+def main(argv: list[str]) -> int:
+    out: Path | None = None
+    dry = False
+    args: list[str] = []
+    it = iter(argv)
+    for a in it:
+        if a == "--out":
+            v = next(it, None)
+            if not v:
+                print("--out needs a directory", file=sys.stderr)
+                return 2
+            out = Path(v)
+        elif a.startswith("--out="):
+            out = Path(a[6:])
+        elif a == "--dry-run":
+            dry = True
+        else:
+            args.append(a)
+    cmd = args[0] if args else ""
+    try:
+        if cmd == "list" and len(args) == 1:
+            for i in THEME_IDS:
+                print(i)
+        elif cmd == "current" and len(args) == 1:
+            print(current_id(out or state_dir()))
+        elif cmd == "apply" and len(args) == 2:
+            apply(args[1], out, dry)
+        elif cmd == "refresh" and len(args) == 1:
+            apply(current_id(out or state_dir()), out, dry)
+        else:
+            print("usage: modex-theme list | current | apply <id> | refresh  [--out DIR] [--dry-run]", file=sys.stderr)
+            return 2
+    except ThemeError as e:
+        print(f"modex-theme: {e}", file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f"modex-theme: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,122 +1,80 @@
 #!/usr/bin/env bash
 #
-# modex-ctl: Clean CLI wrapper around Quickshell IPC for Modex
+# modex-ctl: command line front end for the Modex shell IPC (qs -c modex ipc call modex ...).
+# Prints the shell's reply. Exits 1 with a clear message if the shell is not running or rejects the call.
 #
 
 set -euo pipefail
 
+THEMES="glass glass-light obsidian midnight paper sand wallpaper"
+BARS="tabs frame islands strip hairline"
+
 usage() {
-    cat <<EOF
+    cat <<USAGE >&2
 Usage: modex-ctl <command> [args]
 
-Commands:
-  theme <apple|glass|paper|oled|cycle>
-  layout <open|continuous|magnetic|cycle>
-  calendar | media | dismiss
+  theme <id|cycle>      ids: $THEMES
+  bar <style|cycle>     styles: $BARS   (alias: layout)
+  calendar | launcher | media | settings | dismiss
   assistant [prompt]
-  assistant-state <ready|listening|thinking|responding> [text]
   custom <title> [subtitle] [icon] [durationMs]
-EOF
-    exit 1
+USAGE
+    exit 2
 }
 
-if [ $# -eq 0 ]; then
-    usage
-fi
+die() { echo "modex-ctl: $*" >&2; exit 1; }
 
+in_list() { # in_list <word> <list>
+    case " $2 " in *" $1 "*) return 0 ;; *) return 1 ;; esac
+}
+
+ipc_call() { # ipc_call <function> [args...]
+    local out rc=0
+    command -v qs >/dev/null 2>&1 || die "qs (quickshell) not found in PATH"
+    out=$(qs -c modex ipc call modex "$@" 2>&1) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        die "shell not running or call '$1' failed (is 'qs -c modex' started?): ${out:-no output}"
+    fi
+    [ -z "$out" ] || printf '%s\n' "$out"
+}
+
+[ $# -gt 0 ] || usage
 CMD="$1"
 shift
 
-ipc_call() {
-    qs -c modex ipc call modex "$@" 2>/dev/null || true
-}
-
 case "$CMD" in
     theme)
-        THEME="${1:-}"
-        if [ -z "$THEME" ]; then
-            echo "Error: theme requires <apple|glass|paper|oled|cycle>"
-            exit 1
-        fi
-        if [ "$THEME" = "cycle" ]; then
+        [ $# -ge 1 ] || die "theme needs <id|cycle>"
+        if [ "$1" = "cycle" ]; then
             ipc_call cycleTheme
         else
-            ipc_call setTheme "$THEME"
+            in_list "$1" "$THEMES" || die "unknown theme '$1' (known: $THEMES)"
+            ipc_call setTheme "$1"
         fi
         ;;
-
-    layout)
-        LAYOUT="${1:-}"
-        if [ -z "$LAYOUT" ]; then
-            echo "Error: layout requires <open|continuous|magnetic|cycle>"
-            exit 1
-        fi
-        if [ "$LAYOUT" = "cycle" ]; then
-            ipc_call cycleLayout
+    bar|layout)
+        [ $# -ge 1 ] || die "bar needs <style|cycle>"
+        if [ "$1" = "cycle" ]; then
+            ipc_call cycleBarStyle
         else
-            ipc_call setLayout "$LAYOUT"
+            in_list "$1" "$BARS" || die "unknown bar style '$1' (known: $BARS)"
+            ipc_call setBarStyle "$1"
         fi
         ;;
-
-    calendar)
-        ipc_call toggleCalendar
-        ;;
-
-    spotlight)
-        ipc_call toggleSpotlight
-        ;;
-
-    focus)
-        ipc_call toggleFocus
-        ;;
-
-    media)
-        ipc_call toggleMedia
-        ;;
-
-    dismiss)
-        ipc_call dismiss
-        ;;
-
-    assistant)
-        PROMPT="${1:-}"
-        ipc_call openAssistant "$PROMPT"
-        if [ -n "$PROMPT" ]; then
-            HOOK_SCRIPT="$HOME/.config/modex/assistant-hook"
-            if [ -x "$HOOK_SCRIPT" ]; then
-                "$HOOK_SCRIPT" "$PROMPT" &
-            fi
-        fi
-        ;;
-
-    assistant-state)
-        STATE="${1:-ready}"
-        TEXT="${2:-}"
-        ipc_call setAssistantState "$STATE" "$TEXT"
-        ;;
-
-    assistant-hook-exec)
-        PROMPT="${1:-}"
-        HOOK_SCRIPT="$HOME/.config/modex/assistant-hook"
-        if [ -x "$HOOK_SCRIPT" ]; then
-            "$HOOK_SCRIPT" "$PROMPT"
-        else
-            sleep 1
-            ipc_call setAssistantResponse "Gemini API received: '$PROMPT'. (Configure ~/.config/modex/assistant-hook for live AI integration)"
-            ipc_call setAssistantState "responding"
-        fi
-        ;;
-
+    calendar)  ipc_call toggleCalendar ;;
+    launcher)  ipc_call toggleLauncher ;;
+    media)     ipc_call toggleMedia ;;
+    settings)  ipc_call toggleSettings ;;
+    dismiss)   ipc_call dismiss ;;
+    spotlight) ipc_call toggleSpotlight ;;
+    focus)     ipc_call toggleFocus ;;
+    assistant) ipc_call toggleAssistant "${1:-}" ;;
     custom)
-        TITLE="${1:-Notification}"
-        SUBTITLE="${2:-}"
-        ICON="${3:-✦}"
-        DURATION="${4:-3000}"
-        ipc_call showCustom "$TITLE" "$SUBTITLE" "$ICON" "$DURATION"
+        [ $# -ge 1 ] || die "custom needs <title> [subtitle] [icon] [durationMs]"
+        ms="${4:-3000}"
+        case "$ms" in ''|*[!0-9]*) die "durationMs must be a number" ;; esac
+        ipc_call showCustom "$1" "${2:-}" "${3:-}" "$ms"
         ;;
-
-    *)
-        echo "Unknown command: $CMD"
-        usage
-        ;;
+    -h|--help|help) usage ;;
+    *) echo "modex-ctl: unknown command '$CMD'" >&2; usage ;;
 esac

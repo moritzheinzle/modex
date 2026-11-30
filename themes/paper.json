@@ -1,0 +1,49 @@
+{
+  "id": "paper",
+  "name": "Paper",
+  "light": true,
+  "surface": "#F3F1EC",
+  "surfaceAlt": "#ECEAE4",
+  "text": "#1C1B19",
+  "muted": "#625E57",
+  "chip": "#141C1B19",
+  "chipHover": "#241C1B19",
+  "rim": "#221C1B19",
+  "accent": "#1C1B19",
+  "good": "#2F6B3B",
+  "warn": "#8A5A00",
+  "bad": "#B3261E",
+  "radius": 12,
+  "gap": 10,
+  "blur": false,
+  "shadow": false,
+  "windowOpacity": 1.0,
+  "wall": [
+    "#cfd6d2",
+    "#dfe0da",
+    "#e8e2d6"
+  ],
+  "terminal": {
+    "bg": "#FBFAF7",
+    "fg": "#1C1B19",
+    "cursor": "#1C1B19",
+    "ansi": [
+      "#2a2a28",
+      "#b3261e",
+      "#2f6b3b",
+      "#8a5a00",
+      "#2a56a8",
+      "#82409a",
+      "#1f6b73",
+      "#d8d5cd",
+      "#5f5c55",
+      "#a23b32",
+      "#2e6b3a",
+      "#8a5b00",
+      "#2a56a8",
+      "#82409a",
+      "#1f6b73",
+      "#1C1B19"
+    ]
+  }
+}

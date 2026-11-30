@@ -1,7 +1,7 @@
 [project]
 name = "modex-ai"
 version = "0.1.0"
-description = "Modex Niri Spatial AI Companion Harness with 3-tier Gemini model routing"
+description = "Modex Niri Spatial AI Companion Harness with two-model Gemini routing"
 requires-python = ">=3.11"
 dependencies = [
     "google-genai>=3.2.0",

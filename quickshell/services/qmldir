@@ -1,6 +1,8 @@
-singleton WallpaperService WallpaperService.qml
-singleton NiriService NiriService.qml
-singleton SystemStats SystemStats.qml
-singleton NotificationService NotificationService.qml
-singleton MediaService MediaService.qml
-ModexIpc ModexIpc.qml
+singleton Niri Niri.qml
+singleton Media Media.qml
+singleton Notifs Notifs.qml
+singleton Sys Sys.qml
+singleton AiService AiService.qml
+singleton Shelf Shelf.qml
+singleton Focus Focus.qml
+singleton Clock Clock.qml

@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""modex-migrate: move a live setup onto the generated theme files, safely.
+
+  modex-migrate [--dry-run]
+  modex-migrate --rollback <backup-dir>
+
+Steps: back up everything touched -> modex-theme apply <current theme> -> repoint
+~/.config/niri/theme.kdl at ~/.local/state/modex/niri.kdl (only after that file validated)
+-> `niri validate` on the whole config -> roll back everything if anything fails.
+Idempotent. Environment overrides (for tests): MODEX_STATE_DIR, MODEX_CONFIG_DIR,
+MODEX_NIRI_DIR, MODEX_BACKUP_ROOT. Python standard library only.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+THEME_TOOL = HERE / "modex-theme"
+LEGACY = {"apple": "obsidian", "graphite": "obsidian", "oled": "midnight"}
+KNOWN = {"glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper"}
+STATE_FILES = ("theme.json", "niri.kdl", "alacritty.toml", "rofi.rasi", "gtk.css")
+
+
+def home() -> Path:
+    return Path(os.environ.get("HOME") or os.path.expanduser("~"))
+
+
+def state_dir() -> Path:
+    return Path(os.environ.get("MODEX_STATE_DIR") or home() / ".local/state/modex")
+
+
+def config_dir() -> Path:
+    return Path(os.environ.get("MODEX_CONFIG_DIR") or home() / ".config/modex")
+
+
+def niri_dir() -> Path:
+    return Path(os.environ.get("MODEX_NIRI_DIR") or home() / ".config/niri")
+
+
+def backup_root() -> Path:
+    return Path(os.environ.get("MODEX_BACKUP_ROOT") or home() / ".local/share")
+
+
+def say(msg: str) -> None:
+    print(f"modex-migrate: {msg}")
+
+
+def current_theme() -> str:
+    try:
+        t = json.loads((config_dir() / "shell.json").read_text(encoding="utf-8")).get("theme")
+    except (OSError, ValueError, AttributeError):
+        t = None
+    t = LEGACY.get(t, t)
+    return t if t in KNOWN else "obsidian"
+
+
+def touched_paths() -> list[Path]:
+    paths = [niri_dir() / "theme.kdl"] + [state_dir() / n for n in STATE_FILES]
+    gtk_root = config_dir().parent
+    for sub in ("gtk-3.0", "gtk-4.0"):
+        paths.append(Path(os.path.realpath(gtk_root / sub / "gtk.css")))  # modex-theme edits the real file
+    return paths
+
+
+def atomic_write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def set_symlink(link: Path, target: str) -> None:
+    link.parent.mkdir(parents=True, exist_ok=True)
+    tmp = link.with_name(f".{link.name}.modex-tmp")
+    if os.path.lexists(tmp):
+        os.unlink(tmp)
+    os.symlink(target, tmp)
+    os.replace(tmp, link)
+
+
+def make_backup(paths: list[Path]) -> Path:
+    bdir = backup_root() / f"modex-backup-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
+    (bdir / "files").mkdir(parents=True)
+    manifest = []
+    for i, p in enumerate(paths):
+        if p.is_symlink():
+            manifest.append({"path": str(p), "kind": "link", "target": os.readlink(p)})
+        elif p.is_file():
+            shutil.copy2(p, bdir / "files" / str(i))
+            manifest.append({"path": str(p), "kind": "file", "data": str(i)})
+        else:
+            manifest.append({"path": str(p), "kind": "absent"})
+    (bdir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return bdir
+
+
+def restore(bdir: Path) -> bool:
+    ok = True
+    for e in json.loads((bdir / "manifest.json").read_text(encoding="utf-8")):
+        p = Path(e["path"])
+        try:
+            if e["kind"] == "link":
+                set_symlink(p, e["target"])
+            elif e["kind"] == "file":
+                atomic_write(p, (bdir / "files" / e["data"]).read_bytes())
+            elif os.path.lexists(p):
+                os.unlink(p)
+        except OSError as ex:
+            ok = False
+            print(f"modex-migrate: could not restore {p}: {ex}", file=sys.stderr)
+    return ok
+
+
+def run(cmd: list[str]) -> tuple[bool, str]:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        return r.returncode == 0, (r.stdout + r.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, str(e)
+
+
+def niri_validate_full() -> tuple[bool, str]:
+    cfg = niri_dir() / "config.kdl"
+    exe = shutil.which("niri")
+    if not exe:
+        return False, "niri not found in PATH"
+    if not cfg.exists():
+        return False, f"{cfg} does not exist"
+    return run([exe, "validate", "-c", str(cfg)])
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[0] == "--rollback":
+        bdir = Path(argv[1])
+        if not (bdir / "manifest.json").is_file():
+            print(f"modex-migrate: {bdir} is not a backup directory", file=sys.stderr)
+            return 1
+        ok = restore(bdir)
+        say("rolled back" if ok else "rollback incomplete")
+        return 0 if ok else 1
+    dry = False
+    for a in argv:
+        if a == "--dry-run":
+            dry = True
+        else:
+            print("usage: modex-migrate [--dry-run] | --rollback <backup-dir>", file=sys.stderr)
+            return 2
+
+    tid = current_theme()
+    link = niri_dir() / "theme.kdl"
+    target = str(state_dir() / "niri.kdl")
+    paths = touched_paths()
+    if dry:
+        say(f"dry run, theme '{tid}'")
+        say("would back up:")
+        for p in paths:
+            print(f"  {p}")
+        ok, out = run([sys.executable, str(THEME_TOOL), "apply", tid, "--dry-run"])
+        print(out)
+        say(f"would repoint {link} -> {target} (after validation)")
+        say("would run: niri validate on the full config; rollback on failure")
+        return 0 if ok else 1
+
+    bdir = make_backup(paths)
+    say(f"backup: {bdir}")
+    rollback_cmd = f"{HERE / 'modex-migrate'} --rollback {bdir}"
+
+    def fail(why: str) -> int:
+        print(f"modex-migrate: FAILED: {why}", file=sys.stderr)
+        restore(bdir)
+        say("everything restored from backup")
+        say(f"rollback command (already applied): {rollback_cmd}")
+        return 1
+
+    ok, out = run([sys.executable, str(THEME_TOOL), "apply", tid])
+    if not ok:
+        return fail(f"modex-theme apply {tid}:\n{out}")
+    if not Path(target).is_file():
+        return fail(f"{target} was not generated")
+
+    if os.path.islink(link) and os.readlink(link) == target:
+        say("theme.kdl already points at the generated file")
+    else:
+        try:
+            set_symlink(link, target)
+        except OSError as e:
+            return fail(f"cannot repoint {link}: {e}")
+    ok, out = niri_validate_full()
+    if not ok:
+        return fail(f"niri validate on the full config:\n{out}")
+    say(f"done: theme '{tid}', {link} -> {target}")
+    say(f"rollback command: {rollback_cmd}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

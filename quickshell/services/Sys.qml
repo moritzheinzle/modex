@@ -1,0 +1,131 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.UPower
+import Quickshell.Services.Pipewire
+import "../core"
+
+// Hardware state. Each source polls only while something displays it.
+Singleton {
+    id: root
+
+    // --- demand flags, set by views via Ui/Settings
+    readonly property bool hubOpen: Ui.openId === "hub"
+    readonly property bool wantStats: Settings.has("cpu") || Settings.has("ram") || Ui.openId === "cpu" || Ui.openId === "ram" || (hubOpen && Settings.hubHas("system"))
+    readonly property bool wantNet: Settings.has("network") || Ui.openId === "network"
+    readonly property bool wantBt: Settings.has("bluetooth") || Ui.openId === "bluetooth"
+
+    // --- cpu / ram
+    property int cpu: 0
+    property int ram: 0
+    property real ramUsedGb: 0
+    property real ramTotalGb: 0
+    property var cpuHist: []
+    property var _prev: [0, 0]
+    FileView { id: stat; path: "/proc/stat"; printErrors: false; onLoaded: {
+        const p = text().split("\n")[0].trim().split(/\s+/).slice(1).map(Number);
+        const idle = p[3] + (p[4] || 0), tot = p.reduce((a, b) => a + b, 0);
+        if (root._prev[1] > 0 && tot > root._prev[1]) {
+            root.cpu = Math.round(100 * (1 - (idle - root._prev[0]) / (tot - root._prev[1])));
+            const h = root.cpuHist.concat([root.cpu]); root.cpuHist = h.slice(-30);
+        }
+        root._prev = [idle, tot];
+    } }
+    FileView { id: mem; path: "/proc/meminfo"; printErrors: false; onLoaded: {
+        const t = text(); const g = k => { const m = t.match(new RegExp(k + ":\\s+(\\d+)")); return m ? Number(m[1]) : 0; };
+        const tot = g("MemTotal"), av = g("MemAvailable");
+        root.ramTotalGb = tot / 1048576; root.ramUsedGb = (tot - av) / 1048576; root.ram = tot ? Math.round(100 * (tot - av) / tot) : 0;
+    } }
+    Timer { interval: 2500; repeat: true; running: root.wantStats; triggeredOnStart: true; onTriggered: { stat.reload(); mem.reload(); } }
+
+    // --- battery
+    readonly property var bat: UPower.displayDevice
+    readonly property bool hasBattery: bat !== null && bat.ready && bat.isPresent && bat.isLaptopBattery
+    readonly property int batteryPct: hasBattery ? Math.round(bat.percentage * 100) : 0
+    readonly property bool charging: hasBattery && (bat.state === UPowerDeviceState.Charging || bat.state === UPowerDeviceState.FullyCharged)
+    readonly property real batterySecs: hasBattery ? (charging ? bat.timeToFull : bat.timeToEmpty) : 0
+    readonly property real batteryWatts: hasBattery ? bat.changeRate : 0
+
+    // --- audio
+    readonly property var sink: Pipewire.defaultAudioSink
+    PwObjectTracker { objects: [root.sink] }
+    readonly property bool audioReady: sink !== null && sink.audio !== null
+    readonly property real volume: audioReady ? sink.audio.volume : 0
+    readonly property bool muted: audioReady ? sink.audio.muted : false
+    readonly property string sinkName: sink ? (sink.description || sink.name) : ""
+    property bool _volInit: false
+    onVolumeChanged: { if (_volInit) Ui.flash(volGlyph, "Volume", muted ? 0 : volume); }
+    onMutedChanged: { if (_volInit) Ui.flash(volGlyph, muted ? "Muted" : "Volume", muted ? 0 : volume); }
+    Timer { interval: 1500; running: true; onTriggered: root._volInit = true }
+    readonly property string volGlyph: muted || volume <= 0 ? "" : volume < 0.5 ? "" : ""
+    function setVolume(v) { if (audioReady) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1, v)); } }
+    function stepVolume(d) { setVolume(volume + d); }
+    function toggleMute() { if (audioReady) sink.audio.muted = !sink.audio.muted; }
+
+    // --- brightness (brightnessctl)
+    property bool brightAvail: false
+    property real brightness: 0
+    function readBright() { brRead.running = true; }
+    Process {
+        id: brRead
+        command: ["sh", "-c", "command -v brightnessctl >/dev/null 2>&1 && brightnessctl -m"]
+        stdout: StdioCollector { onStreamFinished: {
+            const f = text.trim().split(",");
+            if (f.length >= 5) { root.brightAvail = true; root.brightness = parseInt(f[3]) / 100; } else root.brightAvail = false;
+        } }
+    }
+    Process { id: brSet }
+    Timer { id: brDebounce; interval: 60; onTriggered: { brSet.command = ["brightnessctl", "-q", "set", Math.round(root.brightness * 100) + "%"]; brSet.running = true; } }
+    function setBrightness(v) {
+        if (!brightAvail) return;
+        brightness = Math.max(0.01, Math.min(1, v));
+        brDebounce.restart();
+        Ui.flash("", "Brightness", brightness);
+    }
+    function stepBrightness(d) { setBrightness(brightness + d); }
+    Component.onCompleted: readBright()
+
+    // --- network
+    property bool netUp: false
+    property string netKind: ""        // wifi | ethernet | ""
+    property string netName: ""
+    property int netSignal: 0
+    property bool wifiOn: true
+    Process {
+        id: netProc
+        command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION dev; echo '--'; nmcli radio wifi; echo '--'; nmcli -t -f IN-USE,SIGNAL dev wifi list --rescan no"]
+        stdout: StdioCollector { onStreamFinished: {
+            const parts = text.split("--\n");
+            let up = false, kind = "", name = "";
+            for (const l of (parts[0] || "").split("\n")) {
+                const f = l.split(":");
+                if ((f[0] === "wifi" || f[0] === "ethernet") && f[1] === "connected") { up = true; if (kind !== "ethernet") { kind = f[0]; name = f.slice(2).join(":"); } }
+            }
+            root.netUp = up; root.netKind = kind; root.netName = name;
+            root.wifiOn = (parts[1] || "").trim() === "enabled";
+            let sig = 0;
+            for (const l of (parts[2] || "").split("\n")) if (l.startsWith("*:")) sig = parseInt(l.substring(2)) || 0;
+            root.netSignal = sig;
+        } }
+    }
+    Timer { interval: 8000; repeat: true; running: root.wantNet; triggeredOnStart: true; onTriggered: netProc.running = true }
+    Process { id: netSet }
+    function setWifi(on) { netSet.command = ["nmcli", "radio", "wifi", on ? "on" : "off"]; netSet.running = true; wifiOn = on; }
+
+    // --- bluetooth
+    property bool btOn: false
+    property var btDevices: []
+    Process {
+        id: btProc
+        command: ["sh", "-c", "bluetoothctl show; echo '--'; bluetoothctl devices Connected"]
+        stdout: StdioCollector { onStreamFinished: {
+            const parts = text.split("--\n");
+            root.btOn = /Powered: yes/.test(parts[0] || "");
+            root.btDevices = (parts[1] || "").split("\n").filter(l => l.startsWith("Device ")).map(l => l.split(" ").slice(2).join(" "));
+        } }
+    }
+    Timer { interval: 10000; repeat: true; running: root.wantBt; triggeredOnStart: true; onTriggered: btProc.running = true }
+    Process { id: btSet }
+    function setBt(on) { btSet.command = ["bluetoothctl", "power", on ? "on" : "off"]; btSet.running = true; btOn = on; }
+}

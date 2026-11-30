@@ -1,0 +1,49 @@
+{
+  "id": "sand",
+  "name": "Sand",
+  "light": true,
+  "surface": "#E9DFCE",
+  "surfaceAlt": "#EADFCD",
+  "text": "#2B251C",
+  "muted": "#5E533F",
+  "chip": "#172B251C",
+  "chipHover": "#292B251C",
+  "rim": "#262B251C",
+  "accent": "#7A4F25",
+  "good": "#37652F",
+  "warn": "#85500A",
+  "bad": "#A82A22",
+  "radius": 14,
+  "gap": 10,
+  "blur": false,
+  "shadow": false,
+  "windowOpacity": 1.0,
+  "wall": [
+    "#c9a77c",
+    "#dcc29b",
+    "#e7d3b1"
+  ],
+  "terminal": {
+    "bg": "#F5EEE1",
+    "fg": "#2B251C",
+    "cursor": "#7A4F25",
+    "ansi": [
+      "#2a2a28",
+      "#a82a22",
+      "#37652f",
+      "#85500a",
+      "#2a56a8",
+      "#82409a",
+      "#1f6b73",
+      "#d8d5cd",
+      "#5f5c55",
+      "#a23b32",
+      "#2e6b3a",
+      "#8a5b00",
+      "#2a56a8",
+      "#82409a",
+      "#1f6b73",
+      "#2B251C"
+    ]
+  }
+}

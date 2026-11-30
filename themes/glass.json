@@ -1,0 +1,49 @@
+{
+  "id": "glass",
+  "name": "Glass",
+  "light": false,
+  "surface": "#7A1A2226",
+  "surfaceAlt": "#6616202B",
+  "text": "#FFFFFF",
+  "muted": "#EBFFFFFF",
+  "chip": "#2EFFFFFF",
+  "chipHover": "#47FFFFFF",
+  "rim": "#70FFFFFF",
+  "accent": "#FFFFFF",
+  "good": "#8FF0A8",
+  "warn": "#FFD97A",
+  "bad": "#FFC2BC",
+  "radius": 18,
+  "gap": 10,
+  "blur": true,
+  "shadow": true,
+  "windowOpacity": 0.92,
+  "wall": [
+    "#243b44",
+    "#4d6a63",
+    "#b08a62"
+  ],
+  "terminal": {
+    "bg": "#10161a",
+    "fg": "#EAF0F2",
+    "cursor": "#FFFFFF",
+    "ansi": [
+      "#10161a",
+      "#ee8179",
+      "#8fe0a4",
+      "#f0d27f",
+      "#86b4f5",
+      "#cf9bf0",
+      "#7adcd8",
+      "#c9cfce",
+      "#60707a",
+      "#ff8f87",
+      "#97e19c",
+      "#f2d77f",
+      "#92b9ff",
+      "#dfaaf0",
+      "#8fe0e0",
+      "#EAF0F2"
+    ]
+  }
+}

@@ -1,27 +1,19 @@
 //
-// Modex Niri Shell Configuration Snippet
-// Modular KDL configuration for spawning Quickshell and window manager keybinds.
+// Modex shell: startup and binds. Included from config.kdl as "modex/modex-shell.kdl".
+// Keys here must not collide with config.kdl.
+//   Mod+Space      assistant        Mod+D          launcher
+//   Mod+Shift+C    calendar         Mod+S          settings
+//   Mod+Shift+T    cycle theme      Mod+Backspace  dismiss any overlay
+// Never bind bare Escape: niri would take it away from every application.
 //
 
-// Startup applications
 spawn-at-startup "qs" "-c" "modex"
 
-// Keybindings configuration block for Niri
-// Place these bindings inside your main niri config.kdl `binds { ... }` block.
-
 binds {
-    // Notch / Gemini Assistant Canvas (Mod+Space)
-    Mod+Space { spawn "/home/mo/modex/scripts/modex-ctl" "assistant"; }
-
-    // Toggle Calendar / Quick Controls (Mod+C)
-    Mod+C { spawn "/home/mo/modex/scripts/modex-ctl" "calendar"; }
-
-    // Cycle Theme (Mod+Shift+T)
-    Mod+Shift+T { spawn "/home/mo/modex/scripts/modex-ctl" "theme" "cycle"; }
-
-    // Cycle Layout Mode (Mod+Shift+L)
-    Mod+Shift+L { spawn "/home/mo/modex/scripts/modex-ctl" "layout" "cycle"; }
-
-    // Dismiss any Modex overlay. Never bind bare Escape here: niri would take it from every app.
-    Mod+Backspace { spawn "/home/mo/modex/scripts/modex-ctl" "dismiss"; }
+    Mod+Space hotkey-overlay-title="Modex: Assistant" { spawn "/home/mo/modex/scripts/modex-ctl" "assistant"; }
+    Mod+D hotkey-overlay-title="Modex: Launcher" { spawn "/home/mo/modex/scripts/modex-ctl" "launcher"; }
+    Mod+Shift+C hotkey-overlay-title="Modex: Calendar" { spawn "/home/mo/modex/scripts/modex-ctl" "calendar"; }
+    Mod+S hotkey-overlay-title="Modex: Settings" { spawn "/home/mo/modex/scripts/modex-ctl" "settings"; }
+    Mod+Shift+T hotkey-overlay-title="Modex: Cycle theme" { spawn "/home/mo/modex/scripts/modex-ctl" "theme" "cycle"; }
+    Mod+Backspace hotkey-overlay-title="Modex: Dismiss" { spawn "/home/mo/modex/scripts/modex-ctl" "dismiss"; }
 }

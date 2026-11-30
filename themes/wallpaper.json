@@ -1,0 +1,49 @@
+{
+  "id": "wallpaper",
+  "name": "Wallpaper (fallback)",
+  "light": false,
+  "surface": "#1C302F",
+  "surfaceAlt": "#243B3A",
+  "text": "#E6F0EA",
+  "muted": "#A5BBB2",
+  "chip": "#2EB9E0CF",
+  "chipHover": "#47B9E0CF",
+  "rim": "#2EB9E0CF",
+  "accent": "#E2B585",
+  "good": "#8FDCA8",
+  "warn": "#EBCB7A",
+  "bad": "#FF8E85",
+  "radius": 16,
+  "gap": 10,
+  "blur": false,
+  "shadow": true,
+  "windowOpacity": 1.0,
+  "wall": [
+    "#142221",
+    "#1c302f",
+    "#4d6a63"
+  ],
+  "terminal": {
+    "bg": "#142221",
+    "fg": "#E6F0EA",
+    "cursor": "#E2B585",
+    "ansi": [
+      "#142221",
+      "#ee8a80",
+      "#8fdca8",
+      "#ebcb7a",
+      "#8ab8f0",
+      "#d0a0ec",
+      "#7edcd4",
+      "#c9cfce",
+      "#5d746c",
+      "#ff8f87",
+      "#97e19c",
+      "#f2d77f",
+      "#92b9ff",
+      "#dfaaf0",
+      "#8fe0e0",
+      "#E6F0EA"
+    ]
+  }
+}

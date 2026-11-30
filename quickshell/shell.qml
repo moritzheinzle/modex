@@ -1,78 +1,48 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import "./config"
-import "./services"
-import "./components"
-import "./notch"
+import "core"
+import "services"
+import "components"
+import "bar"
+import "notch"
+import "panels"
+import "launcher"
 
 ShellRoot {
-    id: root
-
-    // Auto-trigger Notch OSD on PipeWire volume changes
-    Timer {
-        id: osdHideTimer
-        interval: 1600
-        onTriggered: {
-            if (Config.notchState === "osd" && !Config.notchPinned) {
-                Config.notchState = "idle";
-            }
-        }
-    }
-
-    Connections {
-        target: SystemStats
-        function onOsdTriggered() {
-            if (!Config.notchPinned || Config.notchState === "osd") {
-                Config.notchState = "osd";
-                osdHideTimer.restart();
-            }
-        }
-    }
-
     ModexIpc {}
 
-    // Floating Spotlight Launcher + Spatial Workspace Switcher HUD (shown on focused monitor)
-    SpotlightWindow {}
-    SpatialHudWindow {}
+    Connections {
+        target: Niri
+        function onWorkspaceChanged(ws) {
+            if (ws.is_focused) Ui.flash("", "Workspace " + ws.idx, -1, ws.output);
+        }
+    }
 
-    // Per-monitor Top Strip + Unified Control Center + Bezel-Attached Notch
     Variants {
         model: Quickshell.screens
-
         delegate: Scope {
+            id: sc
             required property var modelData
+            Wallpaper { scr: sc.modelData }
+            BarWindow { scr: sc.modelData }
+            FrameEdges { scr: sc.modelData }
+            NotchWindow { scr: sc.modelData }
+            PanelHost { scr: sc.modelData }
+            Launcher { scr: sc.modelData }
 
-            // Click anywhere outside a keyboard-grabbing overlay to close it
+            // Click-catcher below the overlays: closes pinned panels and releases the keyboard.
             PanelWindow {
-                screen: modelData
-                visible: Config.notchState === "gemini" || Config.spotlightOpen
+                screen: sc.modelData
+                visible: Ui.needsCatcher
                 anchors { top: true; bottom: true; left: true; right: true }
                 exclusionMode: ExclusionMode.Ignore
                 color: "transparent"
-                WlrLayershell.namespace: "modex-click-catcher"
+                WlrLayershell.namespace: "modex-catcher"
                 WlrLayershell.layer: WlrLayer.Top
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-                MouseArea {
-                    anchors.fill: parent
-                    onPressed: {
-                        if (Config.notchState === "gemini") Config.dismissNotch();
-                        Config.spotlightOpen = false;
-                    }
-                }
-            }
-
-            TopStripWindow {
-                screenObj: modelData
-            }
-
-            RightPanelWindow {
-                screenObj: modelData
-            }
-
-            NotchWindow {
-                screenObj: modelData
+                mask: Region { x: 0; y: Theme.bar + Theme.sp(8); width: sc.modelData.width; height: sc.modelData.height - Theme.bar - Theme.sp(8) }
+                MouseArea { anchors.fill: parent; onPressed: Ui.dismiss() }
             }
         }
     }

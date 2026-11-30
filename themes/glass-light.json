@@ -1,0 +1,49 @@
+{
+  "id": "glass-light",
+  "name": "Glass Light",
+  "light": true,
+  "surface": "#99F5F7F8",
+  "surfaceAlt": "#80FFFFFF",
+  "text": "#101214",
+  "muted": "#2C3236",
+  "chip": "#1F000000",
+  "chipHover": "#33000000",
+  "rim": "#80FFFFFF",
+  "accent": "#083F94",
+  "good": "#0E5324",
+  "warn": "#6A4000",
+  "bad": "#9A1C15",
+  "radius": 18,
+  "gap": 10,
+  "blur": true,
+  "shadow": true,
+  "windowOpacity": 0.94,
+  "wall": [
+    "#c6d3dc",
+    "#e4e9ea",
+    "#f1e6d6"
+  ],
+  "terminal": {
+    "bg": "#F7F8F8",
+    "fg": "#1d2124",
+    "cursor": "#083F94",
+    "ansi": [
+      "#2a2a28",
+      "#b3261e",
+      "#0E5324",
+      "#6A4000",
+      "#083F94",
+      "#8a3fa6",
+      "#0a6a73",
+      "#d8d5cd",
+      "#5f5c55",
+      "#a23b32",
+      "#2e6b3a",
+      "#8a5b00",
+      "#2a56a8",
+      "#82409a",
+      "#1f6b73",
+      "#1d2124"
+    ]
+  }
+}
