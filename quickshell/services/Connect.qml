@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import Quickshell.Bluetooth
 import "../core"
 
 // Backend of the control center: networks, Bluetooth devices, audio devices and apps, outputs, focus
@@ -45,7 +46,13 @@ Singleton {
             }
             root.networks = out.sort((a, b) => (b.active - a.active) || (b.signal - a.signal)); root.scanning = false; } } }
     function rescan() { if (fake) return; scanning = true; scan.running = true; }
-    property var knownNames: []
+    property var knownNames: fake ? ["Sample Home", "Sample Office"] : []
+    Process { id: forgetProc; onExited: root.refreshWifi() }
+    function forgetWifi(ssid) {
+        if (fake) { knownNames = knownNames.filter(n => n !== ssid); return; }
+        if (forgetProc.running || typeof ssid !== "string" || ssid === "") return;
+        forgetProc.command = ["nmcli", "connection", "delete", "id", ssid]; forgetProc.running = true;
+    }
     Process { id: known; command: ["nmcli", "-t", "-e", "no", "-f", "NAME,TYPE", "connection", "show"]
         stdout: StdioCollector { onStreamFinished: root.knownNames = text.split("\n").filter(l => l.endsWith(":802-11-wireless")).map(l => l.slice(0, -16)) } }
     // The password goes to nmcli on stdin only (--ask); never into argv, logs, settings or notifications.
@@ -74,22 +81,26 @@ Singleton {
     function disconnectWifi() { if (fake) { networks = networks.map(n => Object.assign({}, n, { active: false })); return; } wifiDev.running = true; }
     function refreshWifi() { if (fake) return; rescan(); known.running = true; }
 
-    // ---- Bluetooth
-    property var btList: fake ? [{ mac: "00:00:00:00:00:01", name: "Sample Headphones", connected: true, paired: true, battery: 74 }, { mac: "00:00:00:00:00:02", name: "Sample Keyboard", connected: false, paired: true, battery: -1 },
-        { mac: "00:00:00:00:00:03", name: "Sample Speaker", connected: false, paired: false, battery: -1 }] : []
-    Process { id: btAll; command: ["sh", "-c", "bluetoothctl devices; echo '--'; bluetoothctl devices Paired; echo '--'; bluetoothctl devices Connected"]
-        stdout: StdioCollector { onStreamFinished: {
-            const parts = text.split("--\n").map(p => p.split("\n").filter(l => l.startsWith("Device ")));
-            const mac = l => l.split(" ")[1], name = l => l.split(" ").slice(2).join(" ");
-            const paired = parts[1] ? parts[1].map(mac) : [], con = parts[2] ? parts[2].map(mac) : [];
-            root.btList = (parts[0] || []).map(l => ({ mac: mac(l), name: name(l), connected: con.indexOf(mac(l)) >= 0, paired: paired.indexOf(mac(l)) >= 0, battery: -1 }))
-                .sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired)); } } }
-    function refreshBt() { if (!fake) btAll.running = true; }
-    Process { id: btAct; onExited: root.refreshBt() }
-    function btToggle(mac, connect) {
-        if (fake) { btList = btList.map(d => d.mac === mac ? Object.assign({}, d, { connected: connect, paired: true }) : d); return; }
-        btAct.command = ["bluetoothctl", connect ? "connect" : "disconnect", mac]; btAct.running = true;
+    // ---- Bluetooth: Quickshell.Bluetooth. Discovery runs only while the Bluetooth page is open.
+    property bool btPageOpen: false
+    readonly property var btAdapter: fake ? null : Bluetooth.defaultAdapter
+    property var fakeBt: [{ mac: "00:00:00:00:00:01", name: "Sample Headphones", connected: true, paired: true, battery: 74 }, { mac: "00:00:00:00:00:02", name: "Sample Keyboard", connected: false, paired: true, battery: -1 },
+        { mac: "00:00:00:00:00:03", name: "Sample Speaker", connected: false, paired: false, battery: -1 }]
+    readonly property var btList: {
+        if (fake) return fakeBt;
+        if (!btAdapter) return [];
+        return btAdapter.devices.values.filter(d => d.name !== "" || d.paired).map(d => ({ mac: d.address, name: d.name || d.address, connected: d.connected, paired: d.paired, pairing: d.pairing,
+            battery: d.batteryAvailable ? Math.round(d.battery * 100) : -1, dev: d })).sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || a.name.localeCompare(b.name));
     }
+    readonly property bool btScanning: fake ? btPageOpen : (btAdapter !== null && btAdapter.discovering)
+    Binding { target: root.btAdapter; property: "discovering"; value: root.btPageOpen; when: root.btAdapter !== null && !root.fake && root.btAdapter.enabled }
+    function refreshBt() { }
+    function btToggle(item, connect) {
+        if (fake) { fakeBt = fakeBt.map(d => d.mac === item.mac ? Object.assign({}, d, { connected: connect, paired: true }) : d); return; }
+        if (item.dev) { if (connect) item.dev.connect(); else item.dev.disconnect(); }
+    }
+    function btPair(item) { if (fake) { fakeBt = fakeBt.map(d => d.mac === item.mac ? Object.assign({}, d, { paired: true }) : d); return; } if (item.dev) item.dev.pair(); }
+    function btRemove(item) { if (fake) { fakeBt = fakeBt.map(d => d.mac === item.mac ? Object.assign({}, d, { paired: false, connected: false }) : d); return; } if (item.dev) item.dev.forget(); }
 
     // ---- audio devices and apps
     readonly property var nodes: Pipewire.nodes.values
@@ -105,37 +116,89 @@ Singleton {
     function setDefaultSource(s) { if (!fake && s.node) Pipewire.preferredDefaultAudioSource = s.node; }
     function setStreamVolume(s, v) { if (!fake && s.node && s.node.audio) s.node.audio.volume = Math.max(0, Math.min(1, v)); }
 
-    // ---- outputs (read with niri msg; scale changes are temporary and revert unless kept)
-    property var outputs: fake ? [{ name: "SAMPLE-1", scale: 1, mode: "1920x1080@60", refresh: 60 }, { name: "SAMPLE-2", scale: 1.5, mode: "2560x1440@120", refresh: 120 }] : []
+    // ---- outputs (read with niri msg; every change is temporary and reverts after 10 s unless kept)
+    property var outputs: fake ? [
+        { name: "SAMPLE-1", scale: 1, mode: "1920x1080@60", curId: "1920x1080@60.000", modes: [{ id: "1920x1080@60.000", w: 1920, h: 1080, hz: 60 }, { id: "1920x1080@144.000", w: 1920, h: 1080, hz: 144 }, { id: "1280x720@60.000", w: 1280, h: 720, hz: 60 }], x: 0, y: 0, lw: 1920, lh: 1080 },
+        { name: "SAMPLE-2", scale: 1.5, mode: "2560x1440@120", curId: "2560x1440@120.000", modes: [{ id: "2560x1440@120.000", w: 2560, h: 1440, hz: 120 }, { id: "2560x1440@60.000", w: 2560, h: 1440, hz: 60 }], x: 1920, y: 0, lw: 1706, lh: 960 }] : []
     Process { id: outRead; command: ["niri", "msg", "-j", "outputs"]
-        stdout: StdioCollector { onStreamFinished: { try { const o = JSON.parse(text); root.outputs = Object.keys(o).map(k => ({ name: k, scale: o[k].logical ? o[k].logical.scale : 1,
-            mode: o[k].modes && o[k].current_mode !== undefined ? o[k].modes[o[k].current_mode].width + "x" + o[k].modes[o[k].current_mode].height + "@" + Math.round(o[k].modes[o[k].current_mode].refresh_rate / 1000) : "", refresh: 0 })); } catch (e) {} } } }
+        stdout: StdioCollector { onStreamFinished: { try { const o = JSON.parse(text); root.outputs = Object.keys(o).map(k => {
+            const e = o[k], ms = Array.isArray(e.modes) ? e.modes.slice(0, 60) : [], cm = (e.current_mode !== undefined && e.current_mode !== null) ? ms[e.current_mode] : null;
+            const modes = ms.map(m => ({ id: m.width + "x" + m.height + "@" + (m.refresh_rate / 1000).toFixed(3), w: m.width, h: m.height, hz: Math.round(m.refresh_rate / 100) / 10 }));
+            const lg = e.logical || {};
+            return { name: k, scale: lg.scale || 1, mode: cm ? cm.width + "x" + cm.height + "@" + Math.round(cm.refresh_rate / 1000) : "", curId: cm ? cm.width + "x" + cm.height + "@" + (cm.refresh_rate / 1000).toFixed(3) : "", modes: modes,
+                x: lg.x || 0, y: lg.y || 0, lw: lg.width || 0, lh: lg.height || 0 }; }); } catch (e) {} } } }
     function refreshOutputs() { if (!fake) outRead.running = true; }
+    // what changed and how to undo it: { kind: scale|mode|position, name, prev }
     property string pendingOut: ""
+    property var pendingUndo: null
     property real prevScale: 1
     property int countdown: 0
     Process { id: outSet; onExited: root.refreshOutputs() }
-    function applyScale(name, scale) {
-        const cur = outputs.find(o => o.name === name); if (!cur || pendingOut !== "") return;
-        pendingOut = name; prevScale = cur.scale; countdown = 10;
-        outputs = outputs.map(o => o.name === name ? Object.assign({}, o, { scale: scale }) : o);
-        if (!fake) { outSet.command = ["niri", "msg", "output", name, "scale", String(scale)]; outSet.running = true; }
-        keepTimer.restart();
+    function outCmd(kind, name, v) {
+        if (kind === "scale") return ["niri", "msg", "output", name, "scale", String(v)];
+        if (kind === "mode") return ["niri", "msg", "output", name, "mode", String(v)];
+        return ["niri", "msg", "output", name, "position", "set", String(Math.round(v.x)), String(Math.round(v.y))];
     }
-    function keepChanges() { keepTimer.stop(); pendingOut = ""; countdown = 0; }
+    function patchOut(name, p) { outputs = outputs.map(o => o.name === name ? Object.assign({}, o, p) : o); }
+    function stage(kind, name, prev, next, patch) {
+        if (pendingOut !== "") return false;
+        pendingOut = name; pendingUndo = { kind: kind, name: name, prev: prev }; countdown = 10;
+        patchOut(name, patch);
+        if (!fake) { outSet.command = outCmd(kind, name, next); outSet.running = true; }
+        keepTimer.restart();
+        return true;
+    }
+    function applyScale(name, scale) { const cur = outputs.find(o => o.name === name); if (cur && cur.scale !== scale) { prevScale = cur.scale; stage("scale", name, cur.scale, scale, { scale: scale }); } }
+    function applyMode(name, id) {
+        const cur = outputs.find(o => o.name === name); if (!cur || cur.curId === id || !cur.modes.some(m => m.id === id)) return;
+        const m = cur.modes.find(x => x.id === id);
+        stage("mode", name, cur.curId, id, { curId: id, mode: m.w + "x" + m.h + "@" + Math.round(m.hz) });
+    }
+    function applyPosition(name, x, y) {
+        const cur = outputs.find(o => o.name === name); if (!cur || (cur.x === Math.round(x) && cur.y === Math.round(y))) return;
+        stage("position", name, { x: cur.x, y: cur.y }, { x: x, y: y }, { x: Math.round(x), y: Math.round(y) });
+    }
+    function keepChanges() { keepTimer.stop(); pendingOut = ""; pendingUndo = null; countdown = 0; }
     function revertChanges() {
         keepTimer.stop();
-        outputs = outputs.map(o => o.name === pendingOut ? Object.assign({}, o, { scale: prevScale }) : o);
-        if (!fake) { outSet.command = ["niri", "msg", "output", pendingOut, "scale", String(prevScale)]; outSet.running = true; }
-        pendingOut = ""; countdown = 0;
+        const u = pendingUndo;
+        if (u) {
+            if (u.kind === "scale") patchOut(u.name, { scale: u.prev });
+            else if (u.kind === "mode") { const o = outputs.find(x => x.name === u.name), m = o ? o.modes.find(z => z.id === u.prev) : null; patchOut(u.name, { curId: u.prev, mode: m ? m.w + "x" + m.h + "@" + Math.round(m.hz) : "" }); }
+            else patchOut(u.name, { x: u.prev.x, y: u.prev.y });
+            if (!fake) { outSet.command = outCmd(u.kind, u.name, u.prev); outSet.running = true; }
+        }
+        pendingOut = ""; pendingUndo = null; countdown = 0;
     }
     Timer { id: keepTimer; interval: 1000; repeat: true; onTriggered: { root.countdown--; if (root.countdown <= 0) root.revertChanges(); } }
 
-    // ---- focus modes
-    property string focusMode: Notifs.dnd ? "dnd" : "off"
+    // ---- focus modes: Off | Do not disturb | Work | Sleep. They really differ:
+    //   dnd   holds every notification except urgent ones
+    //   work  like dnd, but apps on the allowed list still show, and the focus timer starts
+    //   sleep like dnd, dims the shell via a dark theme (if enabled) and mutes sounds (only if the user enabled that)
+    property string focusMode: "off"
+    property int focusEndMin: 0            // auto-end after N minutes, 0 = until switched off
+    property real focusEndAt: 0
+    property string preTheme: ""
+    property bool mutedByFocus: false
+    readonly property var darkPair: ({ "glass-light": "glass", paper: "obsidian", sand: "midnight", "retro-platinum": "midnight" })
     function setFocusMode(m) {
-        if (m === "off") { Notifs.dnd = false; Focus.reset(); }
-        else { Notifs.dnd = true; if (m === "work") { if (!Focus.running) Focus.toggle(); } else { if (Focus.running) Focus.toggle(); } }
-        focusMode = m;
+        if (["off", "dnd", "work", "sleep"].indexOf(m) < 0) return;
+        const prev = focusMode;
+        focusMode = m; Notifs.mode = m; Notifs.dnd = m !== "off";
+        if (m === "work") { if (!Focus.running) Focus.toggle(); } else if (Focus.running || Focus.done) Focus.reset();
+        if (m === "sleep" && prev !== "sleep") {
+            if (Settings.focusSleepDark && Theme.light) { preTheme = Settings.theme; Settings.setTheme(darkPair[Settings.theme] || "obsidian"); }
+            if (Settings.focusSleepMute && !Sys.muted) { mutedByFocus = true; if (!fake) Sys.toggleMute(); }
+        } else if (prev === "sleep" && m !== "sleep") {
+            if (preTheme !== "") { Settings.setTheme(preTheme); preTheme = ""; }
+            if (mutedByFocus) { mutedByFocus = false; if (!fake && Sys.muted) Sys.toggleMute(); }
+        }
+        focusEndAt = (m !== "off" && focusEndMin > 0) ? Date.now() + focusEndMin * 60000 : 0;
     }
+    function setFocusEnd(min) { focusEndMin = min; focusEndAt = (focusMode !== "off" && min > 0) ? Date.now() + min * 60000 : 0; }
+    Timer { interval: 15000; repeat: true; running: root.focusEndAt > 0; onTriggered: if (Date.now() >= root.focusEndAt) root.setFocusMode("off") }
+    // switching quiet mode elsewhere (hub toggle) keeps the mode label honest
+    Connections { target: Notifs
+        function onDndChanged() { if (!Notifs.dnd && root.focusMode !== "off") root.setFocusMode("off"); else if (Notifs.dnd && root.focusMode === "off") { root.focusMode = "dnd"; Notifs.mode = "dnd"; } } }
 }

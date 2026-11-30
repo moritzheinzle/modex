@@ -47,6 +47,8 @@ PanelWindow {
     implicitHeight: bufH
     readonly property bool gate: !needTall || height >= tallNeed - 0.5
 
+    Backdrop { id: bd; scr: win.scr; originY: 0
+        wantCapture: win.needTall || win.openSide !== "" || win.st === "hub" || win.st === "media" || win.st === "drop" || win.st === "confirm" }
     mask: Region {
         Region { item: isL.maskItem }
         Region { item: isC.maskItem }
@@ -86,7 +88,7 @@ PanelWindow {
     onLayTextChanged: Island.setLayoutText(name, layText)
     MorphIsland {
         id: isL
-        edge: "left"; ty: win.topY; gate: win.gate
+        edge: "left"; backdrop: bd; ty: win.topY; gate: win.gate
         tx: win.lay.lx; tw: win.sidesOn ? win.lay.lw : 0
         th: Math.min(win.maxIslandH, win.openSide === "left" ? win.rowH + win.padS + win.detH + win.padS : (win.hair && !revealL ? Theme.sp(5) : win.rowH))
         plate: win.plateSides || win.openSide === "left"
@@ -99,7 +101,7 @@ PanelWindow {
     }
     MorphIsland {
         id: isR
-        edge: "right"; ty: win.topY; gate: win.gate
+        edge: "right"; backdrop: bd; ty: win.topY; gate: win.gate
         tx: win.lay.rx; tw: win.sidesOn ? win.lay.rw : 0
         th: Math.min(win.maxIslandH, win.openSide === "right" ? win.rowH + win.padS + win.detH + win.padS : (win.hair && !revealR ? Theme.sp(5) : win.rowH))
         plate: win.plateSides || win.openSide === "right"
@@ -127,7 +129,7 @@ PanelWindow {
 
     MorphIsland {
         id: isC
-        edge: "centre"; ty: win.topY; gate: win.gate
+        edge: "centre"; backdrop: bd; ty: win.topY; gate: win.gate
         tx: win.lay.cx; tw: win.lay.cw; th: win.cHWant
         flatTL: Island.attached; flatTR: Island.attached
         tint: win.st === "idle" || win.st === "activity" || win.st === "osd" ? Theme.surface : Theme.panel
@@ -138,13 +140,13 @@ PanelWindow {
         Slot { id: sOsd; st: win.st; sw: isC.surf.width; names: ["osd"]; sourceComponent: Component { OsdContent {} } }
         Slot { id: sNotif; preload: true; st: win.st; sw: isC.surf.width; names: ["notification"]; sourceComponent: Component { NotifContent {} } }
         Slot { id: sMedia; st: win.st; sw: isC.surf.width; names: ["media"]; sourceComponent: Component { MediaContent {} } }
-        Slot { id: sAi; preload: true; st: win.st; sw: isC.surf.width; names: ["ai"]; sourceComponent: Component { AiContent { scrName: win.name } } }
-        Slot { id: sAnswer; preload: true; st: win.st; sw: isC.surf.width; names: ["answer"]; sourceComponent: Component { AiContent { scrName: win.name; answerOnly: true } } }
-        Slot { id: sLauncher; preload: true; st: win.st; sw: isC.surf.width; names: ["launcher"]; sourceComponent: Component { LauncherContent { scrName: win.name } } }
-        Slot { id: sDrop; preload: true; st: win.st; sw: isC.surf.width; names: ["drop"]; sourceComponent: Component { DropContent { scrName: win.name } } }
+        Slot { id: sAi; st: win.st; sw: isC.surf.width; names: ["ai"]; sourceComponent: Component { AiContent { scrName: win.name } } }
+        Slot { id: sAnswer; st: win.st; sw: isC.surf.width; names: ["answer"]; sourceComponent: Component { AiContent { scrName: win.name; answerOnly: true } } }
+        Slot { id: sLauncher; st: win.st; sw: isC.surf.width; names: ["launcher"]; sourceComponent: Component { SpotlightContent { scrName: win.name; maxH: win.maxIslandH } } }
+        Slot { id: sDrop; st: win.st; sw: isC.surf.width; names: ["drop"]; sourceComponent: Component { DropContent { scrName: win.name } } }
         Slot { id: sConfirm; st: win.st; sw: isC.surf.width; names: ["confirm"]; sourceComponent: Component { ConfirmContent {} } }
-        Slot { id: sHub; preload: true; st: win.st; sw: isC.surf.width; names: ["hub"]; sourceComponent: Component { HubContent { scrName: win.name } } }
-        Slot { id: sSettings; preload: true; st: win.st; sw: isC.surf.width; names: ["settings"]; sourceComponent: Component { SettingsContent { maxH: win.maxIslandH } } }
+        Slot { id: sHub; st: win.st; sw: isC.surf.width; names: ["hub"]; sourceComponent: Component { HubContent { scrName: win.name } } }
+        Slot { id: sSettings; st: win.st; sw: isC.surf.width; names: ["settings"]; sourceComponent: Component { SettingsContent { maxH: win.maxIslandH } } }
 
 
         TapHandler {
@@ -177,10 +179,11 @@ PanelWindow {
         if (st === "media") { if (hov) Island.mediaIn(name); else Island.mediaOut(); }
     }
     readonly property bool sideHov: isL.hovered || isR.hovered
-    onOpenSideChanged: if (openSide === "") Island.ccPage = ""
+    onOpenSideChanged: if (openSide === "") { Island.ccPage = ""; Island.ccEditing = false; }
     readonly property bool overOpen: (openSide === "left" && isL.hovered) || (openSide === "right" && isR.hovered)
-    onOverOpenChanged: { if (overOpen) Ui.overScreen = name; else if (Ui.overScreen === name) { Ui.overScreen = ""; if (openSide !== "") Ui.leave(); } }
-    onSideHovChanged: if (openSide !== "") { if (sideHov) Ui.keep(); else Ui.leave(); }
+    // the pointer is over the island that hosts the open detail: keep it; leaving starts the 250 ms close timer.
+    // (Hovering the OTHER side island does not keep a detail open, so it can never get stuck.)
+    onOverOpenChanged: { if (overOpen) { Ui.overScreen = name; Ui.keep(); } else if (Ui.overScreen === name) { Ui.overScreen = ""; if (openSide !== "") Ui.leave(); } }
     readonly property bool hubWanted: hov && (st === "idle" || st === "activity" || st === "hub")
     onHubWantedChanged: Qt.callLater(() => {
         if (hubWanted) Ui.hover("hub", name, isC.surf.x + isC.surf.width / 2, "centre");

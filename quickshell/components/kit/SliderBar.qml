@@ -18,7 +18,7 @@ Item {
         MouseArea { anchors.fill: parent; anchors.margins: -Theme.s2; onClicked: s.iconClicked() } }
     Label { anchors.right: parent.right; anchors.rightMargin: Theme.s3; anchors.verticalCenter: parent.verticalCenter; text: Math.round(s.value * 100); color: s.value > 0.9 ? Theme.accentText : Theme.text; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
     function setFrom(x) { s.moved(Math.max(0, Math.min(1, x / s.width))); }
-    DragHandler { id: dh; target: null; onCentroidChanged: if (active) s.setFrom(centroid.position.x) }
+    DragHandler { id: dh; target: null; onActiveChanged: { if (active) Ui.dragStart(); else Ui.dragEnd(); } Component.onDestruction: if (active) Ui.dragEnd(); onCentroidChanged: if (active) s.setFrom(centroid.position.x) }
     TapHandler { onTapped: p => s.setFrom(p.position.x) }
     WheelHandler { onWheel: e => s.moved(Math.max(0, Math.min(1, s.value + (e.angleDelta.y > 0 ? 0.04 : -0.04)))) }
     HoverHandler { cursorShape: Qt.PointingHandCursor }

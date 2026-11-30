@@ -9,11 +9,11 @@ Item {
     id: c
     property string scrName: ""
     property bool answerOnly: false
-    property string pre: Island.aiPrefill
-    onPreChanged: if (pre !== "" && !answerOnly) { field.text = pre; field.input.cursorPosition = pre.length; Island.aiPrefill = ""; }
+    function takePrefill() { if (Island.aiPrefill !== "" && !answerOnly && visible) { field.text = Island.aiPrefill; field.input.cursorPosition = field.text.length; Island.aiPrefill = ""; } }
+    Connections { target: Island; function onAiPrefillChanged() { Qt.callLater(c.takePrefill); } }
     implicitWidth: Theme.sp(540 * Settings.islandScale)
-    implicitHeight: Math.min(Theme.sp(560), col.implicitHeight + Theme.sp(32))
-    onVisibleChanged: if (visible) { AiService.refreshQuota(); if (!answerOnly) field.focusEntry(); if (pre !== "" && !answerOnly) { field.text = pre; Island.aiPrefill = ""; } }
+    implicitHeight: Math.min(Theme.sp(720), col.implicitHeight + Theme.sp(32))
+    onVisibleChanged: if (visible) { AiService.refreshQuota(); if (!answerOnly) field.focusEntry(); takePrefill(); }
 
     ColumnLayout {
         id: col
@@ -26,15 +26,7 @@ Item {
         }
         Label { visible: !c.answerOnly && AiService.prompt !== "" && (AiService.busy || AiService.response !== ""); Layout.fillWidth: true; Layout.leftMargin: Theme.sp(4)
             text: AiService.prompt; color: Theme.muted; font.pixelSize: Theme.fsSmall; maximumLineCount: 1; elide: Text.ElideRight }
-        Flow { Layout.fillWidth: true; spacing: Theme.sp(6); visible: AiService.tools.length > 0
-            Repeater { model: AiService.tools
-                Rectangle { required property var modelData; height: Theme.sp(22); width: tl.implicitWidth + 16; radius: height / 2; color: Theme.chip
-                    Label { id: tl; anchors.centerIn: parent; text: modelData.icon + " " + modelData.label; font.pixelSize: Theme.fsSmall } } } }
-        Flickable { visible: AiService.response !== ""; Layout.fillWidth: true; Layout.preferredHeight: Math.min(Theme.sp(260), rt.implicitHeight); contentHeight: rt.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
-            Label { id: rt; width: parent.width; text: AiService.response; wrapMode: Text.Wrap; elide: Text.ElideNone; font.pixelSize: Theme.fs + 2; lineHeight: 1.12 } }
-        Label { visible: AiService.error !== ""; Layout.fillWidth: true; text: AiService.error; color: Theme.bad; wrapMode: Text.Wrap; elide: Text.ElideNone }
-        ConfirmCard { visible: AiService.attention; Layout.fillWidth: true }
-        Label { visible: AiService.runOutput !== ""; Layout.fillWidth: true; text: AiService.runOutput; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone; font.pixelSize: Theme.fsSmall; maximumLineCount: 8 }
+        AnswerBody { Layout.fillWidth: true }
         RowLayout { Layout.fillWidth: true; visible: !c.answerOnly || AiService.minuteLeft >= 0
             Label { Layout.fillWidth: true; visible: AiService.minuteLeft >= 0; color: Theme.muted; font.pixelSize: Theme.fsSmall
                 text: AiService.minuteLeft + " left this minute, " + AiService.dayLeft + " today" + (AiService.model !== "" ? "  ·  " + AiService.model : "") }

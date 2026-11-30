@@ -34,7 +34,12 @@ Singleton {
         openId = id; openScreen = screenName; openSide = side || "centre";
         if (x !== undefined) anchorX = x;
     }
-    function leave() { if (!pinned && !kbd) closeTimer.restart(); }
+    // number of active drags (sliders, dragged tiles). While one runs the pointer may leave the surface
+    // and the panel must stay; when the last one ends the normal 250 ms leave timer starts if needed.
+    property int dragging: 0
+    function dragStart() { dragging++; closeTimer.stop(); }
+    function dragEnd() { dragging = Math.max(0, dragging - 1); if (dragging === 0 && overScreen === "" && !pinned && !kbd && openId !== "") closeTimer.restart(); }
+    function leave() { if (!pinned && !kbd && dragging === 0) closeTimer.restart(); }
     function keep() { closeTimer.stop(); }
     function toggle(id, screenName, x, side) {
         if (pinned && openId === id && openScreen === screenName) { dismiss(); return; }
@@ -55,6 +60,6 @@ Singleton {
         id: closeTimer
         interval: 250
         // leaving a bar icon for the panel below it in the same island is not leaving the island
-        onTriggered: if (!root.pinned && !root.kbd && !(root.overScreen !== "" && root.overScreen === root.openScreen && root.openSide !== "centre")) { root.openId = ""; root.calOffset = 0; }
+        onTriggered: if (!root.pinned && !root.kbd && root.dragging === 0 && !(root.overScreen !== "" && root.overScreen === root.openScreen && root.openSide !== "centre")) { root.openId = ""; root.calOffset = 0; }
     }
 }

@@ -12,15 +12,15 @@ Item {
     property var screenObj
     property var order: []                 // module ids in row order, for the swap direction
     readonly property var views: ({ workspaces: "../panels/WorkspacesView.qml", title: "../panels/TitleView.qml", clock: "../panels/CalendarView.qml",
-        media: "../panels/MediaView.qml", cpu: "../panels/SystemView.qml", ram: "../panels/SystemView.qml", ai: "../panels/AskView.qml" })
-    readonly property var widths: ({ workspaces: 320, title: 280, clock: 290, media: 310, cpu: 270, ram: 270, ai: 380 })
+        media: "../panels/MediaView.qml", cpu: "../panels/SystemView.qml", ram: "../panels/SystemView.qml", disk: "../panels/SystemView.qml", temp: "../panels/SystemView.qml", ai: "../panels/AskView.qml" })
+    readonly property var widths: ({ workspaces: 320, title: 280, clock: 290, media: 310, cpu: 270, ram: 270, disk: 270, temp: 270, ai: 380 })
     function valid(p, sd) { return sd === "right" ? (p !== "" && p !== "settings" && p !== "tray" && Settings.right.indexOf(p) >= 0) : views[p] !== undefined; }
     function viewFor(p) { return side === "right" ? "ControlCenter.qml" : views[p]; }
     property string shown: ""
     property string shownSrc: ""
     property bool useA: true
     readonly property Loader front: useA ? ldA : ldB
-    readonly property real wantW: side === "right" ? Theme.sp(392) : Theme.sp(widths[shown] || 280)
+    readonly property real wantW: side === "right" ? (Island.twoCol(screenObj) && Island.ccPage === "" ? Theme.sp(784) : Theme.sp(392)) : Theme.sp(widths[shown] || 280)
     readonly property real wantH: front.item ? front.height : 0
     implicitWidth: wantW
     implicitHeight: wantH

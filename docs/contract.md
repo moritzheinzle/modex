@@ -61,3 +61,35 @@ path only are put into the prompt, never contents).
 No surface may hold exclusive keyboard focus unless the island is the assistant or launcher, or the user clicked a Field.
 The grab is bound to the surface and island state it was taken in (Ui.grab/Island.ownerKey): when that changes it is gone,
 so it never follows the pointer. Esc, outside click, the shortcut again and `modex-ctl dismiss` all release it. Bare Escape is never bound in niri.
+
+## Liquid glass (material liquid)
+shaders/glass.frag samples a backdrop texture (components/Backdrop.qml): lens refraction in the outer ~14 px along the SDF normal with
+chromatic dispersion, fresnel rim, pointer-following rim specular, gel response (brightness and a 1.4 px swell, shader only, so the input
+mask stays exact), content-lit coloured shadow and a per-pixel tint floor that keeps text at >= 4.5:1 against the sampled backdrop (the
+tint is raised only as needed; the text colour itself never flips per surface). shell.json: refraction off|wallpaper|windows (default
+wallpaper), refractStrength, dispersion, glassTint, blurLook (0..1). `windows` takes ONE ScreencopyView capture when an island expands,
+keeps it in memory while expanded, drops it afterwards and falls back to the wallpaper texture if the capture fails. Compositor blur stays.
+
+## Spotlight
+Mod+Space and Mod+D (toggleLauncher, toggleSpotlight, toggleAssistant, openAssistant) open one field (userState "launcher"). Enter opens a clear
+match (prefix or exact, at most three words) or the calculator, otherwise asks; Tab or Ctrl+Enter always ask; a leading ? always asks.
+After asking the same island shows the answer view (follow-up field, session history in memory, new chat = --new, cancel).
+shell.json spotlightMerge=false keeps launcher and assistant separate.
+
+## AI widgets (type "widget", see ai/PROTOCOL.md)
+services/AiService validates every field (types, clamped lengths and counts, unknown kinds ignored, text always PlainText, no URL is loaded).
+components/widgets/: weather (animated sky shader), timer (ring, live countdown from the end date, shown in the resting island too), math,
+system (rings), card (+ generic). hubWidget in shell.json stores only the pinned kind. Weather is never requested automatically.
+
+## Status styles and modules
+statusStyle icons|rings|bars|minimal (presets Rings Minimal, Bars Minimal; also in the dock). Modules cpu, ram, disk, temp were added to the
+default right island.
+
+## Control center
+Expand handle (two columns on outputs >= 1100 px, ccExpanded), edit mode (drag, resize small/wide, add, remove, reset; ccTiles, null = defaults),
+Bluetooth discovery only while its page is open (Quickshell.Bluetooth), Wi-Fi forget and details, Display refresh-rate picker and draggable
+monitor miniature with a 10 s keep/revert for scale, mode and position, Focus modes off|dnd|work|sleep (work: allowed apps, sleep: dark theme
+and mute only if enabled, optional auto end). Always Fused is hidden (not good enough): layout "fused" is still read from old configs.
+
+## Test-only IPC (MODEX_TEST=1; the assistant is faked, nothing is spawned)
+testWidget(kind) testEvent(json) testClearWidgets spotFill(text) spotEnter spotMode backdropState ccEdit ccTiles ccAction focusState.

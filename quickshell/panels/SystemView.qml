@@ -25,5 +25,7 @@ Column {
             ShapePath { strokeColor: Theme.accent; strokeWidth: 1.5; fillColor: "transparent"
                 PathPolyline { path: Sys.cpuHist.map((p, i) => Qt.point(i * (v.width / 29), Theme.sp(28) * (1 - p / 100))) } } } }
     Meter { name: "Memory"; pct: Sys.ram; extra: Sys.ramUsedGb.toFixed(1) + " / " + Sys.ramTotalGb.toFixed(1) + " GB" }
+    Meter { name: "Disk (/)"; pct: Sys.disk; extra: Sys.diskUsedGb.toFixed(0) + " / " + Sys.diskTotalGb.toFixed(0) + " GB" }
+    Meter { visible: Sys.hasTemp; name: "Temperature"; pct: Math.min(100, Sys.temp); extra: Sys.temp + " \u00b0C" }
     Meter { visible: Sys.hasBattery; name: "Battery"; pct: Sys.batteryPct }
 }

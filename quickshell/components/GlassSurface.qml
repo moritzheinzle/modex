@@ -21,6 +21,8 @@ Item {
     property real phase: Island.rimPhase
     property real glass: Theme.glassAmt
     property alias hovered: hh.hovered
+    property Item backdrop: null          // components/Backdrop of the window this surface lives in
+    readonly property bool lensOn: backdrop !== null && Theme.lens3d && backdrop.on
     readonly property real blurRadius: Math.max(0, Math.min(Math.max(tl, tr, bl, br), Math.min(width, height) / 2))
     // item in this surface's coordinates the pointer glow is computed from
     readonly property bool hasGlow: hh.hovered
@@ -28,6 +30,9 @@ Item {
     function v4(c) { return Qt.vector4d(c.r, c.g, c.b, c.a); }
 
     HoverHandler { id: hh }
+    PointHandler { id: ph; acceptedButtons: Qt.LeftButton; grabPermissions: PointerHandler.ApprovesTakeOverByAnything }
+    property real pressAmt: ph.active ? (g.height < 90 ? 1 : 0.35) : 0
+    Behavior on pressAmt { enabled: Theme.motion; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     property real glowAmt: hh.hovered ? 1 : 0
     Behavior on glowAmt { enabled: Theme.motion; NumberAnimation { duration: 180 } }
 
@@ -58,6 +63,17 @@ Item {
         property vector4d colA: g.v4(Qt.rgba(0.35, 0.62, 1.0, 1))
         property vector4d colB: g.v4(Qt.rgba(0.80, 0.42, 1.0, 1))
         property vector4d colC: g.v4(Qt.rgba(1.0, 0.55, 0.45, 1))
+        property vector4d bdRect: Qt.vector4d(g.x, g.y + (g.backdrop ? g.backdrop.originY : 0), g.backdrop ? g.backdrop.sw : 1, g.backdrop ? g.backdrop.sh : 1)
+        property vector4d txtCol: g.v4(Theme.text)
+        property real refr: g.lensOn ? Settings.refractStrength * Theme.sp(22) : 0
+        property real disp: Settings.dispersion
+        property real press: g.pressAmt
+        property real capMix: g.backdrop ? g.backdrop.capMix : 0
+        property real frost: Settings.blurLook
+        property real topClamp: Island.topReserve
+        property real enforce: 1
+        property variant backdrop: g.backdrop ? g.backdrop.wallTex : null
+        property variant capture: g.backdrop ? g.backdrop.capTex : null
         fragmentShader: Qt.resolvedUrl("../shaders/glass.frag.qsb")
     }
 }

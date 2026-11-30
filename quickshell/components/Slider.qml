@@ -15,7 +15,7 @@ Item {
     Rectangle { width: Theme.sp(14); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter
         x: (s.width - width) * s.frac; color: Theme.text; border.width: 1; border.color: Theme.rim }
     function setFrom(x) { s.moved(s.from + (s.to - s.from) * Math.max(0, Math.min(1, x / s.width))); }
-    DragHandler { target: null; onCentroidChanged: if (active) s.setFrom(centroid.position.x) }
+    DragHandler { target: null; onActiveChanged: { if (active) Ui.dragStart(); else Ui.dragEnd(); } Component.onDestruction: if (active) Ui.dragEnd(); onCentroidChanged: if (active) s.setFrom(centroid.position.x) }
     TapHandler { onTapped: (p) => s.setFrom(p.position.x) }
     WheelHandler { onWheel: e => s.moved(Math.max(s.from, Math.min(s.to, s.value + (e.angleDelta.y > 0 ? 1 : -1) * s.step * (s.to - s.from)))) }
     HoverHandler { cursorShape: Qt.PointingHandCursor }

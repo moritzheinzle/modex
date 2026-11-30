@@ -12,6 +12,8 @@ Singleton {
     readonly property var toast: toasts.length > 0 ? toasts[0] : null
     readonly property int more: Math.max(0, toasts.length - 1)
     property bool dnd: false
+    property string mode: "off"       // off | dnd | work | sleep (set by Connect.setFocusMode)
+    function allowedApp(app) { const a = String(app || "").toLowerCase(); return a !== "" && Settings.focusAllowed.some(x => String(x).toLowerCase() === a); }
     property int unread: 0
     property var live: ({})           // id -> Notification (for actions)
     property int seq: 0
@@ -32,7 +34,7 @@ Singleton {
                            secs: Math.max(Settings.notifSeconds, n.expireTimeout > 0 ? n.expireTimeout / 1000 : 0) };
             root.history = [item].concat(root.history).slice(0, 30);
             root.unread++;
-            if (!root.dnd || item.urgent) {
+            if (!root.dnd || item.urgent || (root.mode === "work" && root.allowedApp(item.app))) {
                 const first = root.toasts.length === 0;
                 root.toasts = root.toasts.concat([item]).slice(-6);
                 if (first) toastTimer.restart();

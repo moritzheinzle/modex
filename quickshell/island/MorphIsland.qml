@@ -21,6 +21,7 @@ Item {
     property string edge: "centre"        // which edge the island is anchored to: left | right | centre
     property color tint: Theme.surface
     property real rimAmt: 0
+    property Item backdrop: null
     property alias surf: surf
     property alias hovered: surf.hovered
     default property alias content: inner.data
@@ -54,6 +55,7 @@ Item {
         width: mi.tw
         height: mi.ah
         plate: mi.plate
+        backdrop: mi.backdrop
         radius: Theme.corner(height)
         tl: mi.flatTL ? 0 : radius
         tr: mi.flatTR ? 0 : radius

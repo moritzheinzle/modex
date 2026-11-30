@@ -5,6 +5,8 @@ import Quickshell.Io
 import "../core"
 
 // The only AI process owner. argv lists only; nothing runs without a click.
+// Everything that comes from the model or a widget event is untrusted: types are checked, lengths and
+// counts are clamped, unknown kinds are ignored and nothing is ever loaded from a URL in it.
 Singleton {
     id: root
     property bool busy: false
@@ -18,40 +20,172 @@ Singleton {
     property int minuteLeft: -1
     property int dayLeft: -1
     property string runOutput: ""
+    property var widgets: []          // validated widgets of the current answer, max 6: {key, kind, data}
+    property var history: []          // this session only, in memory: {prompt, response, widgets, tools, model, error}
+    property var lastByKind: ({})     // last validated data per widget kind (hub pin, control center weather tile)
+    property var timers: []           // validated timers {id,label,durationSec,startedAt,endsAt,status}
+    property bool nextFresh: false    // the next question starts a new chat (--new)
+    property real nowSec: Date.now() / 1000
     readonly property bool attention: confirmCmd !== ""
+    readonly property bool test: Quickshell.env("MODEX_TEST") === "1"
 
     readonly property var env: ({ MODEX_CONFIG_DIR: Settings.configDir, MODEX_STATE_DIR: Settings.stateDir })
     readonly property string script: Settings.aiDir + "/modex_ai.py"
 
+    // ---- validation helpers
+    function str(x, n) { return typeof x === "string" ? x.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").slice(0, n) : ""; }
+    function num(x, lo, hi, d) { return (typeof x === "number" && isFinite(x)) ? Math.min(hi, Math.max(lo, x)) : d; }
+    readonly property var icons: ["clear", "partly-cloudy", "cloudy", "fog", "rain", "snow", "thunderstorm"]
+    readonly property var ops: ["evaluate", "integral", "definite_integral", "derivative", "limit", "solve", "simplify", "factor", "expand"]
+    function icon(x) { return icons.indexOf(x) >= 0 ? x : "cloudy"; }
+    function timerOf(t) {
+        if (!t || typeof t !== "object") return null;
+        const ends = num(t.endsAt, 0, 4102444800, 0);
+        if (ends <= 0) return null;
+        const dur = num(t.durationSec, 1, 7 * 86400, Math.max(1, ends - num(t.startedAt, 0, 4102444800, ends - 60)));
+        const st = ["running", "done", "cancelled", "paused"].indexOf(t.status) >= 0 ? t.status : "running";
+        return { id: str(t.id, 48) || ("t-" + ends), label: str(t.label, 40), durationSec: dur, startedAt: ends - dur, endsAt: ends, status: st };
+    }
+    // returns a clean { kind, data } or null (unknown kind, not an object)
+    function sanitize(kind, d) {
+        if (typeof kind !== "string" || !d || typeof d !== "object" || Array.isArray(d)) return null;
+        switch (kind) {
+        case "weather": {
+            const f = Array.isArray(d.forecast) ? d.forecast.slice(0, 7).filter(x => x && typeof x === "object").map(x => ({
+                date: str(x.date, 10), highC: num(x.highC, -90, 70, 0), lowC: num(x.lowC, -90, 70, 0), condition: str(x.condition, 40), icon: icon(x.icon), rainPct: num(x.rainPct, 0, 100, 0) })) : [];
+            return { kind: kind, data: { location: str(d.location, 60), tempC: num(d.tempC, -90, 70, 0), feelsLikeC: num(d.feelsLikeC, -90, 70, num(d.tempC, -90, 70, 0)),
+                humidityPct: num(d.humidityPct, 0, 100, 0), windKmh: num(d.windKmh, 0, 500, 0), condition: str(d.condition, 40), icon: icon(d.icon),
+                highC: num(d.highC, -90, 70, num(d.tempC, -90, 70, 0)), lowC: num(d.lowC, -90, 70, num(d.tempC, -90, 70, 0)), forecast: f } };
+        }
+        case "timer": {
+            if (d.status === "list" || Array.isArray(d.timers)) {
+                const l = (Array.isArray(d.timers) ? d.timers : []).slice(0, 8).map(timerOf).filter(x => x !== null);
+                return { kind: kind, data: { status: "list", timers: l } };
+            }
+            const t = timerOf(d);
+            return t ? { kind: kind, data: { status: "one", timers: [t] } } : null;
+        }
+        case "math": {
+            const num_ = d.numeric === null || d.numeric === undefined ? "" : str(String(d.numeric), 60);
+            return { kind: kind, data: { operation: ops.indexOf(d.operation) >= 0 ? d.operation : "evaluate", input: str(d.input, 200), result: str(String(d.result === undefined ? "" : d.result), 200),
+                numeric: num_, latex: str(d.latex, 300) } };
+        }
+        case "system": {
+            const hasBat = typeof d.batteryPct === "number" && isFinite(d.batteryPct);
+            return { kind: kind, data: { load1: num(d.load1, 0, 10000, 0), cpuCount: Math.round(num(d.cpuCount, 1, 4096, 1)), uptimeSec: num(d.uptimeSec, 0, 1e9, 0),
+                ramUsedGb: num(d.ramUsedGb, 0, 1e5, 0), ramTotalGb: num(d.ramTotalGb, 0, 1e5, 0), ramPct: num(d.ramPct, 0, 100, 0),
+                diskUsedGb: num(d.diskUsedGb, 0, 1e7, 0), diskTotalGb: num(d.diskTotalGb, 0, 1e7, 0), diskPct: num(d.diskPct, 0, 100, 0),
+                hasBattery: hasBat, batteryPct: hasBat ? num(d.batteryPct, 0, 100, 0) : 0, batteryStatus: str(d.batteryStatus, 24) } };
+        }
+        case "card": {
+            const items = Array.isArray(d.items) ? d.items.slice(0, 12).filter(x => x && typeof x === "object").map(x => ({ label: str(x.label, 40), value: str(String(x.value === undefined ? "" : x.value), 80) })) : [];
+            return { kind: kind, data: { title: str(d.title, 60), subtitle: str(d.subtitle, 80), icon: str(d.icon, 4), items: items, footer: str(d.footer, 80) } };
+        }
+        }
+        return null;
+    }
+    function addWidget(kind, data) {
+        const w = sanitize(kind, data);
+        if (!w) return false;
+        const key = w.kind === "timer" && w.data.timers.length === 1 ? "timer:" + w.data.timers[0].id : (w.kind === "timer" ? "timer:list" : w.kind);
+        w.key = key;
+        const a = widgets.filter(x => x.key !== key);
+        a.push(w);
+        widgets = a.slice(-6);
+        const m = Object.assign({}, lastByKind); m[w.kind] = w.data; lastByKind = m;
+        if (w.kind === "timer") {
+            const known = {}; for (const t of timers) known[t.id] = t;
+            for (const t of w.data.timers) known[t.id] = t;
+            if (w.data.status === "list") for (const id in known) if (!w.data.timers.some(t => t.id === id) && known[id].status === "running") delete known[id];
+            timers = Object.keys(known).map(k => known[k]).sort((a, b) => a.endsAt - b.endsAt).slice(0, 12);
+        }
+        return true;
+    }
+    readonly property var runningTimers: timers.filter(t => t.status === "running" && t.endsAt > nowSec - 1)
+    function timerLeft(t) { return Math.max(0, Math.ceil(t.endsAt - nowSec)); }
+    function fmtLeft(s) { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h > 0 ? h + ":" + (m < 10 ? "0" : "") + m : m) + ":" + (x < 10 ? "0" : "") + x; }
+    // one-second tick, only while a timer runs; the remaining time always comes from the end date, so it cannot drift
+    Timer { interval: 1000; repeat: true; running: root.runningTimers.length > 0; triggeredOnStart: true; onTriggered: root.nowSec = Date.now() / 1000 }
+    function removeTimer(id) { timers = timers.filter(t => t.id !== id); widgets = widgets.filter(w => w.key !== "timer:" + id); }
+
     function handle(line) {
         let e; try { e = JSON.parse(line); } catch (x) { return; }
+        if (!e || typeof e !== "object") return;
         switch (e.type) {
-        case "route": model = e.model || ""; break;
-        case "tool": tools = tools.concat([{ icon: e.icon || "", label: e.label || "" }]); break;
-        case "confirm": confirmCmd = String(e.command || ""); confirmReason = String(e.reason || ""); break;
-        case "response": response = String(e.text || ""); Island.answerReady(); break;
-        case "error": error = String(e.text || ""); break;
-        case "quota": minuteLeft = e.minuteLeft; dayLeft = e.dayLeft; break;
+        case "route": model = str(e.model, 60); break;
+        case "tool": tools = tools.concat([{ icon: str(e.icon, 4), label: str(e.label, 60) }]).slice(-12); break;
+        case "widget": addWidget(e.kind, e.data); break;
+        case "confirm": confirmCmd = String(e.command || ""); confirmReason = str(e.reason, 300); break;
+        case "response": response = str(e.text, 8000); Island.answerReady(); break;
+        case "error": error = str(e.text, 600); break;
+        case "quota": minuteLeft = num(e.minuteLeft, 0, 1e6, -1); dayLeft = num(e.dayLeft, 0, 1e7, -1); break;
         }
     }
+    function pushHistory() {
+        if (prompt === "" || (response === "" && widgets.length === 0 && error === "")) return;
+        history = history.concat([{ prompt: prompt, response: response, widgets: widgets, tools: tools, model: model, error: error }]).slice(-20);
+    }
+    function restore(i) {
+        const h = history[i]; if (!h || busy) return;
+        prompt = h.prompt; response = h.response; widgets = h.widgets; tools = h.tools; model = h.model; error = h.error; confirmCmd = "";
+    }
+    function newChat() { cancel(); prompt = ""; response = ""; error = ""; tools = []; widgets = []; confirmCmd = ""; runOutput = ""; nextFresh = true; }
     function ask(text) {
         const t = text.trim();
         if (t === "" || busy) return;
-        prompt = t; response = ""; error = ""; tools = []; confirmCmd = ""; runOutput = ""; model = "";
+        pushHistory();
+        const fresh = nextFresh; nextFresh = false;
+        prompt = t.slice(0, 2000); response = ""; error = ""; tools = []; confirmCmd = ""; runOutput = ""; model = ""; widgets = [];
         busy = true;
-        proc.command = [Settings.uvPath, "run", "--project", Settings.aiDir, script, t];
+        if (test) { fake.start(t); return; }
+        const arg = t.charAt(0) === "-" ? " " + t : t;
+        proc.command = [Settings.uvPath, "run", "--project", Settings.aiDir, script].concat(fresh ? ["--new"] : [], [arg]);
         proc.running = true;
     }
-    function cancel() { if (proc.running) proc.running = false; busy = false; }
-    function refreshQuota() { if (!busy && !qproc.running) qproc.running = true; }
+    function cancel() { if (proc.running) proc.running = false; fake.stop(); busy = false; }
+    function refreshQuota() { if (test) { minuteLeft = 9; dayLeft = 190; return; } if (!busy && !qproc.running) qproc.running = true; }
     function runConfirmed() {
         if (confirmCmd === "") return;
+        if (test) { runOutput = "(test mode: not run)"; confirmCmd = ""; return; }
         runner.command = ["sh", "-c", confirmCmd];
         runOutput = "";
         confirmCmd = "";
         runner.running = true;
     }
     function declineConfirm() { confirmCmd = ""; runOutput = "Cancelled"; }
+
+    // ---- test mode (MODEX_TEST=1): never spawns the assistant; canned events exercise the whole path
+    function testEvent(obj) { handle(JSON.stringify(obj)); }
+    function testSet(kind) {
+        const now = Math.floor(Date.now() / 1000);
+        const d = {
+            weather: { location: "Berlin, DE", tempC: 12.4, feelsLikeC: 10.8, humidityPct: 68, windKmh: 14.2, condition: "Partly cloudy", icon: "partly-cloudy", highC: 15, lowC: 7.1,
+                forecast: [{ date: "2026-12-01", highC: 15, lowC: 7, condition: "Cloudy", icon: "cloudy", rainPct: 20 }, { date: "2026-12-02", highC: 9, lowC: 4, condition: "Rain", icon: "rain", rainPct: 80 },
+                           { date: "2026-12-03", highC: 3, lowC: -2, condition: "Snow", icon: "snow", rainPct: 60 }, { date: "2026-12-04", highC: 11, lowC: 5, condition: "Clear", icon: "clear", rainPct: 0 }] },
+            timer: { id: "t-test-1", label: "Pasta", durationSec: 300, startedAt: now - 60, endsAt: now + 240, status: "running" },
+            math: { operation: "definite_integral", input: "integrate x^2 from 0 to 1", result: "1/3", numeric: "0.3333333333", latex: "\\int_{0}^{1} x^{2}\\,dx = \\frac{1}{3}" },
+            system: { load1: 0.84, cpuCount: 16, uptimeSec: 14230, ramUsedGb: 8.4, ramTotalGb: 32, ramPct: 26, diskUsedGb: 142.3, diskTotalGb: 930, diskPct: 15, batteryPct: 82, batteryStatus: "Discharging" },
+            card: { title: "USD to EUR", subtitle: "Approximate conversion", icon: "⇄", items: [{ label: "100 USD", value: "94.20 EUR" }, { label: "1 USD", value: "0.942 EUR" }], footer: "Updated today" }
+        };
+        return d[kind];
+    }
+    QtObject { id: fake
+        property string q: ""
+        function start(t) { q = t.toLowerCase(); fakeTimer.restart(); }
+        function stop() { fakeTimer.stop(); }
+    }
+    Timer { id: fakeTimer; interval: 400
+        onTriggered: {
+            const q = fake.q;
+            root.testEvent({ type: "route", model: "local-fastpath", tier: "Fast" });
+            let any = false;
+            for (const k of ["weather", "timer", "math", "system", "card"]) if (q.indexOf(k) >= 0) { root.testEvent({ type: "widget", kind: k, data: root.testSet(k) }); any = true; }
+            if (q.indexOf("evil") >= 0) root.testEvent({ type: "widget", kind: "weather", data: { location: "<b>x</b>".repeat(100), tempC: "hot", icon: "lava", forecast: "no" } });
+            if (q.indexOf("unknown") >= 0) root.testEvent({ type: "widget", kind: "hologram", data: { a: 1 } });
+            if (q.indexOf("confirm") >= 0) root.testEvent({ type: "confirm", command: "rm -rf ~/test", reason: "test" });
+            else root.testEvent({ type: "response", text: any ? "Here you go." : "This is a canned test answer to: " + root.prompt });
+            root.busy = false;
+        } }
 
     Process {
         id: proc

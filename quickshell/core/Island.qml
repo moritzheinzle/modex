@@ -15,6 +15,10 @@ Singleton {
     property string userState: ""        // "" | "launcher" | "ai"   (settings lives in Ui.openId)
     property string userScreen: ""
     property string aiPrefill: ""
+    signal spotEnter()                    // test only: press Enter in the spotlight field
+    property string spotModeText: ""      // test only: what Enter would do
+    property string spotPrefill: ""       // text the spotlight field starts with
+    property string spotView: "search"   // spotlight: search | answer (merged mode)
 
     property var osdItem: null           // { kind, icon, text, sub, value, ms, screen }
     property bool answerShow: false
@@ -29,8 +33,8 @@ Singleton {
     // continuous phases, animated only while something shows them
     property real rimPhase: 0
     property real orbTime: 0
-    readonly property bool rimActive: AiService.busy || userState === "ai"
-    readonly property bool orbActive: AiService.busy || userState === "ai" || answerShow || AiService.attention
+    readonly property bool rimActive: AiService.busy || userState === "ai" || (userState === "launcher" && spotView === "answer")
+    readonly property bool orbActive: AiService.busy || userState === "ai" || userState === "launcher" || (answerShow && stateFor(evScreen) === "answer") || AiService.attention
 
     readonly property string focusScreen: {
         const f = Niri.focusedOutput;
@@ -46,7 +50,7 @@ Singleton {
     readonly property int topY: islandLike ? Theme.islandTop : 0
     readonly property int topReserve: topY + restH + Theme.sp(Settings.topGap)
 
-    readonly property bool hasActivity: (Media.has && Media.playing) || Focus.running || AiService.busy
+    readonly property bool hasActivity: (Media.has && Media.playing) || Focus.running || AiService.busy || AiService.runningTimers.length > 0
         || (Sys.hasBattery && Sys.charging && Sys.batteryPct < 100) || Shelf.items.length > 0
 
     function stateFor(s) {
@@ -78,8 +82,13 @@ Singleton {
     }
 
     property string settingsPage: "looks"
+    // the two-column control center needs a wide output; narrower ones always use one column
+    function twoCol(scr) { return Settings.ccExpanded && scr !== undefined && scr !== null && scr.width >= 1100; }
+    property bool ccEditing: false       // control center tile edit mode
     property string ccPage: ""           // control center detail page ("" = overview)
     function pageFor(mod) { return ({ network: "wifi", bluetooth: "bt", volume: "sound", battery: "power", brightness: "display", notifications: "focus" })[mod] || ""; }
+    property var bdStates: ({})
+    function setBackdropState(name, t) { const m = Object.assign({}, bdStates); m[name] = t; bdStates = m; }
     property var layouts: ({})
     function setLayoutText(name, t) { const m = Object.assign({}, layouts); m[name] = t; layouts = m; }
 
@@ -154,7 +163,7 @@ Singleton {
         osdItem = { kind: kind, icon: icon || "", text: text || "", sub: sub || "", value: value === undefined ? -1 : value, ms: ms || 0, screen: focusScreen };
         osdTimer.restart(); osdStale.restart();
     }
-    function answerReady() { if (userState !== "ai" && Settings.eventOn("notifications")) { answerShow = true; answerTimer.restart(); } }
+    function answerReady() { if (userState === "" && Settings.eventOn("notifications")) { answerShow = true; answerTimer.restart(); } }
     function dragEnter(s) { dragScreen = s; }
     function dragLeave(s) { if (dragScreen === s) dragScreen = ""; }
     function dropped(s) { dragScreen = ""; dropHold = true; dropScreen = s; dropTimer.restart(); }
@@ -168,15 +177,21 @@ Singleton {
         userState = ""; answerShow = false; dropHold = false; dragScreen = ""; mediaOpen = false;
         osdItem = null; Notifs.clearToasts();
     }
-    function openLauncher(s) { Ui.closePanels(); answerShow = false; dropHold = false; userState = "launcher"; userScreen = s; }
+    function openLauncher(s) { Ui.closePanels(); answerShow = false; dropHold = false; spotView = Settings.spotlightMerge && AiService.busy ? "answer" : "search"; userState = "launcher"; userScreen = s; }
     function openAi(s, text, submit) {
         Ui.closePanels(); answerShow = false; dropHold = false;
+        if (Settings.spotlightMerge) {           // one centre state for search and assistant
+            userState = "launcher"; userScreen = s;
+            if (submit && text) { spotView = "answer"; AiService.ask(text); aiPrefill = ""; }
+            else { spotView = "search"; spotPrefill = text || ""; }
+            return;
+        }
         userState = "ai"; userScreen = s;
         aiPrefill = submit ? "" : (text || "");
         if (submit && text) AiService.ask(text);
     }
     function toggleLauncher(s) { if (userState === "launcher") { userState = ""; return false; } openLauncher(s); return true; }
-    function toggleAi(s) { if (userState === "ai") { userState = ""; return false; } openAi(s, "", false); return true; }
+    function toggleAi(s) { if (Settings.spotlightMerge) return toggleLauncher(s); if (userState === "ai") { userState = ""; return false; } openAi(s, "", false); return true; }
 
     Timer { id: osdTimer; interval: root.osdItem && root.osdItem.ms > 0 ? root.osdItem.ms : 1400
         running: root.osdItem !== null && root.stateFor(root.osdItem.screen) === "osd" && !root.paused

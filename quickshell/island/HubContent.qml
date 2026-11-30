@@ -28,15 +28,15 @@ Item {
             Rectangle {
                 id: card
                 required property string modelData
-                readonly property bool wide: modelData === "ask" || modelData === "shelf"
+                readonly property bool wide: modelData === "ask" || modelData === "shelf" || modelData === "widget"
                 Layout.columnSpan: wide ? 2 : 1
                 Layout.fillWidth: true
                 Layout.fillHeight: !wide
-                implicitHeight: ld.implicitHeight + Theme.sp(20)
-                radius: Theme.radius * 0.8; color: Theme.chip
-                Loader { id: ld; x: Theme.sp(10); y: Theme.sp(10); width: parent.width - Theme.sp(20)
+                implicitHeight: ld.implicitHeight + (modelData === "widget" ? 0 : Theme.sp(20))
+                radius: Theme.radius * 0.8; color: modelData === "widget" ? "transparent" : Theme.chip
+                Loader { id: ld; x: modelData === "widget" ? 0 : Theme.sp(10); y: modelData === "widget" ? 0 : Theme.sp(10); width: parent.width - (modelData === "widget" ? 0 : Theme.sp(20))
                     source: ({ ask: "../panels/AskView.qml", calendar: "../panels/CalendarView.qml", media: "../panels/MediaView.qml",
-                               system: "../panels/SystemView.qml", notifications: "../panels/NotifView.qml", shelf: "../panels/ShelfView.qml" })[card.modelData] }
+                               system: "../panels/SystemView.qml", notifications: "../panels/NotifView.qml", shelf: "../panels/ShelfView.qml", widget: "../panels/PinnedWidget.qml" })[card.modelData] }
             }
         }
     }

@@ -29,7 +29,18 @@ layout(std140, binding = 0) uniform buf {
     float hardShadow; // retro hard offset shadow (px offset, 0 = soft shadow)
     float gradAmt;    // vertical tint -> tint2 gradient amount
     vec4 tint2;
+    vec4 bdRect;      // surface top-left in screen px (xy), screen size px (zw)
+    vec4 txtCol;      // text colour (rgb) the contrast is enforced against
+    float refr;       // lens displacement in px at the rim (0 = refraction off)
+    float disp;       // chromatic dispersion 0..1
+    float press;      // gel response 0..1
+    float capMix;     // 0 wallpaper backdrop .. 1 captured windows backdrop
+    float frost;      // extra milky veil 0..1
+    float topClamp;   // never sample the backdrop above this screen y (resting island)
+    float enforce;    // 1: raise tint so text keeps 4.5:1
 } u;
+layout(binding = 1) uniform sampler2D backdrop;
+layout(binding = 2) uniform sampler2D capture;
 
 float sdBox(vec2 p, vec2 b, vec4 rr) {
     float r = p.x < 0.0 ? (p.y < 0.0 ? rr.x : rr.w) : (p.y < 0.0 ? rr.y : rr.z);
@@ -39,24 +50,87 @@ float sdBox(vec2 p, vec2 b, vec4 rr) {
 }
 vec4 over(vec4 top, vec4 bot) { return top + bot * (1.0 - top.a); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 bdAt(vec2 scr) {
+    vec2 q = vec2(scr.x, max(scr.y, u.topClamp)) / max(u.bdRect.zw, vec2(1.0));
+    q = clamp(q, vec2(0.002), vec2(0.998));
+    return mix(texture(backdrop, q).rgb, texture(capture, q).rgb, u.capMix);
+}
+float lumLin(vec3 c) { vec3 l = c * c; return dot(l, vec3(0.2126, 0.7152, 0.0722)); }
 vec4 pm(vec4 c, float k) { return vec4(c.rgb * c.a * k, c.a * k); }
 
 void main() {
     vec2 isz = u.size + vec2(2.0 * u.margin);
     vec2 p = qt_TexCoord0 * isz - isz * 0.5;
     vec2 b = u.size * 0.5;
-    float d = sdBox(p, b, u.radii);
+    float d = sdBox(p, b, u.radii) - u.press * 1.4;     // gel: the shape swells a little while pressed
     float cov = clamp(0.5 - d, 0.0, 1.0);
     vec2 uv = (p + b) / max(u.size, vec2(1.0));
+    bool lens3d = u.refr > 0.01;
+    vec2 scr = u.bdRect.xy + p + b;                       // this fragment in screen px
+
+    // surface normal of the shape (points outwards)
+    vec2 e = vec2(0.75, 0.0);
+    vec2 nrm = normalize(vec2(sdBox(p + e.xy, b, u.radii) - sdBox(p - e.xy, b, u.radii),
+                              sdBox(p + e.yx, b, u.radii) - sdBox(p - e.yx, b, u.radii)) + vec2(1e-5));
+    float depth = max(-d, 0.0);
+
+    // backdrop luminance estimate (stands in for the compositor blur) and content-lit shadow
+    vec3 bgc = vec3(0.0);
+    float bgl = 0.5;
+    if (lens3d) {
+        vec2 c0 = scr;
+        bgc = (bdAt(c0) * 2.0 + bdAt(c0 + vec2(26.0, 0.0)) + bdAt(c0 - vec2(26.0, 0.0)) + bdAt(c0 + vec2(0.0, 26.0)) + bdAt(c0 - vec2(0.0, 26.0))) / 6.0;
+        bgl = lumLin(bgc);
+    }
 
     vec4 col = vec4(0.0);
-    // shadow, only outside the body, offset downwards
+    // shadow, only outside the body, offset downwards; lit by what is behind it
     float ds = sdBox(p - vec2(0.0, u.margin * 0.28), b, u.radii);
     float sh = ds > 0.0 ? pow(1.0 - smoothstep(0.0, u.margin * 0.95, ds), 2.2) : 1.0;
     if (u.hardShadow > 0.0) { float dh = sdBox(p - vec2(u.hardShadow), b, u.radii); sh = clamp(0.5 - dh, 0.0, 1.0); }
-    col = pm(u.shadowColor, sh * (1.0 - cov));
-    // body
+    vec4 shc = u.shadowColor;
+    if (lens3d && u.hardShadow <= 0.0) {
+        vec3 under = bdAt(scr + vec2(0.0, u.margin * 0.6));
+        shc.rgb = mix(shc.rgb, under * 0.28, 0.55);
+        shc.a *= mix(0.55, 1.35, clamp(lumLin(under) * 1.6, 0.0, 1.0));
+    }
+    col = pm(shc, sh * (1.0 - cov));
+
+    // refracted backdrop: displaced along the normal, strongest in the outer 14 px, with dispersion
+    if (lens3d) {
+        float prof = 1.0 - smoothstep(0.0, 14.0, depth);
+        prof = prof * prof;
+        float k = u.refr * prof;
+        float dd = u.disp * 0.5;
+        vec3 rc;
+        rc.r = bdAt(scr - nrm * k * (1.0 + dd)).r;
+        rc.g = bdAt(scr - nrm * k).g;
+        rc.b = bdAt(scr - nrm * k * (1.0 - dd)).b;
+        // a little vibrancy on what shines through
+        float gl = dot(rc, vec3(0.299, 0.587, 0.114));
+        rc = clamp(mix(vec3(gl), rc, 1.18), 0.0, 1.0);
+        float ra = clamp(prof * 0.92 + 0.10 * u.capMix, 0.0, 1.0) * cov;
+        col = over(vec4(rc * ra, ra), col);
+    }
+
+    // body: the tint is only raised as far as needed to keep the text readable on this backdrop
     vec4 body = u.gradAmt > 0.0 ? mix(u.tint, u.tint2, clamp(uv.y, 0.0, 1.0) * u.gradAmt) : u.tint;
+    if (lens3d && u.enforce > 0.5) {
+        float lt = lumLin(u.txtCol.rgb), ltint = lumLin(body.rgb);
+        float lo = body.a, hi = 1.0;
+        float lm = mix(bgl, ltint, lo);
+        float cr = (max(lm, lt) + 0.05) / (min(lm, lt) + 0.05);
+        if (cr < 4.5) {
+            for (int i = 0; i < 7; i++) {
+                float mid = 0.5 * (lo + hi);
+                float lq = mix(bgl, ltint, mid);
+                float c2 = (max(lq, lt) + 0.05) / (min(lq, lt) + 0.05);
+                if (c2 >= 4.5) hi = mid; else lo = mid;
+            }
+            body.a = hi;
+        }
+    }
+    body.a = clamp(body.a + u.frost * 0.16, 0.0, 1.0);
     col = over(pm(body, cov), col);
     if (u.bevel > 0.0) {
         float l = p.x + b.x, r = b.x - p.x, t = p.y + b.y, bt = b.y - p.y;
@@ -66,22 +140,34 @@ void main() {
         vec4 bc = lightSide ? vec4(1.0, 1.0, 1.0, 0.9) : vec4(0.0, 0.0, 0.0, 0.62);
         col = over(pm(bc, bb), col);
     }
-    if (u.grain > 0.0) { float n = (hash(floor(p)) - 0.5) * 0.07 * u.grain; col.rgb += vec3(n) * col.a; }
+    if (u.grain > 0.0 || u.frost > 0.0) { float n = (hash(floor(p)) - 0.5) * (0.07 * u.grain + 0.05 * u.frost); col.rgb += vec3(n) * col.a; }
     // inner top highlight and diagonal sheen
     float hl = u.glassAmt * (0.10 * pow(1.0 - uv.y, 2.0) + 0.05 * smoothstep(0.9, 0.0, uv.x * 0.7 + uv.y * 0.9));
     float edge = exp(-max(-d, 0.0) / 7.0);
-    hl += u.glassAmt * 0.07 * edge;
+    hl += u.glassAmt * 0.07 * edge + 0.05 * u.press;
     col = over(vec4(vec3(hl), hl) * cov, col);
-    // pointer specular
+    // pointer specular: a soft pool plus a highlight on the rim that faces the pointer
     vec2 pp = p + b - u.pointer;
     float g = exp(-dot(pp, pp) / (2.0 * 80.0 * 80.0)) * u.glow;
     col = over(vec4(vec3(0.16 * g), 0.16 * g) * u.glassAmt * cov, col);
+    if (lens3d && u.glow > 0.001) {
+        vec2 toP = normalize(u.pointer - (p + b) + vec2(1e-4));
+        float facing = pow(max(dot(nrm, -toP), 0.0), 5.0);
+        float rimB = (1.0 - smoothstep(0.0, 4.0, depth)) * cov;
+        float sp = facing * rimB * g * 1.4;
+        col = over(vec4(vec3(sp * 0.9), sp * 0.9), col);
+    }
     // gradient rim: bright top-left fading to bottom-right
     float band = (1.0 - smoothstep(0.2, 1.7, -d)) * cov;
     float t = clamp((uv.x * 0.55 + uv.y) / 1.55, 0.0, 1.0);
     float rk = mix(1.0, 0.16, smoothstep(0.0, 0.95, t)) * (1.0 + 1.6 * g);
     col = over(pm(u.rimColor, band * min(rk * u.rimK, 1.0)), col);
-    if (u.lens > 0.0) {
+    if (lens3d) {            // fresnel: the rim brightens where the glass turns away
+        float fres = pow(1.0 - smoothstep(0.0, 9.0, depth), 3.0) * cov;
+        float f = fres * 0.20 * u.glassAmt;
+        col = over(vec4(vec3(f), f), col);
+    }
+    if (u.lens > 0.0 && !lens3d) {
         float lb = exp(-max(-d - 1.5, 0.0) / 2.6) * cov * step(1.5, -d);
         vec3 lc = mix(vec3(0.45, 0.8, 1.0), vec3(1.0, 0.5, 0.85), uv.x);
         col = over(vec4(lc * 0.16 * lb * u.lens, 0.16 * lb * u.lens), col);

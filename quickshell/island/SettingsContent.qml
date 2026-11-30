@@ -19,8 +19,8 @@ Item {
     readonly property bool searching: ql !== ""
     function m(t) { return ql === "" || t.toLowerCase().indexOf(ql) >= 0; }
     readonly property var pages: [
-        { id: "looks", icon: "\uf1fc", label: "Looks", keys: ["layout", "material", "shape", "density", "radius", "borderWidth", "accent", "scale", "barOpacity", "dock", "dockAutohide", "theme"] },
-        { id: "islands", icon: "", label: "Islands", keys: ["topGap", "islandWidth", "islandScale", "spring", "events"] },
+        { id: "looks", icon: "\uf1fc", label: "Looks", keys: ["layout", "material", "shape", "density", "radius", "borderWidth", "accent", "scale", "barOpacity", "dock", "dockAutohide", "theme", "refraction", "refractStrength", "dispersion", "glassTint", "blurLook", "statusStyle"] },
+        { id: "islands", icon: "", label: "Islands", keys: ["topGap", "islandWidth", "islandScale", "spring", "events", "spotlightMerge"] },
         { id: "motion", icon: "", label: "Motion", keys: ["animation", "motionStyle"] },
         { id: "modules", icon: "", label: "Bar and modules", keys: ["left", "center", "right", "clock24", "showSeconds"] },
         { id: "control", icon: "", label: "Control center", keys: ["hub", "focusMinutes"] },
@@ -47,7 +47,7 @@ Item {
     Item { id: pin; x: rail.width + Theme.s4; y: search.y + search.height + Theme.s3; width: parent.width - rail.width - Theme.s4 * 2; height: c.pg === "looks" && !c.searching ? prev.height + Theme.s3 : 0
         visible: height > 0
         Row { spacing: Theme.s4
-            PresetCard { id: prev; p: c.cur; width: Theme.sp(190); height: Theme.sp(116) }
+            PresetCard { id: prev; p: c.cur; width: Theme.sp(190) }
             Column { anchors.verticalCenter: parent.verticalCenter; spacing: Theme.s1
                 Label { text: Settings.activePreset ? Settings.activePreset.name : "Custom"; font.weight: Font.DemiBold; font.pixelSize: Theme.fsL; elide: Text.ElideNone }
                 Label { text: "Live preview of your current look"; color: Theme.muted; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone } } } }
@@ -61,15 +61,18 @@ Item {
             ColumnLayout { visible: c.pg === "looks" || c.searching; Layout.fillWidth: true; spacing: Theme.s3
                 Label { visible: c.searching; text: "Looks"; font.weight: Font.DemiBold; color: Theme.muted }
                 Section { title: "Presets"; desc: "One tap sets layout, theme, material, shape and density together."; visible: c.m("presets gallery look")
-                    Flow { Layout.fillWidth: true; spacing: Theme.s2
+                    Flow { id: pgal; Layout.fillWidth: true; spacing: Theme.s2
+                        // as many columns as fit; the cards stretch to use the full width
+                        readonly property int cols: Math.max(2, Math.floor((width + spacing) / (Theme.sp(124) + spacing)))
+                        readonly property real cw: Math.floor((width - (cols - 1) * spacing) / cols)
                         Repeater { model: Settings.allPresets
-                            PresetCard { required property var modelData; p: modelData; selected: Settings.activePreset !== null && Settings.activePreset.id === modelData.id; onPicked: Settings.applyPreset(modelData.id) } } }
+                            PresetCard { required property var modelData; width: pgal.cw; p: modelData; selected: Settings.activePreset !== null && Settings.activePreset.id === modelData.id; onPicked: Settings.applyPreset(modelData.id) } } }
                     RowLayout { Layout.fillWidth: true; spacing: Theme.s2
                         Btn { Layout.preferredWidth: s1.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(28); onClicked: Settings.saveUserPreset("My look"); Label { id: s1; anchors.centerIn: parent; text: "Save current as preset"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone } }
                         Btn { visible: Settings.activePreset !== null && Settings.userPresets.some(p => p.id === Settings.activePreset.id); Layout.preferredWidth: s2.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(28); onClicked: Settings.renameUserPreset(Settings.activePreset.id, Settings.activePreset.name + " 2"); Label { id: s2; anchors.centerIn: parent; text: "Rename"; font.pixelSize: Theme.fsSmall } }
                         Btn { visible: Settings.activePreset !== null && Settings.userPresets.some(p => p.id === Settings.activePreset.id); Layout.preferredWidth: s3.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(28); onClicked: Settings.deleteUserPreset(Settings.activePreset.id); Label { id: s3; anchors.centerIn: parent; text: "Delete"; font.pixelSize: Theme.fsSmall } } } }
                 Section { title: "Layout"; desc: "Where the islands, bar and dock live."; visible: c.m("layout islands notch frame strip hairline dock connected fused")
-                    Flow { Layout.fillWidth: true; spacing: Theme.s1; Repeater { model: Settings.styles
+                    Flow { Layout.fillWidth: true; spacing: Theme.s1; Repeater { model: Settings.pickable
                         Btn { required property string modelData; width: lt.implicitWidth + Theme.s4; height: Theme.sp(30); active: Settings.layout === modelData; onClicked: Settings.setBarStyle(modelData)
                             Label { id: lt; anchors.centerIn: parent; text: modelData; color: parent.active ? Theme.accentText : Theme.text; elide: Text.ElideNone } } } }
                     SettingRow { label: "Dock"; desc: "A floating dock with pinned and running apps."; Toggle { checked: Settings.dock; onToggled: v => Settings.set("dock", v) } }
@@ -89,6 +92,26 @@ Item {
                     SettingRow { label: "Border width"; desc: "Thickness of island and window borders. Auto uses the material's default."; stacked: true; resettable: Settings.borderWidth >= 0; onReset: Settings.set("borderWidth", -1)
                         RowLayout { width: pagesCol.width - Theme.s4 * 3; Slider { Layout.fillWidth: true; from: -1; to: 6; step: 0.07; value: Settings.borderWidth; onMoved: x => Settings.set("borderWidth", Math.round(x)) }
                             Label { text: Settings.borderWidth < 0 ? "Auto" : Settings.borderWidth + " px"; Layout.preferredWidth: Theme.sp(52); horizontalAlignment: Text.AlignRight; elide: Text.ElideNone } } } }
+                Section { title: "Liquid glass"; desc: "Lens refraction at the rim, dispersion and how clear or frosted the glass looks. Liquid material only."; visible: c.m("glass refraction lens dispersion tint blur frosted clear")
+                    SettingRow { label: "Refraction"; desc: "Windows mode may crash the shell. Off is plain glass. Wallpaper bends the shell's own wallpaper at the rim. Windows takes one snapshot when an island opens, keeps it in memory only while open and falls back to wallpaper if the capture is refused."; stacked: true
+                        resettable: Settings.refraction !== "wallpaper"; onReset: Settings.set("refraction", "wallpaper")
+                        Segmented { options: Settings.refractions.map(x => ({ id: x, label: x === "windows" ? "windows (experimental)" : x })); current: Settings.refraction; onPicked: id => Settings.set("refraction", id) } }
+                    SettingRow { stacked: true; label: "Refraction strength"; desc: "How far the rim bends what is behind it."; resettable: Settings.refractStrength !== 0.6; onReset: Settings.set("refractStrength", 0.6)
+                        RowLayout { width: pagesCol.width - Theme.s4 * 3; Slider { Layout.fillWidth: true; from: 0; to: 1; step: 0.05; value: Settings.refractStrength; onMoved: x => Settings.set("refractStrength", Math.round(x * 100) / 100) }
+                            Label { text: Math.round(Settings.refractStrength * 100) + "%"; Layout.preferredWidth: Theme.sp(52); horizontalAlignment: Text.AlignRight; elide: Text.ElideNone } } }
+                    SettingRow { stacked: true; label: "Dispersion"; desc: "Colour fringing along the bent rim."; resettable: Settings.dispersion !== 0.35; onReset: Settings.set("dispersion", 0.35)
+                        RowLayout { width: pagesCol.width - Theme.s4 * 3; Slider { Layout.fillWidth: true; from: 0; to: 1; step: 0.05; value: Settings.dispersion; onMoved: x => Settings.set("dispersion", Math.round(x * 100) / 100) }
+                            Label { text: Math.round(Settings.dispersion * 100) + "%"; Layout.preferredWidth: Theme.sp(52); horizontalAlignment: Text.AlignRight; elide: Text.ElideNone } } }
+                    SettingRow { stacked: true; label: "Tint"; desc: "Base darkness of the glass. Text always keeps 4.5:1 contrast; the tint rises on its own where needed."; resettable: Settings.glassTint !== 0.5; onReset: Settings.set("glassTint", 0.5)
+                        RowLayout { width: pagesCol.width - Theme.s4 * 3; Slider { Layout.fillWidth: true; from: 0; to: 1; step: 0.05; value: Settings.glassTint; onMoved: x => Settings.set("glassTint", Math.round(x * 100) / 100) }
+                            Label { text: Math.round(Settings.glassTint * 100) + "%"; Layout.preferredWidth: Theme.sp(52); horizontalAlignment: Text.AlignRight; elide: Text.ElideNone } } }
+                    SettingRow { stacked: true; label: "Blur look"; desc: "Adds a frosted veil and fine grain on top of the compositor blur."; resettable: Settings.blurLook !== 0.35; onReset: Settings.set("blurLook", 0.35)
+                        RowLayout { width: pagesCol.width - Theme.s4 * 3; Slider { Layout.fillWidth: true; from: 0; to: 1; step: 0.05; value: Settings.blurLook; onMoved: x => Settings.set("blurLook", Math.round(x * 100) / 100) }
+                            Label { text: Math.round(Settings.blurLook * 100) + "%"; Layout.preferredWidth: Theme.sp(52); horizontalAlignment: Text.AlignRight; elide: Text.ElideNone } } } }
+                Section { title: "Status icons"; desc: "How the right island and the dock show battery, volume, Wi-Fi and the rest."; visible: c.m("status icons rings bars minimal battery capsule")
+                    SettingRow { label: "Style"; desc: "Icons are glyphs with numbers. Rings and bars are graphic and quiet. Minimal keeps only the battery capsule and Wi-Fi; details open on hover."; stacked: true
+                        resettable: Settings.statusStyle !== "icons"; onReset: Settings.set("statusStyle", "icons")
+                        Segmented { options: Settings.statusStyles.map(x => ({ id: x, label: x })); current: Settings.statusStyle; onPicked: id => Settings.set("statusStyle", id) } } }
                 Section { title: "Colour"; desc: "Theme palette and accent."; visible: c.m("theme colour color accent palette scale opacity")
                     Flow { Layout.fillWidth: true; spacing: Theme.s2; Repeater { model: Settings.themeIds; ThemeSwatch { required property string modelData; themeId: modelData; selected: Settings.theme === modelData; onPicked: Settings.setTheme(modelData) } } }
                     SettingRow { stacked: true; label: "Accent"; desc: "Highlights, active tiles and sliders. Theme uses the palette's own."; resettable: Settings.accent !== ""; onReset: Settings.set("accent", "")
@@ -116,6 +139,9 @@ Item {
                     SettingRow { stacked: true; label: "Expansion size"; desc: "How large opened islands become."; resettable: Settings.islandScale !== 1; onReset: Settings.set("islandScale", 1)
                         RowLayout { width: pagesCol.width - Theme.s4 * 3; Slider { Layout.fillWidth: true; from: 0.8; to: 1.3; step: 0.02; value: Settings.islandScale; onMoved: x => Settings.set("islandScale", Math.round(x * 100) / 100) }
                             Label { text: Settings.islandScale.toFixed(2) + "×"; Layout.preferredWidth: Theme.sp(52); horizontalAlignment: Text.AlignRight; elide: Text.ElideNone } } } }
+                Section { title: "Spotlight and assistant"; desc: "Mod+Space and Mod+D open the same field."; visible: c.m("spotlight assistant launcher ask merge separate")
+                    SettingRow { label: "One field for apps and the assistant"; desc: "Apps, windows, settings and the calculator answer instantly; anything else is asked. Turn off to keep launcher and assistant separate."
+                        Toggle { checked: Settings.spotlightMerge; onToggled: v => Settings.set("spotlightMerge", v) } } }
                 Section { title: "Shown in the island"; desc: "Which events may pop into the island."; visible: c.m("events volume brightness microphone battery wi-fi bluetooth workspace theme focus notification")
                     Repeater { model: Settings.eventKeys
                         SettingRow { required property string modelData; label: Settings.eventNames[modelData]; Toggle { checked: Settings.events[modelData] !== false; onToggled: v => Settings.setEvent(modelData, v) } } }

@@ -25,6 +25,13 @@ Item {
             Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 48; visible: status === Image.Ready }
             Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.sp(11); color: Theme.muted; visible: Media.art === "" }
             HoverHandler { onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) } }
+        // assistant timers: a small progress ring and the live countdown (the end date drives it, so it cannot drift)
+        Row { id: tmr; visible: AiService.runningTimers.length > 0; spacing: Theme.sp(5); anchors.verticalCenter: parent.verticalCenter
+            readonly property var t: AiService.runningTimers.length > 0 ? AiService.runningTimers[0] : null
+            Ring { width: Theme.sp(18); height: width; thickness: Theme.sp(2.4); anchors.verticalCenter: parent.verticalCenter; animate: false
+                value: tmr.t ? AiService.timerLeft(tmr.t) / tmr.t.durationSec : 0; color: Theme.accent }
+            Label { text: tmr.t ? AiService.fmtLeft(AiService.timerLeft(tmr.t)) : ""; color: Theme.accent; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideNone }
+            Label { visible: AiService.runningTimers.length > 1; text: "+" + (AiService.runningTimers.length - 1); color: Theme.muted; font.pixelSize: Theme.fsSmall; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideNone } }
         Label { visible: Focus.running; text: Focus.text; color: Theme.accent; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
             anchors.verticalCenter: parent.verticalCenter }
     }
@@ -34,13 +41,19 @@ Item {
         spacing: Theme.sp(7)
         layoutDirection: Qt.RightToLeft
         Item { id: bars; visible: c.playing; width: Theme.sp(18); height: Theme.sp(16); anchors.verticalCenter: parent.verticalCenter
-            HoverHandler { onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) }
+            // The equaliser only moves for a few seconds after the track or play state changes and while the pointer is on it.
+            // A permanently running animation keeps the render thread at 60 fps for as long as music plays.
+            property bool recent: false
+            readonly property string trackKey: Media.title + "|" + c.playing
+            onTrackKeyChanged: { recent = true; calm.restart(); }
+            Timer { id: calm; interval: 4000; onTriggered: bars.recent = false }
+            HoverHandler { id: barsHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) }
             // bars slide inside a clipped cell with render-thread animators: no per-frame JS on the GUI thread
             Repeater { model: 4
                 Item { required property int index
                     x: index * Theme.sp(5); width: Theme.sp(3); height: bars.height; clip: true
                     Rectangle { id: bar; width: parent.width; height: parent.height; radius: width / 2; color: Theme.accent; y: parent.height - Theme.sp(4)
-                        SequentialAnimation { running: bars.visible && c.visible && Theme.motion; loops: Animation.Infinite
+                        SequentialAnimation { running: bars.visible && c.visible && Theme.motion && (bars.recent || barsHover.hovered); loops: Animation.Infinite
                             YAnimator { target: bar; from: bars.height - Theme.sp(4); to: 0; duration: 380 + index * 90; easing.type: Easing.InOutSine }
                             YAnimator { target: bar; from: 0; to: bars.height - Theme.sp(4); duration: 420 + index * 70; easing.type: Easing.InOutSine } } } } } }
         AiOrb { visible: AiService.busy; width: Theme.sp(22); height: width; amp: 1; anchors.verticalCenter: parent.verticalCenter }

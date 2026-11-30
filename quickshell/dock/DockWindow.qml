@@ -58,8 +58,10 @@ PanelWindow {
     Region { id: blurR; item: surf; radius: surf.blurRadius }
     Item { id: maskR; x: surf.x; y: surf.y - (win.hide && !win.shown ? 0 : Theme.sp(24)); width: surf.width; height: win.hide && !win.shown ? Theme.sp(6) : surf.height + Theme.sp(24) }
 
+    Backdrop { id: bd; scr: win.scr; originY: win.scr.height - win.height }
     GlassSurface {
         id: surf
+        backdrop: bd
         width: strip.implicitWidth + Theme.sp(24)
         height: win.dockH
         x: Theme.glassMargin

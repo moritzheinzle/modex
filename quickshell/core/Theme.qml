@@ -25,7 +25,7 @@ Singleton {
     // material -> surface alpha; liquid is clearest, frosted denser (text stays readable on bright wallpapers)
     function matColor(c, floor) {
         switch (mat) {
-        case "liquid": return Qt.rgba(c.r, c.g, c.b, Math.max(0.66, floor - 0.08));
+        case "liquid": return Qt.rgba(c.r, c.g, c.b, lens3d ? 0.26 + 0.42 * Settings.glassTint + 0.0 * floor : Math.max(0.66, floor - 0.08));
         case "frosted": return Qt.rgba(c.r, c.g, c.b, 0.88);
         case "black": return Qt.rgba(0, 0, 0, 0.94);
         case "outline": return Qt.rgba(c.r, c.g, c.b, 0.5);
@@ -38,6 +38,8 @@ Singleton {
     function sp(n) { return Math.round(n * Settings.scale); }
 
     readonly property bool light: !!d.light && mat !== "black"
+    // real lens refraction: liquid glass with a backdrop source; the shader keeps text contrast >= 4.5:1 by raising the tint only as needed
+    readonly property bool lens3d: mat === "liquid" && Settings.refraction !== "off"
     readonly property bool blur: mat === "liquid" || mat === "frosted"
     // Glass keeps a floor so text stays readable on bright wallpapers.
     readonly property color surface: alpha(matColor(pick("surface"), 0.74), matColor(pick("surface"), 0.74).a * Settings.barOpacity)

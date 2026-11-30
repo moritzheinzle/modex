@@ -78,6 +78,25 @@ Item {
             if (id === "") { Ui.closePanels(); return "hover=none"; }
             Ui.hover(id, s, 0, Settings.left.indexOf(id) >= 0 ? "left" : "right"); return "hover=" + id;
         }
+        function backdropState(): string { return root.test ? (Island.bdStates[root.scr()] || "none") : "test mode off"; }
+        // test-only: push a canned widget (weather|timer|math|system|card) or a raw JSON event through the same validation path as the backend
+        function testWidget(kind: string): string { if (!root.test) return "test mode off"; const d = AiService.testSet(kind); if (!d) return "unknown kind"; AiService.testEvent({ type: "widget", kind: kind, data: d }); return "widgets=" + AiService.widgets.length; }
+        function testEvent(json: string): string { if (!root.test) return "test mode off"; AiService.handle(json); return "widgets=" + AiService.widgets.length + " timers=" + AiService.timers.length; }
+        function testClearWidgets(): string { if (!root.test) return "test mode off"; AiService.widgets = []; AiService.timers = []; return "cleared"; }
+        function spotFill(text: string): string { if (!root.test) return "test mode off"; Island.reset(); Island.openLauncher(root.scr()); Island.spotPrefill = text; return "filled"; }
+        function spotEnter(): string { if (!root.test) return "test mode off"; Island.spotEnter(); return "mode=" + Island.spotModeText; }
+        function spotMode(): string { return root.test ? Island.spotModeText + "|" + Island.spotView + "|" + AiService.prompt : "test mode off"; }
+        function ccEdit(on: bool): string { if (!root.test) return "test mode off"; Island.ccEditing = on; return "edit=" + on; }
+        function ccTiles(): string { return root.test ? JSON.stringify(Settings.ccList) : "test mode off"; }
+        function ccAction(what: string, id: string): string {
+            if (!root.test) return "test mode off";
+            if (what === "remove") Settings.ccRemove(id); else if (what === "add") Settings.ccAdd(id); else if (what === "wide") Settings.ccToggleWide(id); else if (what === "reset") Settings.ccReset();
+            else if (what === "expand") Settings.set("ccExpanded", id === "1"); else if (what === "move") Settings.ccMove(id.split(",")[0], id.split(",")[1] || "");
+            else if (what === "focus") Connect.setFocusMode(id); else if (what === "mode") Connect.applyMode("SAMPLE-1", id); else if (what === "pos") Connect.applyPosition("SAMPLE-2", parseInt(id), 0);
+            else if (what === "keep") Connect.keepChanges(); else if (what === "revert") Connect.revertChanges(); else return "unknown";
+            return "ok";
+        }
+        function focusState(): string { return root.test ? Connect.focusMode + "|dnd=" + Notifs.dnd + "|theme=" + Settings.theme + "|timer=" + Focus.running + "|pending=" + Connect.pendingOut + ":" + Connect.countdown : "test mode off"; }
         function layoutCheck(): string { return root.test ? Island.layoutCheck() : "test mode off"; }
         function perfStart(): string { if (!root.test) return "test mode off"; root.probe.start(); return "perf started"; }
         function perfStop(): string { return root.test ? root.probe.stop() : "test mode off"; }

@@ -17,9 +17,15 @@ Singleton {
     readonly property string themeScript: modexDir + "/scripts/modex-theme"
 
     readonly property var styles: ["islands", "island-only", "connected", "fused", "notch", "frame", "strip", "hairline", "dock"]
+    // "fused" (one metaball surface) is not good enough yet: still accepted from old configs, but hidden from the gallery, the layout picker and cycling
+    readonly property var pickable: styles.filter(x => x !== "fused")
     readonly property var layoutAlias: ({ tabs: "notch", capsules: "islands" })
     readonly property var materials: ["liquid", "frosted", "solid", "black", "paper", "outline", "bevel", "platinum"]
     readonly property var motions: ["liquid", "snappy", "none"]
+    readonly property var refractions: ["off", "wallpaper", "windows"]
+    readonly property var statusStyles: ["icons", "rings", "bars", "minimal"]
+    readonly property var widgetKinds: ["weather", "timer", "math", "system", "card"]
+    readonly property var ccTileIds: ["wifi", "bt", "focus", "theme", "night", "power", "mic", "shot", "awake", "display", "weather", "timers", "calendar", "media"]
     readonly property var shapes: ["pill", "round", "soft", "rectangle"]
     readonly property var densities: ["compact", "normal", "roomy"]
     readonly property var builtinPresets: [
@@ -34,29 +40,32 @@ Singleton {
         { id: "outline-minimal", name: "Outline Minimal", layout: "islands", theme: "obsidian", material: "outline", shape: "soft", density: "compact", dock: false },
         { id: "connected-glass", name: "Connected Glass", layout: "connected", theme: "glass", material: "frosted", shape: "round", density: "normal", dock: false },
         { id: "wallpaper-dock", name: "Wallpaper Dock", layout: "islands", theme: "wallpaper", material: "frosted", shape: "round", density: "normal", dock: true },
-        { id: "always-fused", name: "Always Fused", layout: "fused", theme: "glass", material: "liquid", shape: "round", density: "normal", dock: false },
+        { id: "rings-minimal", name: "Rings Minimal", layout: "islands", theme: "glass", material: "liquid", shape: "pill", density: "normal", dock: false, status: "rings" },
+        { id: "bars-minimal", name: "Bars Minimal", layout: "islands", theme: "midnight", material: "black", shape: "pill", density: "compact", dock: false, status: "bars" },
         { id: "retro-blue", name: "Retro Blue", layout: "notch", theme: "retro-blue", material: "bevel", shape: "rectangle", density: "normal", dock: false, motion: "snappy", border: 3 },
         { id: "retro-platinum", name: "Retro Platinum", layout: "frame", theme: "retro-platinum", material: "platinum", shape: "rectangle", density: "normal", dock: false, motion: "snappy", border: 3 },
         { id: "hairline-zen", name: "Hairline Zen", layout: "hairline", theme: "obsidian", material: "solid", shape: "pill", density: "compact", dock: false }]
     readonly property var themeIds: ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum"]
-    readonly property var allModules: ["workspaces", "title", "clock", "media", "volume", "brightness", "network", "bluetooth", "battery", "cpu", "ram", "tray", "notifications", "focus", "ai"]
+    readonly property var allModules: ["workspaces", "title", "clock", "media", "volume", "brightness", "network", "bluetooth", "battery", "cpu", "ram", "disk", "temp", "tray", "notifications", "focus", "ai"]
     readonly property var eventKeys: ["volume", "brightness", "mic", "power", "network", "bluetooth", "workspace", "theme", "focus", "notifications"]
     readonly property var eventNames: ({ volume: "Volume and mute", brightness: "Brightness", mic: "Microphone mute", power: "Charging and low battery",
         network: "Wi-Fi", bluetooth: "Bluetooth", workspace: "Workspace change", theme: "Theme change", focus: "Focus timer", notifications: "Notifications" })
-    readonly property var allHub: ["calendar", "media", "system", "notifications", "shelf", "ask"]
+    readonly property var allHub: ["calendar", "media", "system", "notifications", "shelf", "ask", "widget"]
     readonly property var moduleNames: ({
         workspaces: "Workspaces", title: "Window title", clock: "Clock", media: "Media", volume: "Volume",
         brightness: "Brightness", network: "Network", bluetooth: "Bluetooth", battery: "Battery", cpu: "CPU",
-        ram: "Memory", tray: "Tray", notifications: "Notifications", focus: "Focus timer", ai: "AI status"
+        ram: "Memory", disk: "Disk", temp: "Temperature", tray: "Tray", notifications: "Notifications", focus: "Focus timer", ai: "AI status"
     })
-    readonly property var hubNames: ({ calendar: "Calendar", media: "Media", system: "System", notifications: "Notifications", shelf: "Drop shelf", ask: "Ask" })
+    readonly property var hubNames: ({ calendar: "Calendar", media: "Media", system: "System", notifications: "Notifications", shelf: "Drop shelf", ask: "Ask", widget: "Pinned widget" })
 
     readonly property var defaults: ({
         theme: "glass", layout: "islands", material: "liquid", shape: "pill", density: "normal", dock: false, dockAutohide: false, dockPinned: [], userPresets: [], borderWidth: -1, motionStyle: "liquid", topGap: 10, islandWidth: 150, islandScale: 1, spring: 1, notifSeconds: 5, accent: "", scale: 1, radius: -1, animation: 1,
         clock24: true, showSeconds: false,
         left: ["workspaces", "title"], center: ["clock"],
-        right: ["tray", "volume", "network", "battery", "notifications"],
+        right: ["tray", "cpu", "ram", "disk", "temp", "volume", "network", "battery", "notifications"],
         hub: ["ask", "calendar", "notifications", "system", "media", "shelf"],
+        refraction: "wallpaper", refractStrength: 0.6, dispersion: 0.35, glassTint: 0.5, blurLook: 0.35,
+        statusStyle: "icons", spotlightMerge: true, hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
         barOpacity: 1, wallpaper: "", ai: { perMinute: 10, perDay: 200 }, osd: true, focusMinutes: 25
     })
 
@@ -104,6 +113,21 @@ Singleton {
         const a = (c.ai && typeof c.ai === "object") ? c.ai : {};
         o.ai = { perMinute: Math.round(num(a.perMinute, 1, 600, d.ai.perMinute)), perDay: Math.round(num(a.perDay, 1, 100000, d.ai.perDay)) };
         o.osd = bool(c.osd, d.osd);
+        o.refraction = refractions.indexOf(c.refraction) >= 0 ? c.refraction : d.refraction;
+        o.refractStrength = num(c.refractStrength, 0, 1, d.refractStrength);
+        o.dispersion = num(c.dispersion, 0, 1, d.dispersion);
+        o.glassTint = num(c.glassTint, 0, 1, d.glassTint);
+        o.blurLook = num(c.blurLook, 0, 1, d.blurLook);
+        o.statusStyle = statusStyles.indexOf(c.statusStyle) >= 0 ? c.statusStyle : d.statusStyle;
+        o.spotlightMerge = bool(c.spotlightMerge, d.spotlightMerge);
+        o.hubWidget = widgetKinds.indexOf(c.hubWidget) >= 0 ? c.hubWidget : "";
+        o.ccExpanded = bool(c.ccExpanded, d.ccExpanded);
+        o.focusSleepMute = bool(c.focusSleepMute, d.focusSleepMute);
+        o.focusSleepDark = bool(c.focusSleepDark, d.focusSleepDark);
+        o.focusAllowed = Array.isArray(c.focusAllowed) ? c.focusAllowed.filter(x => typeof x === "string" && x.length > 0 && x.length < 80).slice(0, 30) : [];
+        const seenT = [];
+        o.ccTiles = Array.isArray(c.ccTiles) ? c.ccTiles.filter(t => t && typeof t.id === "string" && ccTileIds.indexOf(t.id) >= 0 && seenT.indexOf(t.id) < 0 && (seenT.push(t.id) > 0))
+            .map(t => ({ id: t.id, wide: t.wide === true })).slice(0, 20) : null;
         o.topGap = Math.round(num(c.topGap, 0, 24, d.topGap));
         o.islandWidth = Math.round(num(c.islandWidth, 100, 260, d.islandWidth));
         o.islandScale = num(c.islandScale, 0.8, 1.3, d.islandScale);
@@ -130,7 +154,7 @@ Singleton {
     readonly property var dockPinned: v.dockPinned
     readonly property var userPresets: v.userPresets
     readonly property var allPresets: builtinPresets.concat(userPresets)
-    function same(p) { return (p.motion || "liquid") === motionStyle && (p.border === undefined ? borderWidth < 0 : borderWidth === p.border) && p.layout === layout && p.theme === theme && p.material === material && p.shape === shape && p.density === density && !!p.dock === dock && radius < 0; }
+    function same(p) { return (p.status || "icons") === statusStyle && (p.motion || "liquid") === motionStyle && (p.border === undefined ? borderWidth < 0 : borderWidth === p.border) && p.layout === layout && p.theme === theme && p.material === material && p.shape === shape && p.density === density && !!p.dock === dock && radius < 0; }
     readonly property var activePreset: { for (const p of allPresets) if (same(p)) return p; return null; }
     readonly property string accent: v.accent
     readonly property real scale: v.scale
@@ -146,6 +170,35 @@ Singleton {
     readonly property string wallpaper: v.wallpaper
     readonly property var ai: v.ai
     readonly property bool osd: v.osd
+    readonly property string refraction: v.refraction
+    readonly property real refractStrength: v.refractStrength
+    readonly property real dispersion: v.dispersion
+    readonly property real glassTint: v.glassTint
+    readonly property real blurLook: v.blurLook
+    readonly property string statusStyle: v.statusStyle
+    readonly property bool spotlightMerge: v.spotlightMerge
+    readonly property string hubWidget: v.hubWidget
+    readonly property bool ccExpanded: v.ccExpanded
+    readonly property bool focusSleepMute: v.focusSleepMute
+    readonly property bool focusSleepDark: v.focusSleepDark
+    readonly property var focusAllowed: v.focusAllowed
+    readonly property var ccTiles: v.ccTiles          // null = defaults
+    readonly property var ccDefault: ccTileIds.map(id => ({ id: id, wide: ["wifi", "bt", "calendar", "media"].indexOf(id) >= 0 }))
+    readonly property var ccList: ccTiles === null ? ccDefault : ccTiles
+    readonly property var ccRich: ["weather", "timers", "calendar", "media"]       // shown in the right column of the expanded control center
+    function ccSave(list) { set("ccTiles", list.map(t => ({ id: t.id, wide: !!t.wide }))); }
+    function ccMove(id, beforeId) {
+        if (id === beforeId) return;
+        const a = ccList.filter(t => t.id !== id), it = ccList.find(t => t.id === id);
+        if (!it) return;
+        const i = beforeId ? a.findIndex(t => t.id === beforeId) : -1;
+        if (i >= 0) a.splice(i, 0, it); else a.push(it);
+        ccSave(a);
+    }
+    function ccToggleWide(id) { ccSave(ccList.map(t => t.id === id ? { id: t.id, wide: !t.wide } : t)); }
+    function ccRemove(id) { ccSave(ccList.filter(t => t.id !== id)); }
+    function ccAdd(id) { if (ccTileIds.indexOf(id) >= 0 && !ccList.some(t => t.id === id)) ccSave(ccList.concat([{ id: id, wide: ["wifi", "bt", "calendar", "media"].indexOf(id) >= 0 }])); }
+    function ccReset() { resetKeys(["ccTiles"]); }
     readonly property int topGap: v.topGap
     readonly property int islandWidth: v.islandWidth
     readonly property real islandScale: v.islandScale
@@ -171,6 +224,14 @@ Singleton {
         cfg = c;
         saveTimer.restart();
     }
+    // pin a widget kind to the hub (only the kind is stored) and make sure the hub card exists
+    function pinWidget(kind) {
+        snap();
+        const c = Object.assign({}, cfg);
+        c.hubWidget = kind;
+        if (kind !== "" && hub.indexOf("widget") < 0) c.hub = hub.concat(["widget"]);
+        cfg = c; saveTimer.restart();
+    }
     function setAi(key, value) { set("ai", Object.assign({}, ai, { [key]: value })); }
 
     function setTheme(id) {
@@ -187,7 +248,7 @@ Singleton {
         const p = allPresets.find(x => x.id === id);
         if (!p) return false;
         const c = Object.assign({}, cfg);
-        c.layout = p.layout; c.material = p.material; c.shape = p.shape; c.density = p.density; c.dock = !!p.dock; c.radius = -1; c.theme = p.theme; c.motionStyle = p.motion || "liquid"; c.borderWidth = p.border === undefined ? -1 : p.border;
+        c.layout = p.layout; c.material = p.material; c.shape = p.shape; c.density = p.density; c.dock = !!p.dock; c.radius = -1; c.theme = p.theme; c.motionStyle = p.motion || "liquid"; c.statusStyle = p.status || "icons"; c.borderWidth = p.border === undefined ? -1 : p.border;
         delete c.barStyle;
         const changed = p.theme !== theme;
         cfg = c; saveTimer.restart();
@@ -197,7 +258,7 @@ Singleton {
     function cyclePreset() { const i = allPresets.findIndex(x => same(x)); return applyPreset(allPresets[(i + 1) % allPresets.length].id); }
     function saveUserPreset(name) {
         const id = (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom").slice(0, 24) + "-" + (userPresets.length + 1);
-        set("userPresets", userPresets.concat([{ id: id, name: name.slice(0, 40) || "Custom", layout: layout, theme: theme, material: material, shape: shape, density: density, dock: dock, motion: motionStyle, border: borderWidth < 0 ? undefined : borderWidth }]));
+        set("userPresets", userPresets.concat([{ id: id, name: name.slice(0, 40) || "Custom", layout: layout, theme: theme, material: material, shape: shape, density: density, dock: dock, motion: motionStyle, status: statusStyle, border: borderWidth < 0 ? undefined : borderWidth }]));
     }
     function renameUserPreset(id, name) { set("userPresets", userPresets.map(p => p.id === id ? Object.assign({}, p, { name: name.slice(0, 40) }) : p)); }
     function deleteUserPreset(id) { set("userPresets", userPresets.filter(p => p.id !== id)); }
@@ -207,7 +268,7 @@ Singleton {
         set("dockPinned", a);
     }
     function dockUnpin(id) { set("dockPinned", dockPinned.filter(x => x !== id)); }
-    function cycleBarStyle() { setBarStyle(styles[(styles.indexOf(layout) + 1) % styles.length]); }
+    function cycleBarStyle() { setBarStyle(pickable[(pickable.indexOf(layout) + 1) % pickable.length]); }
 
     // Module placement: where = "left" | "center" | "right" | "" (hidden)
     function placeOf(id) { return left.indexOf(id) >= 0 ? "left" : center.indexOf(id) >= 0 ? "center" : right.indexOf(id) >= 0 ? "right" : ""; }

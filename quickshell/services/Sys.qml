@@ -12,7 +12,7 @@ Singleton {
 
     // --- demand flags, set by views via Ui/Settings
     readonly property bool hubOpen: Ui.openId === "hub"
-    readonly property bool wantStats: Settings.has("cpu") || Settings.has("ram") || Ui.openId === "cpu" || Ui.openId === "ram" || (hubOpen && Settings.hubHas("system"))
+    readonly property bool wantStats: Settings.has("cpu") || Settings.has("ram") || Settings.has("disk") || Settings.has("temp") || Ui.openId === "cpu" || Ui.openId === "ram" || Ui.openId === "disk" || Ui.openId === "temp" || (hubOpen && Settings.hubHas("system"))
     readonly property bool wantNet: Settings.has("network") || Ui.openId === "network"
     readonly property bool wantBt: Settings.has("bluetooth") || Ui.openId === "bluetooth"
 
@@ -39,12 +39,33 @@ Singleton {
     } }
     Timer { interval: 2500; repeat: true; running: root.wantStats; triggeredOnStart: true; onTriggered: { stat.reload(); mem.reload(); } }
 
+    // --- disk (root filesystem) and CPU temperature; both polled only while a module or panel shows them
+    property int disk: 0
+    property real diskUsedGb: 0
+    property real diskTotalGb: 0
+    Process { id: dfProc; command: ["df", "-P", "-k", "/"]
+        stdout: StdioCollector { onStreamFinished: {
+            const f = text.trim().split("\n").pop().trim().split(/\s+/);
+            const tot = Number(f[1]), used = Number(f[2]);
+            if (tot > 0) { root.diskTotalGb = tot / 1048576; root.diskUsedGb = used / 1048576; root.disk = Math.round(100 * used / tot); }
+        } } }
+    Timer { interval: 30000; repeat: true; running: root.wantStats && (Settings.has("disk") || root.hubOpen || Ui.openId === "disk"); triggeredOnStart: true; onTriggered: dfProc.running = true }
+    property int temp: 0
+    property bool hasTemp: false
+    property string tempPath: ""
+    Process { id: tempFind; running: Settings.has("temp") && root.tempPath === ""
+        command: ["sh", "-c", "for d in /sys/class/hwmon/hwmon*; do n=$(cat $d/name 2>/dev/null); case $n in k10temp|coretemp|zenpower|cpu_thermal|acpitz|amdgpu) [ -r $d/temp1_input ] && { echo $d/temp1_input; exit 0; };; esac; done; exit 1"]
+        stdout: SplitParser { onRead: l => { if (l.startsWith("/sys/")) { root.tempPath = l.trim(); root.hasTemp = true; } } } }
+    FileView { id: tempFile; path: root.tempPath; printErrors: false; onLoaded: root.temp = Math.round(Number(text().trim()) / 1000) }
+    Timer { interval: 4000; repeat: true; running: root.wantStats && root.hasTemp; triggeredOnStart: true; onTriggered: tempFile.reload() }
+
     // --- battery
     readonly property var bat: UPower.displayDevice
     readonly property bool hasBattery: bat !== null && bat.ready && bat.isPresent && bat.isLaptopBattery
     readonly property int batteryPct: hasBattery ? Math.round(bat.percentage * 100) : 0
     readonly property bool charging: hasBattery && (bat.state === UPowerDeviceState.Charging || bat.state === UPowerDeviceState.FullyCharged)
-    readonly property real batterySecs: hasBattery ? (charging ? bat.timeToFull : bat.timeToEmpty) : 0
+    readonly property real batteryRaw: hasBattery ? (charging ? bat.timeToFull : bat.timeToEmpty) : 0
+    readonly property real batterySecs: batteryRaw > 0 && batteryRaw < 172800 ? batteryRaw : 0   // estimates over two days are noise
     readonly property real batteryWatts: hasBattery ? bat.changeRate : 0
 
     // --- audio

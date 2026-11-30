@@ -8,7 +8,7 @@ Item {
     property var p
     property bool selected: false
     signal picked()
-    width: Theme.sp(124); height: Theme.sp(86)
+    width: Theme.sp(124); height: Math.round(width * 86 / 124)
     readonly property var pal: ({ "glass": ["#33424B", "#FFFFFF", "#9ED0FF", "#243b44", "#b08a62"], "glass-light": ["#EEF2F6", "#1C1F22", "#2F6FED", "#9ec5e8", "#f2d9b0"],
         "obsidian": ["#0E1011", "#E9EEEC", "#7FC4B0", "#101416", "#1f2528"], "midnight": ["#000000", "#F4F5F5", "#F4F5F5", "#06080c", "#10151c"],
         "paper": ["#F3F1EC", "#1C1B19", "#1C1B19", "#e4dfd3", "#cfc7b4"], "sand": ["#E9DFCE", "#2B251C", "#7A4F25", "#d9c8a6", "#b79a6a"],
@@ -19,7 +19,8 @@ Item {
     readonly property bool out: p.material === "outline"
     readonly property color fill: out ? "transparent" : Qt.rgba(Qt.color(c3[0]).r, Qt.color(c3[0]).g, Qt.color(c3[0]).b, p.material === "liquid" ? 0.7 : 1)
     readonly property int bw: (p.material === "bevel" || p.material === "platinum") ? 2 : (out ? 1 : 0)
-    Rectangle { anchors.fill: parent; radius: 6; clip: true; border.width: c.selected ? 2 : 1; border.color: c.selected ? Theme.accent : Theme.rim
+    // the preview is drawn on a 124 x 86 canvas and scaled to the card
+    Rectangle { width: 124; height: 86; scale: c.width / 124; transformOrigin: Item.TopLeft; radius: 6; clip: true; border.width: c.selected ? 2 : 1; border.color: c.selected ? Theme.accent : Theme.rim
         gradient: Gradient { orientation: Gradient.Vertical; GradientStop { position: 0; color: c.c3[3] } GradientStop { position: 1; color: c.c3[4] } }
         component Pill: Rectangle { property real rr: c.r; radius: Math.min(rr, height / 2); color: c.fill; border.width: c.bw; border.color: c.out ? c.c3[1] : (c.p.material === "bevel" || c.p.material === "platinum" ? "#FFFFFF" : "transparent")
             Rectangle { anchors.centerIn: parent; width: parent.width * 0.5; height: 3; radius: 1.5; color: c.c3[1]; opacity: 0.85 } }
@@ -38,7 +39,11 @@ Item {
         Pill { visible: c.p.dock || c.p.layout === "dock"; x: 30; y: parent.height - 22; width: 64; height: 14 }
         Rectangle { x: 10; y: 30; width: parent.width - 20; height: 26; radius: 3; color: c.c3[1]; opacity: 0.12 }
     }
-    Label { anchors.bottom: parent.bottom; anchors.bottomMargin: 2; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width - 8; horizontalAlignment: Text.AlignHCenter
-        text: c.p.name || ""; font.pixelSize: Theme.sp(10); color: "#FFFFFF"; style: Text.Outline; styleColor: "#99000000" }
-    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: c.picked() }
+    // name on its own dark strip so it stays readable on light previews
+    Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right; height: Theme.sp(18); radius: 5; color: "#B8101214"
+        Label { anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 4; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+            text: c.p.name || ""; font.pixelSize: Theme.sp(10); color: "#FFFFFF" } }
+    Rectangle { anchors.fill: parent; radius: 6; color: "transparent"; border.width: c.selected ? 2 : 0; border.color: Theme.accent }
+    Rectangle { visible: ma.activeFocus; anchors.fill: parent; anchors.margins: -2; radius: 8; color: "transparent"; border.width: 2; border.color: Theme.text }
+    MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; activeFocusOnTab: true; onClicked: c.picked(); Keys.onReturnPressed: c.picked(); Keys.onSpacePressed: c.picked() }
 }

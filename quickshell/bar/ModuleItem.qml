@@ -13,14 +13,19 @@ Item {
     property bool plain: false      // inside the centre island: no hover popouts of its own
     property int level: 0            // 0 full, 1 short title, 2 no title, 3 icons only, 4 one pill (pips / battery)
     property string side: "left"
-    readonly property bool avail: modId === "battery" ? Sys.hasBattery : modId === "brightness" ? Sys.brightAvail : true
+    readonly property bool avail: modId === "battery" ? Sys.hasBattery : modId === "brightness" ? Sys.brightAvail : modId === "temp" ? Sys.hasTemp : true
+    // minimal status graphics (Settings.statusStyle): rings, bars or a capsule instead of glyph + number
+    readonly property var styledIds: ["battery", "volume", "brightness", "network", "cpu", "ram", "disk", "temp", "notifications"]
+    readonly property bool styled: Settings.statusStyle !== "icons" && styledIds.indexOf(modId) >= 0
+    readonly property bool hiddenByStyle: Settings.statusStyle === "minimal" && ["volume", "brightness", "network_", "cpu", "ram", "disk", "temp", "bluetooth", "notifications"].indexOf(modId) >= 0
     TextMetrics { id: tm; text: m.info.t; font.family: Theme.font; font.pixelSize: Theme.fs; font.weight: Font.Medium }
     TextMetrics { id: tmT; text: Niri.windowTitle; font.family: Theme.font; font.pixelSize: Theme.fs; font.weight: Font.Medium }
     readonly property int wsCount: Niri.wsFor(screenObj ? screenObj.name : "").length
     // width this module needs at compaction level l (0 = hidden at that level)
     function widthAt(l) {
-        if (!avail) return 0;
+        if (!avail || hiddenByStyle) return 0;
         const pad = Theme.sp(12), gw = Theme.sp(19), s5 = Theme.sp(8);
+        if (styled) return (l >= 4 && modId !== "battery") ? 0 : pad + glyphW();
         switch (modId) {
         case "workspaces": return pad + (wsCount > 0 ? Theme.sp(20) + (wsCount - 1) * Theme.sp(7) + (wsCount - 1) * s5 : 0);
         case "title": return l >= 2 ? 0 : pad + Theme.sp(24) + Math.min(Theme.sp(l === 0 ? 240 : 110), tmT.width);
@@ -37,6 +42,16 @@ Item {
     implicitWidth: widthAt(level)
     width: implicitWidth
 
+    function glyphW() {
+        const bars = Settings.statusStyle !== "rings";
+        switch (modId) {
+        case "battery": return Theme.sp(27);
+        case "notifications": return Theme.sp(10);
+        case "network": return Theme.sp(20);
+        case "cpu": case "ram": case "disk": case "temp": return bars ? Theme.sp(7) : Theme.sp(20);
+        default: return bars ? Theme.sp(18) : Theme.sp(20);
+        }
+    }
     function batGlyph() {
         if (Sys.charging) return "";
         const p = Sys.batteryPct;
@@ -54,6 +69,8 @@ Item {
         case "battery": return { g: batGlyph(), t: Sys.batteryPct + "%", c: Sys.batteryPct < 15 && !Sys.charging ? Theme.bad : Sys.charging ? Theme.good : Theme.text };
         case "cpu": return { g: "", t: Sys.cpu + "%", c: Sys.cpu > 85 ? Theme.warn : Theme.text };
         case "ram": return { g: "", t: Sys.ram + "%", c: Sys.ram > 85 ? Theme.warn : Theme.text };
+        case "disk": return { g: "\uf0a0", t: Sys.disk + "%", c: Sys.disk > 90 ? Theme.warn : Theme.text };
+        case "temp": return { g: "\uf2c9", t: Sys.temp + "\u00b0", c: Sys.temp > 85 ? Theme.bad : Sys.temp > 70 ? Theme.warn : Theme.text };
         case "notifications": return { g: Notifs.dnd ? "" : "", t: Notifs.unread > 0 ? String(Notifs.unread) : "", c: Notifs.unread > 0 ? Theme.accent : Theme.text };
         case "focus": return { g: "", t: (Focus.running || Focus.done || Focus.remaining < Settings.focusMinutes * 60) ? Focus.text : "", c: Focus.running ? Theme.accent : Theme.text };
         case "__gear": return { g: "\uf013", t: "", c: Theme.muted };
@@ -85,8 +102,10 @@ Item {
         HoverPopout {
             popId: m.modId === "__gear" ? "settings" : m.modId; screenObj: m.screenObj; side: m.side; interactive: !m.plain
             onWheel: dy => m.doWheel(dy)
+            Loader { visible: m.styled; active: m.styled; anchors.centerIn: parent
+                sourceComponent: StatusGlyph { modId: m.modId; sty: Settings.statusStyle === "minimal" ? "bars" : Settings.statusStyle } }
             Row {
-                id: row; anchors.centerIn: parent; spacing: Theme.sp(8)
+                id: row; visible: !m.styled; anchors.centerIn: parent; spacing: Theme.sp(8)
                 Pulse { visible: m.modId === "ai" && (AiService.busy || AiService.attention); running: visible; tone: AiService.attention ? Theme.warn : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
                 Glyph { visible: m.info.g !== "" && !(m.modId === "ai" && AiService.busy); text: m.info.g; color: m.info.c; font.pixelSize: Theme.sp(13); anchors.verticalCenter: parent.verticalCenter }
                 Label { visible: m.info.t !== "" && (m.level < 3 || m.modId === "battery"); text: m.info.t; color: m.info.c; anchors.verticalCenter: parent.verticalCenter
