@@ -33,7 +33,7 @@ Column {
                     textFormat: TextEdit.PlainText; wrapMode: TextEdit.WrapAnywhere; color: Theme.text; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Theme.fs } }
             RowLayout { Layout.fillWidth: true; spacing: Theme.sp(8)
                 Chip { active: true; implicitWidth: Theme.sp(64); implicitHeight: Theme.sp(26); onClicked: AiService.runConfirmed()
-                    Label { anchors.centerIn: parent; text: "Run"; color: Theme.onAccent; font.weight: Font.DemiBold } }
+                    Label { anchors.centerIn: parent; text: "Run"; color: Theme.accentText; font.weight: Font.DemiBold } }
                 Chip { implicitWidth: Theme.sp(64); implicitHeight: Theme.sp(26); onClicked: AiService.declineConfirm()
                     Label { anchors.centerIn: parent; text: "Cancel" } } }
         } }

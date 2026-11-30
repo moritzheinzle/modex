@@ -36,7 +36,7 @@ Singleton {
     readonly property color chipHover: pick("chipHover")
     readonly property color rim: pick("rim")
     readonly property color accent: Settings.accent !== "" ? safe(Settings.accent, "#7FC4B0") : pick("accent")
-    readonly property color onAccent: lum(accent) > 0.55 ? "#101214" : "#FFFFFF"
+    readonly property color accentText: lum(accent) > 0.55 ? "#101214" : "#FFFFFF"
     readonly property color good: pick("good")
     readonly property color warn: pick("warn")
     readonly property color bad: pick("bad")

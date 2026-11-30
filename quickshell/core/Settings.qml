@@ -31,8 +31,8 @@ Singleton {
         theme: "obsidian", barStyle: "tabs", accent: "", scale: 1, radius: -1, animation: 1,
         clock24: true, showSeconds: false,
         left: ["workspaces", "title"], center: ["clock"],
-        right: ["media", "volume", "brightness", "network", "bluetooth", "battery", "cpu", "ram", "tray", "notifications", "focus", "ai"],
-        hub: ["calendar", "media", "system", "notifications", "shelf", "ask"],
+        right: ["tray", "volume", "network", "battery", "notifications"],
+        hub: ["ask", "calendar", "notifications", "system", "media", "shelf"],
         barOpacity: 1, wallpaper: "", ai: { perMinute: 10, perDay: 200 }, osd: true, focusMinutes: 25
     })
 
@@ -154,7 +154,7 @@ Singleton {
     function parse(t) {
         if (t === lastWritten) return;
         try { const o = JSON.parse(t); cfg = (o && typeof o === "object" && !Array.isArray(o)) ? o : {}; }
-        catch (e) { cfg = {}; }
+        catch (e) { console.warn("modex: shell.json is not valid JSON, keeping previous settings"); }
         loaded = true;
     }
     FileView {

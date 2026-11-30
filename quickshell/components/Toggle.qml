@@ -11,7 +11,7 @@ Rectangle {
     Rectangle {
         width: parent.height - 4; height: width; radius: width / 2; y: 2
         x: t.checked ? parent.width - width - 2 : 2
-        color: t.checked ? Theme.onAccent : Theme.text
+        color: t.checked ? Theme.accentText : Theme.text
         Behavior on x { enabled: Theme.motion; NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic } }
     }
     TapHandler { onTapped: t.toggled(!t.checked) }

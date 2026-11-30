@@ -94,7 +94,7 @@ Singleton {
     property bool wifiOn: true
     Process {
         id: netProc
-        command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION dev; echo '--'; nmcli radio wifi; echo '--'; nmcli -t -f IN-USE,SIGNAL dev wifi list --rescan no"]
+        command: ["sh", "-c", "nmcli -t -e no -f TYPE,STATE,CONNECTION dev; echo '--'; nmcli radio wifi; echo '--'; nmcli -t -f IN-USE,SIGNAL dev wifi list --rescan no"]
         stdout: StdioCollector { onStreamFinished: {
             const parts = text.split("--\n");
             let up = false, kind = "", name = "";

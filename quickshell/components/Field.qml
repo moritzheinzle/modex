@@ -17,7 +17,7 @@ Rectangle {
         id: input
         anchors.fill: parent; anchors.leftMargin: Theme.pad; anchors.rightMargin: Theme.pad
         verticalAlignment: TextInput.AlignVCenter
-        color: Theme.text; selectionColor: Theme.accent; selectedTextColor: Theme.onAccent
+        color: Theme.text; selectionColor: Theme.accent; selectedTextColor: Theme.accentText
         font.family: Theme.font; font.pixelSize: Theme.fs + 1
         clip: true
         selectByMouse: true

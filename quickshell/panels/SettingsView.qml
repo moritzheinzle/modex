@@ -17,7 +17,7 @@ Flickable {
         spacing: 4
         Repeater { model: seg.options
             Chip { width: sl.implicitWidth + Theme.sp(18); height: Theme.sp(26); active: seg.current === modelData.id; onClicked: seg.picked(modelData.id)
-                Label { id: sl; anchors.centerIn: parent; text: modelData.label; font.pixelSize: Theme.fsSmall; color: parent.active ? Theme.onAccent : Theme.text } } }
+                Label { id: sl; anchors.centerIn: parent; text: modelData.label; font.pixelSize: Theme.fsSmall; color: parent.active ? Theme.accentText : Theme.text } } }
     }
     ColumnLayout {
         id: col; width: v.width; spacing: Theme.sp(10)
@@ -39,7 +39,7 @@ Flickable {
         Title { text: "Look" }
         Row2 { Label { text: "Accent"; Layout.preferredWidth: Theme.sp(70) }
             Chip { width: Theme.sp(40); height: Theme.sp(22); active: Settings.accent === ""; onClicked: Settings.set("accent", "")
-                Label { anchors.centerIn: parent; text: "Theme"; font.pixelSize: Theme.fsSmall; color: parent.active ? Theme.onAccent : Theme.text } }
+                Label { anchors.centerIn: parent; text: "Theme"; font.pixelSize: Theme.fsSmall; color: parent.active ? Theme.accentText : Theme.text } }
             Repeater { model: ["#7FC4B0", "#8AB4F8", "#C792EA", "#F2A65A", "#EF7B8A", "#E6D27A", "#9CCC65"]
                 Rectangle { width: Theme.sp(22); height: width; radius: width / 2; color: modelData; border.width: Settings.accent.toUpperCase() === modelData ? 2 : 1; border.color: Settings.accent.toUpperCase() === modelData ? Theme.text : Theme.rim
                     TapHandler { onTapped: Settings.set("accent", modelData) } HoverHandler { cursorShape: Qt.PointingHandCursor } } }
@@ -49,7 +49,7 @@ Flickable {
             Label { text: Settings.scale.toFixed(2); Layout.preferredWidth: Theme.sp(36); horizontalAlignment: Text.AlignRight } }
         Row2 { Label { text: "Radius"; Layout.preferredWidth: Theme.sp(70) }
             Slider { Layout.fillWidth: true; from: -1; to: 28; step: 0.03; value: Settings.radius; onMoved: x => Settings.set("radius", Math.round(x)) }
-            Label { text: Settings.radius < 0 ? "Theme" : Settings.radius; Layout.preferredWidth: Theme.sp(36); horizontalAlignment: Text.AlignRight } }
+            Label { text: Settings.radius < 0 ? "Theme" : Settings.radius; Layout.preferredWidth: Theme.sp(44); horizontalAlignment: Text.AlignRight } }
         Row2 { Label { text: "Opacity"; Layout.preferredWidth: Theme.sp(70) }
             Slider { Layout.fillWidth: true; from: 0.3; to: 1; step: 0.05; value: Settings.barOpacity; onMoved: x => Settings.set("barOpacity", Math.round(x * 100) / 100) }
             Label { text: Math.round(Settings.barOpacity * 100) + "%"; Layout.preferredWidth: Theme.sp(36); horizontalAlignment: Text.AlignRight } }

@@ -42,6 +42,9 @@ PanelWindow {
         Region { item: rightShape }
     }
 
+    BackgroundEffect.blurRegion: Theme.blur && style !== "strip" && !(hair && !revealed) ? blurShape : null
+    Region { id: blurShape; Region { item: bg } Region { item: leftShape; radius: win.r } Region { item: rightShape; radius: win.r } }
+
     // frame / strip full-width background
     Item {
         id: bg

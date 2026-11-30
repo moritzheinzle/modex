@@ -28,6 +28,9 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: (shown && Ui.kbd) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region { item: frame }
+    BackgroundEffect.blurRegion: Theme.blur ? blurShape : null
+    Region { id: blurShape; item: frame; radius: Theme.radius }
+
 
     readonly property int barBottom: Theme.bar + (Settings.barStyle === "islands" ? Theme.sp(7) : 0) + Theme.sp(2)
 

@@ -32,6 +32,9 @@ PanelWindow {
     WlrLayershell.keyboardFocus: (hub && Ui.kbd) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     mask: Region { Region { item: pill } Region { item: toast } }
+    BackgroundEffect.blurRegion: Theme.blur ? blurShape : null
+    Region { id: blurShape; Region { item: pill; radius: Theme.radius } Region { item: toast.visible ? toast : null; radius: Theme.radius } }
+
 
     // ---- pill / hub
     Item {
@@ -89,7 +92,7 @@ PanelWindow {
                             readonly property bool wide: modelData === "ask" || modelData === "shelf"
                             Layout.columnSpan: wide ? 2 : 1
                             Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignTop
+                            Layout.fillHeight: !wide
                             implicitHeight: ld.implicitHeight + Theme.sp(20)
                             radius: Theme.radius * 0.7; color: Theme.chip
                             Loader { id: ld; x: Theme.sp(10); y: Theme.sp(10); width: parent.width - Theme.sp(20)

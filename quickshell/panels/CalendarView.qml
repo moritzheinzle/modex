@@ -29,7 +29,7 @@ Column {
                 width: parent.cell; height: Theme.sp(24)
                 Rectangle { anchors.centerIn: parent; width: Theme.sp(22); height: width; radius: width / 2; color: Theme.accent; visible: parent.today }
                 Label { anchors.centerIn: parent; visible: parent.inMonth; text: parent.day; font.pixelSize: Theme.fsSmall
-                    color: parent.today ? Theme.onAccent : Theme.text }
+                    color: parent.today ? Theme.accentText : Theme.text }
             }
         }
     }

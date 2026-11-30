@@ -23,6 +23,9 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region { item: box }
+    BackgroundEffect.blurRegion: Theme.blur ? blurShape : null
+    Region { id: blurShape; item: box; radius: Theme.radius }
+
 
     function actions() {
         const a = [{ kind: "act", name: "Open settings", sub: "Settings", run: () => Ui.pin("settings", win.scr.name, win.width / 2) },
