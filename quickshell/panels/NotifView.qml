@@ -5,19 +5,22 @@ import "../services"
 import "../components"
 Column {
     id: v
-    property int maxItems: 6
+    property int maxItems: 20
+    property int maxH: Theme.sp(230)
     spacing: Theme.sp(6)
     Component.onCompleted: Notifs.unread = 0
     RowLayout { width: parent.width
-        Title { text: "Notifications"; Layout.fillWidth: true }
+        Title { text: "Notifications"; Layout.fillWidth: true; Layout.minimumWidth: implicitWidth }
         Label { text: "Quiet"; color: Theme.muted; font.pixelSize: Theme.fsSmall }
         Toggle { checked: Notifs.dnd; onToggled: c => Notifs.dnd = c }
         IconButton { icon: ""; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Notifs.clear() } }
     Label { visible: Notifs.history.length === 0; text: "No notifications"; color: Theme.muted; width: parent.width }
+    Flickable { id: fl; width: parent.width; height: Math.min(v.maxH, inner.implicitHeight); contentHeight: inner.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
+        Column { id: inner; width: fl.width; spacing: Theme.sp(6)
     Repeater {
         model: Notifs.history.slice(0, v.maxItems)
         Rectangle {
-            width: v.width; height: nc.implicitHeight + Theme.sp(12); radius: Theme.radius * 0.6; color: Theme.chip
+            width: inner.width; height: nc.implicitHeight + Theme.sp(12); radius: Theme.radius * 0.6; color: Theme.chip
             ColumnLayout { id: nc; x: Theme.sp(10); y: Theme.sp(6); width: parent.width - Theme.sp(20); spacing: 2
                 RowLayout { Layout.fillWidth: true
                     Label { text: modelData.app; color: Theme.muted; font.pixelSize: Theme.fsSmall; Layout.fillWidth: true }
@@ -31,6 +34,8 @@ Column {
                             Label { id: al; anchors.centerIn: parent; text: modelData.text; font.pixelSize: Theme.fsSmall } } } }
             }
             property int nid: modelData.id
+        }
+    }
         }
     }
 }

@@ -9,6 +9,7 @@ Rectangle {
     property string placeholder: ""
     property bool releaseOnAccept: false
     property bool big: false
+    property bool secret: false          // masked entry (passwords)
     signal accepted(string text)
     implicitHeight: Theme.sp(big ? 46 : 32)
     radius: big ? height / 2 : Theme.radius * 0.7
@@ -24,6 +25,8 @@ Rectangle {
         font.family: Theme.font; font.pixelSize: f.big ? Theme.sp(17) : Theme.fs + 1
         clip: true
         selectByMouse: true
+        echoMode: f.secret ? TextInput.Password : TextInput.Normal
+        passwordCharacter: "\u2022"
         Keys.onEscapePressed: Ui.dismiss()
         onAccepted: { f.accepted(text); if (f.releaseOnAccept) { Ui.release(); focus = false; } }
         Text { visible: input.text === "" ; anchors.fill: parent; verticalAlignment: Text.AlignVCenter; text: f.placeholder

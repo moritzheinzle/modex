@@ -1,0 +1,49 @@
+{
+  "id": "retro-platinum",
+  "name": "Retro Platinum",
+  "light": true,
+  "surface": "#D8D8D8",
+  "surfaceAlt": "#C6C6C6",
+  "text": "#000000",
+  "muted": "#2E2E2E",
+  "chip": "#26000000",
+  "chipHover": "#40000000",
+  "rim": "#FF000000",
+  "accent": "#000080",
+  "good": "#0A5A14",
+  "warn": "#6E4200",
+  "bad": "#A00000",
+  "radius": 0,
+  "gap": 6,
+  "blur": false,
+  "shadow": true,
+  "windowOpacity": 1.0,
+  "wall": [
+    "#7A8CA3",
+    "#8FA0B4",
+    "#A9B6C6"
+  ],
+  "terminal": {
+    "bg": "#F2F2F2",
+    "fg": "#111111",
+    "cursor": "#000080",
+    "ansi": [
+      "#08090A",
+      "#e5736b",
+      "#7fd99a",
+      "#e8c468",
+      "#7aa7f0",
+      "#c792ea",
+      "#6fd3d0",
+      "#c9cfce",
+      "#5a6060",
+      "#ff8f87",
+      "#97e19c",
+      "#f2d77f",
+      "#92b9ff",
+      "#dfaaf0",
+      "#8fe0e0",
+      "#E6E8E8"
+    ]
+  }
+}

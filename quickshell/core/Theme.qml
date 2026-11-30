@@ -18,17 +18,30 @@ Singleton {
     property var direct: null
 
     function safe(v, fb) { try { const c = Qt.color(v); return c; } catch (e) { return Qt.color(fb); } }
-    function pick(k) { const x = d[k]; return (typeof x === "string") ? safe(x, builtin[k]) : safe(builtin[k], "#000000"); }
+    readonly property string mat: Settings.material
+    // the black material always carries light text, whatever colour theme is chosen
+    readonly property bool forceDark: mat === "black" && !!d.light
+    function pick(k) { const x = forceDark ? builtin[k] : d[k]; return (typeof x === "string") ? safe(x, builtin[k]) : safe(builtin[k], "#000000"); }
+    // material -> surface alpha; liquid is clearest, frosted denser (text stays readable on bright wallpapers)
+    function matColor(c, floor) {
+        switch (mat) {
+        case "liquid": return Qt.rgba(c.r, c.g, c.b, Math.max(0.66, floor - 0.08));
+        case "frosted": return Qt.rgba(c.r, c.g, c.b, 0.88);
+        case "black": return Qt.rgba(0, 0, 0, 0.94);
+        case "outline": return Qt.rgba(c.r, c.g, c.b, 0.5);
+        default: return Qt.rgba(c.r, c.g, c.b, 1);
+        }
+    }
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a); }
     function floorAlpha(c, lo) { return c.a < lo ? Qt.rgba(c.r, c.g, c.b, lo) : c; }
     function lum(c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }
     function sp(n) { return Math.round(n * Settings.scale); }
 
-    readonly property bool light: !!d.light
-    readonly property bool blur: !!d.blur
+    readonly property bool light: !!d.light && mat !== "black"
+    readonly property bool blur: mat === "liquid" || mat === "frosted"
     // Glass keeps a floor so text stays readable on bright wallpapers.
-    readonly property color surface: alpha(floorAlpha(pick("surface"), blur ? 0.74 : 1), Math.min(1, floorAlpha(pick("surface"), blur ? 0.74 : 1).a * Settings.barOpacity))
-    readonly property color panel: alpha(floorAlpha(pick("surface"), blur ? 0.8 : 1), Math.min(1, floorAlpha(pick("surface"), blur ? 0.8 : 1).a * Math.max(0.75, (d.windowOpacity || 1))))
+    readonly property color surface: alpha(matColor(pick("surface"), 0.74), matColor(pick("surface"), 0.74).a * Settings.barOpacity)
+    readonly property color panel: alpha(matColor(pick("surface"), 0.8), matColor(pick("surface"), 0.8).a * Math.max(0.75, (d.windowOpacity || 1)))
     readonly property color surfaceAlt: pick("surfaceAlt")
     readonly property color text: pick("text")
     readonly property color muted: pick("muted")
@@ -40,27 +53,61 @@ Singleton {
     readonly property color good: pick("good")
     readonly property color warn: pick("warn")
     readonly property color bad: pick("bad")
-    readonly property int radius: Settings.radius >= 0 ? Settings.radius : Math.round(d.radius !== undefined ? d.radius : 14)
+    readonly property int radius: Settings.shape === "rectangle" ? 0 : (Settings.radius >= 0 ? Settings.radius : (Settings.shape === "soft" ? 10 : Math.round(d.radius !== undefined ? d.radius : 14)))
+    // corner radius of an island/panel of height h for the chosen shape
+    function corner(h) {
+        switch (Settings.shape) {
+        case "rectangle": return 0;
+        case "soft": return Math.min(h / 2, sp(Settings.radius >= 0 ? Settings.radius : 10));
+        case "round": return Math.min(h / 2, sp(Settings.radius >= 0 ? Settings.radius : 18));
+        default: return Math.min(h / 2, sp(26));
+        }
+    }
+    readonly property real densK: Settings.density === "compact" ? 0.88 : Settings.density === "roomy" ? 1.14 : 1
     readonly property int gap: Math.round(d.gap !== undefined ? d.gap : 8)
     readonly property var wall: (Array.isArray(d.wall) && d.wall.length >= 2) ? d.wall : builtin.wall
     readonly property string themeId: d.id || "obsidian"
 
-    readonly property int dur: Settings.animation === 0 ? 0 : (Settings.animation === 1 ? 160 : 260)
-    readonly property bool motion: Settings.animation > 0
+    readonly property int dur: Settings.animation === 0 || Settings.motionStyle === "none" ? 0 : (Settings.motionStyle === "snappy" ? 90 : (Settings.animation === 1 ? 160 : 260))
+    readonly property bool motion: Settings.animation > 0 && Settings.motionStyle !== "none"
     readonly property string font: "Inter"
     readonly property string iconFont: "JetBrainsMono Nerd Font"
 
     // island geometry and glass look
-    readonly property int islandH: sp(34)
+    readonly property int islandH: sp(Math.round(34 * densK))
     readonly property int islandTop: sp(8)
     readonly property int islandSide: sp(12)
     readonly property int glassMargin: sp(18)
-    readonly property real glassAmt: blur ? 1 : 0.28
-    readonly property color shadowColor: d.shadow === false ? "transparent" : (light ? "#26000000" : "#66000000")
-    readonly property real springK: 2.4 * Settings.spring
+    readonly property bool retro: mat === "bevel" || mat === "platinum"
+    readonly property real bevel: retro ? (Settings.borderWidth >= 0 ? Settings.borderWidth : 3) : 0
+    readonly property real hardShadow: retro ? sp(4) : 0
+    readonly property real gradAmt: mat === "bevel" ? 1 : 0
+    readonly property color tint2: mat === "bevel" ? Qt.darker(pick("surface"), 1.55) : "transparent"
+    readonly property real glassAmt: mat === "liquid" ? 1.35 : mat === "frosted" ? 0.6 : mat === "outline" ? 0 : 0.18
+    readonly property real rimK: retro ? 0 : mat === "liquid" ? 1.6 : mat === "frosted" ? 0.9 : mat === "outline" ? 1 : mat === "paper" ? 0.25 : 0.5
+    readonly property real lens: mat === "liquid" ? 1 : 0
+    readonly property real grain: mat === "paper" ? 1 : 0
+    readonly property real outlineW: mat === "outline" ? (Settings.borderWidth >= 0 ? Settings.borderWidth : 1.4) : (mat === "platinum" ? 1 : 0)
+    readonly property int spacing: sp(Settings.density === "compact" ? 3 : Settings.density === "roomy" ? 9 : 6)
+    readonly property color shadowColor: retro ? "#8C000000" : (d.shadow === false ? "transparent" : (light ? "#1C000000" : "#3D000000"))
+    readonly property real springK: (Settings.motionStyle === "snappy" ? 6.5 : 2.4) * Settings.spring
+    readonly property real springDamp: Settings.motionStyle === "snappy" ? 0.75 : 0.38
+
+    // one design scale for islands, hub, control center, settings, launcher and notifications
+    readonly property int s1: sp(4)
+    readonly property int s2: sp(8)
+    readonly property int s3: sp(12)
+    readonly property int s4: sp(16)
+    readonly property int s5: sp(24)
+    readonly property int icon: sp(18)           // the one icon size inside tiles and rows
+    readonly property int fsXs: sp(10)
+    readonly property int fsL: sp(17)
+    readonly property int fsXl: sp(22)
+    readonly property int tile: sp(64)           // control unit: tile height, slider thickness is 0.65 of it
+    readonly property int springMs: dur           // every transition uses Theme.dur or the island spring
 
     // sizes on a 4 px grid (scaled)
-    readonly property int bar: sp(30)
+    readonly property int bar: sp(Math.round(30 * densK))
     readonly property int pad: sp(12)
     readonly property int fs: sp(12)
     readonly property int fsSmall: sp(11)

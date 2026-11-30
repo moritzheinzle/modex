@@ -21,6 +21,14 @@ layout(std140, binding = 0) uniform buf {
     vec4 colA;
     vec4 colB;
     vec4 colC;
+    float grain;      // static paper grain
+    float outlineW;   // >0: outline material stroke width in px
+    float rimK;       // rim strength scale
+    float lens;       // liquid: coloured inner edge refraction
+    float bevel;      // retro raised border width in px
+    float hardShadow; // retro hard offset shadow (px offset, 0 = soft shadow)
+    float gradAmt;    // vertical tint -> tint2 gradient amount
+    vec4 tint2;
 } u;
 
 float sdBox(vec2 p, vec2 b, vec4 rr) {
@@ -30,6 +38,7 @@ float sdBox(vec2 p, vec2 b, vec4 rr) {
     return min(max(q.x, q.y), 0.0) + length(max(q, vec2(0.0))) - r;
 }
 vec4 over(vec4 top, vec4 bot) { return top + bot * (1.0 - top.a); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec4 pm(vec4 c, float k) { return vec4(c.rgb * c.a * k, c.a * k); }
 
 void main() {
@@ -44,9 +53,20 @@ void main() {
     // shadow, only outside the body, offset downwards
     float ds = sdBox(p - vec2(0.0, u.margin * 0.28), b, u.radii);
     float sh = ds > 0.0 ? pow(1.0 - smoothstep(0.0, u.margin * 0.95, ds), 2.2) : 1.0;
+    if (u.hardShadow > 0.0) { float dh = sdBox(p - vec2(u.hardShadow), b, u.radii); sh = clamp(0.5 - dh, 0.0, 1.0); }
     col = pm(u.shadowColor, sh * (1.0 - cov));
     // body
-    col = over(pm(u.tint, cov), col);
+    vec4 body = u.gradAmt > 0.0 ? mix(u.tint, u.tint2, clamp(uv.y, 0.0, 1.0) * u.gradAmt) : u.tint;
+    col = over(pm(body, cov), col);
+    if (u.bevel > 0.0) {
+        float l = p.x + b.x, r = b.x - p.x, t = p.y + b.y, bt = b.y - p.y;
+        float m = min(min(l, r), min(t, bt));
+        bool lightSide = (m == l) || (m == t);
+        float bb = (1.0 - smoothstep(u.bevel - 0.5, u.bevel + 0.5, -d)) * cov;
+        vec4 bc = lightSide ? vec4(1.0, 1.0, 1.0, 0.9) : vec4(0.0, 0.0, 0.0, 0.62);
+        col = over(pm(bc, bb), col);
+    }
+    if (u.grain > 0.0) { float n = (hash(floor(p)) - 0.5) * 0.07 * u.grain; col.rgb += vec3(n) * col.a; }
     // inner top highlight and diagonal sheen
     float hl = u.glassAmt * (0.10 * pow(1.0 - uv.y, 2.0) + 0.05 * smoothstep(0.9, 0.0, uv.x * 0.7 + uv.y * 0.9));
     float edge = exp(-max(-d, 0.0) / 7.0);
@@ -60,7 +80,16 @@ void main() {
     float band = (1.0 - smoothstep(0.2, 1.7, -d)) * cov;
     float t = clamp((uv.x * 0.55 + uv.y) / 1.55, 0.0, 1.0);
     float rk = mix(1.0, 0.16, smoothstep(0.0, 0.95, t)) * (1.0 + 1.6 * g);
-    col = over(pm(u.rimColor, band * min(rk, 1.0)), col);
+    col = over(pm(u.rimColor, band * min(rk * u.rimK, 1.0)), col);
+    if (u.lens > 0.0) {
+        float lb = exp(-max(-d - 1.5, 0.0) / 2.6) * cov * step(1.5, -d);
+        vec3 lc = mix(vec3(0.45, 0.8, 1.0), vec3(1.0, 0.5, 0.85), uv.x);
+        col = over(vec4(lc * 0.16 * lb * u.lens, 0.16 * lb * u.lens), col);
+    }
+    if (u.outlineW > 0.0) {
+        float ob = (1.0 - smoothstep(u.outlineW - 0.6, u.outlineW + 0.4, -d)) * cov;
+        col = over(pm(u.rimColor, ob), col);
+    }
     // moving colour rim while the assistant listens or thinks
     if (u.rimAmt > 0.001) {
         float a = atan(p.y, p.x);

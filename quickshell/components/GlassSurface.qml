@@ -14,7 +14,7 @@ Item {
     property real br: radius
     property real bl: radius
     property color tint: Theme.panel
-    property color rimColor: Theme.light && !Theme.blur ? Theme.rim : (Theme.blur ? Qt.rgba(1, 1, 1, Theme.light ? 0.85 : 0.55) : Theme.rim)
+    property color rimColor: Theme.mat === "outline" ? Theme.text : (Theme.blur ? Qt.rgba(1, 1, 1, Theme.light ? 0.85 : 0.55) : Theme.rim)
     property bool shadowOn: true
     property bool plate: true         // draw the glass body at all
     property real rimAmt: 0          // moving colour rim strength (assistant)
@@ -41,12 +41,20 @@ Item {
         property vector4d radii: Qt.vector4d(g.tl, g.tr, g.br, g.bl)
         property vector4d tint: g.v4(g.tint)
         property vector4d rimColor: g.v4(g.rimColor)
-        property vector4d shadowColor: g.shadowOn ? g.v4(Theme.shadowColor) : Qt.vector4d(0, 0, 0, 0)
+        property vector4d shadowColor: g.shadowOn || Theme.hardShadow > 0 ? g.v4(Theme.shadowColor) : Qt.vector4d(0, 0, 0, 0)
         property vector2d pointer: Qt.vector2d(hh.point.position.x, hh.point.position.y)
         property real glow: g.glowAmt
         property real glassAmt: g.glass
         property real rimAmt: g.rimAmt
         property real phase: g.phase
+        property real grain: Theme.grain
+        property real outlineW: Theme.outlineW
+        property real rimK: Theme.rimK
+        property real lens: Theme.lens
+        property real bevel: Theme.bevel
+        property real hardShadow: Theme.hardShadow
+        property real gradAmt: Theme.gradAmt
+        property vector4d tint2: g.v4(Theme.tint2)
         property vector4d colA: g.v4(Qt.rgba(0.35, 0.62, 1.0, 1))
         property vector4d colB: g.v4(Qt.rgba(0.80, 0.42, 1.0, 1))
         property vector4d colC: g.v4(Qt.rgba(1.0, 0.55, 0.45, 1))

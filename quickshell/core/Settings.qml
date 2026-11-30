@@ -16,8 +16,29 @@ Singleton {
     readonly property string uvPath: home + "/.local/bin/uv"
     readonly property string themeScript: modexDir + "/scripts/modex-theme"
 
-    readonly property var styles: ["tabs", "frame", "islands", "strip", "hairline"]
-    readonly property var themeIds: ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper"]
+    readonly property var styles: ["islands", "island-only", "connected", "fused", "notch", "frame", "strip", "hairline", "dock"]
+    readonly property var layoutAlias: ({ tabs: "notch", capsules: "islands" })
+    readonly property var materials: ["liquid", "frosted", "solid", "black", "paper", "outline", "bevel", "platinum"]
+    readonly property var motions: ["liquid", "snappy", "none"]
+    readonly property var shapes: ["pill", "round", "soft", "rectangle"]
+    readonly property var densities: ["compact", "normal", "roomy"]
+    readonly property var builtinPresets: [
+        { id: "liquid-islands", name: "Liquid Islands", layout: "islands", theme: "glass", material: "liquid", shape: "pill", density: "normal", dock: false },
+        { id: "liquid-light", name: "Liquid Light", layout: "islands", theme: "glass-light", material: "liquid", shape: "pill", density: "normal", dock: false },
+        { id: "black-island", name: "Black Island", layout: "island-only", theme: "midnight", material: "black", shape: "pill", density: "normal", dock: false },
+        { id: "black-dock", name: "Black Dock", layout: "dock", theme: "midnight", material: "black", shape: "round", density: "normal", dock: true },
+        { id: "paper-islands", name: "Paper Islands", layout: "islands", theme: "paper", material: "paper", shape: "soft", density: "normal", dock: false },
+        { id: "paper-frame", name: "Paper Frame", layout: "frame", theme: "paper", material: "paper", shape: "soft", density: "normal", dock: false },
+        { id: "sand-round", name: "Sand Round", layout: "islands", theme: "sand", material: "solid", shape: "round", density: "roomy", dock: false },
+        { id: "slate-rectangle", name: "Slate Rectangle", layout: "notch", theme: "slate", material: "solid", shape: "rectangle", density: "compact", dock: false },
+        { id: "outline-minimal", name: "Outline Minimal", layout: "islands", theme: "obsidian", material: "outline", shape: "soft", density: "compact", dock: false },
+        { id: "connected-glass", name: "Connected Glass", layout: "connected", theme: "glass", material: "frosted", shape: "round", density: "normal", dock: false },
+        { id: "wallpaper-dock", name: "Wallpaper Dock", layout: "islands", theme: "wallpaper", material: "frosted", shape: "round", density: "normal", dock: true },
+        { id: "always-fused", name: "Always Fused", layout: "fused", theme: "glass", material: "liquid", shape: "round", density: "normal", dock: false },
+        { id: "retro-blue", name: "Retro Blue", layout: "notch", theme: "retro-blue", material: "bevel", shape: "rectangle", density: "normal", dock: false, motion: "snappy", border: 3 },
+        { id: "retro-platinum", name: "Retro Platinum", layout: "frame", theme: "retro-platinum", material: "platinum", shape: "rectangle", density: "normal", dock: false, motion: "snappy", border: 3 },
+        { id: "hairline-zen", name: "Hairline Zen", layout: "hairline", theme: "obsidian", material: "solid", shape: "pill", density: "compact", dock: false }]
+    readonly property var themeIds: ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum"]
     readonly property var allModules: ["workspaces", "title", "clock", "media", "volume", "brightness", "network", "bluetooth", "battery", "cpu", "ram", "tray", "notifications", "focus", "ai"]
     readonly property var eventKeys: ["volume", "brightness", "mic", "power", "network", "bluetooth", "workspace", "theme", "focus", "notifications"]
     readonly property var eventNames: ({ volume: "Volume and mute", brightness: "Brightness", mic: "Microphone mute", power: "Charging and low battery",
@@ -31,7 +52,7 @@ Singleton {
     readonly property var hubNames: ({ calendar: "Calendar", media: "Media", system: "System", notifications: "Notifications", shelf: "Drop shelf", ask: "Ask" })
 
     readonly property var defaults: ({
-        theme: "obsidian", barStyle: "islands", topGap: 10, islandWidth: 150, islandScale: 1, spring: 1, notifSeconds: 5, accent: "", scale: 1, radius: -1, animation: 1,
+        theme: "glass", layout: "islands", material: "liquid", shape: "pill", density: "normal", dock: false, dockAutohide: false, dockPinned: [], userPresets: [], borderWidth: -1, motionStyle: "liquid", topGap: 10, islandWidth: 150, islandScale: 1, spring: 1, notifSeconds: 5, accent: "", scale: 1, radius: -1, animation: 1,
         clock24: true, showSeconds: false,
         left: ["workspaces", "title"], center: ["clock"],
         right: ["tray", "volume", "network", "battery", "notifications"],
@@ -54,7 +75,19 @@ Singleton {
         const d = defaults;
         const o = {};
         o.theme = (typeof c.theme === "string" && /^[a-z0-9-]{1,32}$/.test(c.theme)) ? c.theme : d.theme;
-        o.barStyle = styles.indexOf(c.barStyle) >= 0 ? c.barStyle : d.barStyle;
+        const lay = c.layout !== undefined ? c.layout : c.barStyle;
+        o.layout = styles.indexOf(lay) >= 0 ? lay : (layoutAlias[lay] || d.layout);
+        o.material = materials.indexOf(c.material) >= 0 ? c.material : d.material;
+        o.shape = shapes.indexOf(c.shape) >= 0 ? c.shape : d.shape;
+        o.density = densities.indexOf(c.density) >= 0 ? c.density : d.density;
+        o.dock = bool(c.dock, d.dock) || o.layout === "dock";
+        o.borderWidth = Math.round(num(c.borderWidth, -1, 6, d.borderWidth));
+        o.motionStyle = motions.indexOf(c.motionStyle) >= 0 ? c.motionStyle : d.motionStyle;
+        o.dockAutohide = bool(c.dockAutohide, d.dockAutohide);
+        o.dockPinned = Array.isArray(c.dockPinned) ? c.dockPinned.filter(x => typeof x === "string" && x.length < 200).slice(0, 30) : d.dockPinned;
+        o.userPresets = Array.isArray(c.userPresets) ? c.userPresets.filter(p => p && typeof p.id === "string" && typeof p.name === "string"
+            && styles.indexOf(p.layout) >= 0 && materials.indexOf(p.material) >= 0 && shapes.indexOf(p.shape) >= 0 && densities.indexOf(p.density) >= 0
+            && /^[a-z0-9-]{1,32}$/.test(p.theme || "")).slice(0, 20) : [];
         o.accent = (typeof c.accent === "string" && /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(c.accent)) ? c.accent : "";
         o.scale = num(c.scale, 0.85, 1.3, d.scale);
         o.radius = Math.round(num(c.radius, -1, 28, d.radius));
@@ -85,7 +118,20 @@ Singleton {
     readonly property var v: normalize(cfg)
 
     readonly property string theme: v.theme
-    readonly property string barStyle: v.barStyle
+    readonly property string layout: v.layout
+    readonly property string barStyle: v.layout
+    readonly property string material: v.material
+    readonly property int borderWidth: v.borderWidth
+    readonly property string motionStyle: v.motionStyle
+    readonly property string shape: v.shape
+    readonly property string density: v.density
+    readonly property bool dock: v.dock
+    readonly property bool dockAutohide: v.dockAutohide
+    readonly property var dockPinned: v.dockPinned
+    readonly property var userPresets: v.userPresets
+    readonly property var allPresets: builtinPresets.concat(userPresets)
+    function same(p) { return (p.motion || "liquid") === motionStyle && (p.border === undefined ? borderWidth < 0 : borderWidth === p.border) && p.layout === layout && p.theme === theme && p.material === material && p.shape === shape && p.density === density && !!p.dock === dock && radius < 0; }
+    readonly property var activePreset: { for (const p of allPresets) if (same(p)) return p; return null; }
     readonly property string accent: v.accent
     readonly property real scale: v.scale
     readonly property int radius: v.radius
@@ -113,7 +159,13 @@ Singleton {
     function has(id) { return left.indexOf(id) >= 0 || center.indexOf(id) >= 0 || right.indexOf(id) >= 0; }
     function hubHas(id) { return hub.indexOf(id) >= 0; }
 
+    // undo history of settings changes (bounded)
+    property var history: []
+    function snap() { history = history.concat([JSON.stringify(cfg)]).slice(-20); }
+    function undo() { if (history.length === 0) return false; const h = history.slice(); cfg = JSON.parse(h.pop()); history = h; saveTimer.restart(); return true; }
+    function resetKeys(keys) { snap(); const c = Object.assign({}, cfg); for (const k of keys) delete c[k]; cfg = c; saveTimer.restart(); }
     function set(key, value) {
+        snap();
         const c = Object.assign({}, cfg);
         c[key] = value;
         cfg = c;
@@ -129,8 +181,33 @@ Singleton {
         if (changed && loaded) Island.osd("theme", "", id, -1);
     }
     function cycleTheme() { setTheme(themeIds[(themeIds.indexOf(theme) + 1) % themeIds.length]); }
-    function setBarStyle(id) { if (styles.indexOf(id) >= 0) set("barStyle", id); }
-    function cycleBarStyle() { setBarStyle(styles[(styles.indexOf(barStyle) + 1) % styles.length]); }
+    function setBarStyle(id) { const l = styles.indexOf(id) >= 0 ? id : layoutAlias[id]; if (l) { const c = Object.assign({}, cfg); c.layout = l; delete c.barStyle; cfg = c; saveTimer.restart(); } }
+    function applyPreset(id) {
+        snap();
+        const p = allPresets.find(x => x.id === id);
+        if (!p) return false;
+        const c = Object.assign({}, cfg);
+        c.layout = p.layout; c.material = p.material; c.shape = p.shape; c.density = p.density; c.dock = !!p.dock; c.radius = -1; c.theme = p.theme; c.motionStyle = p.motion || "liquid"; c.borderWidth = p.border === undefined ? -1 : p.border;
+        delete c.barStyle;
+        const changed = p.theme !== theme;
+        cfg = c; saveTimer.restart();
+        if (changed) { checkScript.running = true; }
+        return true;
+    }
+    function cyclePreset() { const i = allPresets.findIndex(x => same(x)); return applyPreset(allPresets[(i + 1) % allPresets.length].id); }
+    function saveUserPreset(name) {
+        const id = (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom").slice(0, 24) + "-" + (userPresets.length + 1);
+        set("userPresets", userPresets.concat([{ id: id, name: name.slice(0, 40) || "Custom", layout: layout, theme: theme, material: material, shape: shape, density: density, dock: dock, motion: motionStyle, border: borderWidth < 0 ? undefined : borderWidth }]));
+    }
+    function renameUserPreset(id, name) { set("userPresets", userPresets.map(p => p.id === id ? Object.assign({}, p, { name: name.slice(0, 40) }) : p)); }
+    function deleteUserPreset(id) { set("userPresets", userPresets.filter(p => p.id !== id)); }
+    function dockPin(id, before) {
+        const a = dockPinned.filter(x => x !== id), i = before ? a.indexOf(before) : -1;
+        if (i >= 0) a.splice(i, 0, id); else a.push(id);
+        set("dockPinned", a);
+    }
+    function dockUnpin(id) { set("dockPinned", dockPinned.filter(x => x !== id)); }
+    function cycleBarStyle() { setBarStyle(styles[(styles.indexOf(layout) + 1) % styles.length]); }
 
     // Module placement: where = "left" | "center" | "right" | "" (hidden)
     function placeOf(id) { return left.indexOf(id) >= 0 ? "left" : center.indexOf(id) >= 0 ? "center" : right.indexOf(id) >= 0 ? "right" : ""; }
@@ -180,6 +257,9 @@ Singleton {
         command: ["test", "-x", root.themeScript]
         onExited: code => { if (code === 0) applyProc.running = true; }
     }
+    readonly property string lookKey: shape + "|" + borderWidth + "|" + material + "|" + radius
+    onLookKeyChanged: if (loaded) lookTimer.restart()
+    Timer { id: lookTimer; interval: 1200; onTriggered: checkScript.running = true }
     Process { id: applyProc; command: [root.themeScript, "apply", root.theme] }
 
     property string lastWritten: ""

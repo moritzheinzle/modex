@@ -1,6 +1,7 @@
 import QtQuick
 import "../core"
 Label {
+    elide: Text.ElideNone
     color: Theme.muted
     font.pixelSize: Theme.fsSmall
     font.weight: Font.Medium

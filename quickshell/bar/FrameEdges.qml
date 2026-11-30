@@ -7,7 +7,7 @@ import "../core"
 Scope {
     id: f
     required property var scr
-    readonly property bool on: Settings.barStyle === "frame"
+    readonly property bool on: Settings.layout === "frame"
     readonly property int w: Theme.sp(7)
     component Edge: PanelWindow {
         screen: f.scr

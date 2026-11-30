@@ -6,8 +6,9 @@ Loader {
     property var names: []
     property string st: ""
     property real sw: 0
+    property bool preload: false          // created at start-up so the first morph never creates content
     readonly property bool on: names.indexOf(st) >= 0
-    active: on || opacity > 0.01
+    active: on || opacity > 0.01 || preload
     visible: opacity > 0.01
     enabled: on
     opacity: on ? 1 : 0

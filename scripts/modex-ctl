@@ -6,15 +6,17 @@
 
 set -euo pipefail
 
-THEMES="glass glass-light obsidian midnight paper sand wallpaper"
-BARS="tabs frame islands strip hairline"
+THEMES="glass glass-light obsidian midnight paper sand wallpaper slate retro-blue retro-platinum"
+BARS="islands island-only connected notch tabs frame strip hairline dock"
+PRESETS="liquid-islands liquid-light black-island black-dock paper-islands paper-frame sand-round slate-rectangle outline-minimal connected-glass wallpaper-dock hairline-zen"
 
 usage() {
     cat <<USAGE >&2
 Usage: modex-ctl <command> [args]
 
   theme <id|cycle>      ids: $THEMES
-  bar <style|cycle>     styles: $BARS   (alias: layout)
+  preset <id|cycle>     ids: $PRESETS
+  bar <layout|cycle>     styles: $BARS   (alias: layout)
   calendar | launcher | media | settings | hub | dismiss
   osd <volume|brightness|mic|power|network|bluetooth|workspace|theme|focus> [0..1]
   state                 island state as "state|output|kbd"
@@ -62,6 +64,10 @@ case "$CMD" in
             in_list "$1" "$BARS" || die "unknown bar style '$1' (known: $BARS)"
             ipc_call setBarStyle "$1"
         fi
+        ;;
+    preset)
+        [ $# -ge 1 ] || die "preset needs <id|cycle> (known: $PRESETS or a saved one)"
+        if [ "$1" = cycle ]; then ipc_call cyclePreset; else ipc_call setPreset "$1"; fi
         ;;
     calendar)  ipc_call toggleCalendar ;;
     launcher)  ipc_call toggleLauncher ;;

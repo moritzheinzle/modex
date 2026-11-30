@@ -13,7 +13,7 @@ Item {
     onPreChanged: if (pre !== "" && !answerOnly) { field.text = pre; field.input.cursorPosition = pre.length; Island.aiPrefill = ""; }
     implicitWidth: Theme.sp(540 * Settings.islandScale)
     implicitHeight: Math.min(Theme.sp(560), col.implicitHeight + Theme.sp(32))
-    Component.onCompleted: { AiService.refreshQuota(); if (!answerOnly) field.focusEntry(); if (pre !== "" && !answerOnly) { field.text = pre; Island.aiPrefill = ""; } }
+    onVisibleChanged: if (visible) { AiService.refreshQuota(); if (!answerOnly) field.focusEntry(); if (pre !== "" && !answerOnly) { field.text = pre; Island.aiPrefill = ""; } }
 
     ColumnLayout {
         id: col

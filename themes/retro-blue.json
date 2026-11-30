@@ -1,0 +1,49 @@
+{
+  "id": "retro-blue",
+  "name": "Retro Blue",
+  "light": false,
+  "surface": "#1F5FBF",
+  "surfaceAlt": "#2463C0",
+  "text": "#FFFFFF",
+  "muted": "#FFFFFF",
+  "chip": "#33FFFFFF",
+  "chipHover": "#55FFFFFF",
+  "rim": "#FFE4EEFF",
+  "accent": "#9CFF9C",
+  "good": "#A8FFB0",
+  "warn": "#FFF0A0",
+  "bad": "#FFE6E2",
+  "radius": 3,
+  "gap": 6,
+  "blur": false,
+  "shadow": true,
+  "windowOpacity": 1.0,
+  "wall": [
+    "#3A78C8",
+    "#2A62B0",
+    "#6C9AD8"
+  ],
+  "terminal": {
+    "bg": "#0B2A66",
+    "fg": "#F2F6FF",
+    "cursor": "#9CFF9C",
+    "ansi": [
+      "#08090A",
+      "#e5736b",
+      "#7fd99a",
+      "#e8c468",
+      "#7aa7f0",
+      "#c792ea",
+      "#6fd3d0",
+      "#c9cfce",
+      "#5a6060",
+      "#ff8f87",
+      "#97e19c",
+      "#f2d77f",
+      "#92b9ff",
+      "#dfaaf0",
+      "#8fe0e0",
+      "#E6E8E8"
+    ]
+  }
+}

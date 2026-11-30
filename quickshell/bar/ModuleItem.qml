@@ -11,10 +11,30 @@ Item {
     property var screenObj
     property bool compact: false
     property bool plain: false      // inside the centre island: no hover popouts of its own
+    property int level: 0            // 0 full, 1 short title, 2 no title, 3 icons only, 4 one pill (pips / battery)
+    property string side: "left"
     readonly property bool avail: modId === "battery" ? Sys.hasBattery : modId === "brightness" ? Sys.brightAvail : true
-    visible: avail
+    TextMetrics { id: tm; text: m.info.t; font.family: Theme.font; font.pixelSize: Theme.fs; font.weight: Font.Medium }
+    TextMetrics { id: tmT; text: Niri.windowTitle; font.family: Theme.font; font.pixelSize: Theme.fs; font.weight: Font.Medium }
+    readonly property int wsCount: Niri.wsFor(screenObj ? screenObj.name : "").length
+    // width this module needs at compaction level l (0 = hidden at that level)
+    function widthAt(l) {
+        if (!avail) return 0;
+        const pad = Theme.sp(12), gw = Theme.sp(19), s5 = Theme.sp(8);
+        switch (modId) {
+        case "workspaces": return pad + (wsCount > 0 ? Theme.sp(20) + (wsCount - 1) * Theme.sp(7) + (wsCount - 1) * s5 : 0);
+        case "title": return l >= 2 ? 0 : pad + Theme.sp(24) + Math.min(Theme.sp(l === 0 ? 240 : 110), tmT.width);
+        case "tray": return l >= 4 ? 0 : SystemTray.items.values.length * Theme.sp(22) + pad;
+        default: {
+            if (l >= 4 && modId !== "battery") return 0;
+            const hasG = info.g !== "", showT = info.t !== "" && (l < 3 || modId === "battery");
+            return pad + (hasG ? gw : 0) + (showT ? (hasG ? s5 : 0) + Math.ceil(tm.width) : 0);
+        }
+        }
+    }
+    visible: width > 0
     height: Theme.bar
-    implicitWidth: avail ? loader.implicitWidth : 0
+    implicitWidth: widthAt(level)
     width: implicitWidth
 
     function batGlyph() {
@@ -56,23 +76,21 @@ Item {
 
     Loader {
         id: loader
-        height: parent.height
+        width: m.width; height: m.height
         sourceComponent: modId === "workspaces" ? wsC : modId === "title" ? titleC : modId === "tray" ? trayC : genericC
     }
 
     Component {
         id: genericC
         HoverPopout {
-            popId: m.modId === "__gear" ? "settings" : m.modId; screenObj: m.screenObj; interactive: !m.plain
-            implicitWidth: row.implicitWidth + Theme.sp(m.modId === "clock" ? 8 : 6) * 2
+            popId: m.modId === "__gear" ? "settings" : m.modId; screenObj: m.screenObj; side: m.side; interactive: !m.plain
             onWheel: dy => m.doWheel(dy)
             Row {
-                id: row; anchors.centerIn: parent; spacing: Theme.sp(5)
+                id: row; anchors.centerIn: parent; spacing: Theme.sp(8)
                 Pulse { visible: m.modId === "ai" && (AiService.busy || AiService.attention); running: visible; tone: AiService.attention ? Theme.warn : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
                 Glyph { visible: m.info.g !== "" && !(m.modId === "ai" && AiService.busy); text: m.info.g; color: m.info.c; font.pixelSize: Theme.sp(13); anchors.verticalCenter: parent.verticalCenter }
-                Label { visible: m.info.t !== ""; text: m.info.t; color: m.info.c; anchors.verticalCenter: parent.verticalCenter
-                    font.weight: m.modId === "clock" ? Font.DemiBold : Font.Medium; font.pixelSize: m.modId === "clock" ? Theme.fs + 1 : Theme.fs
-                    font.features: { "tnum": 1 } }
+                Label { visible: m.info.t !== "" && (m.level < 3 || m.modId === "battery"); text: m.info.t; color: m.info.c; anchors.verticalCenter: parent.verticalCenter
+                    font.weight: Font.Medium; font.pixelSize: Theme.fs; font.features: { "tnum": 1 } }
             }
         }
     }
@@ -80,27 +98,26 @@ Item {
         id: titleC
         HoverPopout {
             id: tpop
-            popId: "title"; screenObj: m.screenObj; interactive: !m.plain
-            implicitWidth: Math.min(Theme.sp(240), tl.implicitWidth) + Theme.sp(14) + (ti.visible ? Theme.sp(24) : 0)
+            popId: "title"; screenObj: m.screenObj; side: m.side; interactive: !m.plain
             readonly property string iconSrc: Niri.focusedWindow ? Niri.iconFor(Niri.focusedWindow.app_id) : ""
             Image { id: ti; visible: status === Image.Ready; anchors.verticalCenter: parent.verticalCenter; x: Theme.sp(6); width: Theme.sp(18); height: width
                 source: tpop.iconSrc; sourceSize.width: 36; sourceSize.height: 36; fillMode: Image.PreserveAspectFit; asynchronous: true }
-            Label { id: tl; anchors.verticalCenter: parent.verticalCenter; x: Theme.sp(6) + (ti.visible ? Theme.sp(24) : 0); width: Math.min(Theme.sp(240), implicitWidth)
-                text: Niri.windowTitle; color: Theme.muted; font.weight: Font.Medium }
+            Label { anchors.verticalCenter: parent.verticalCenter; x: Theme.sp(6) + Theme.sp(24); width: Math.max(0, m.width - Theme.sp(6) - Theme.sp(24) - Theme.sp(6))
+                text: Niri.windowTitle; color: Theme.muted; font.weight: Font.Medium; elide: Text.ElideRight }
         }
     }
     Component {
         id: wsC
         HoverPopout {
             id: wh
-            popId: "workspaces"; screenObj: m.screenObj; interactive: !m.plain
+            popId: "workspaces"; screenObj: m.screenObj; side: m.side; interactive: !m.plain
             readonly property var list: Niri.wsFor(m.screenObj ? m.screenObj.name : "")
-            implicitWidth: dots.implicitWidth + Theme.sp(14)
             onWheel: dy => m.doWheel(dy)
             Row {
                 id: dots; anchors.centerIn: parent; spacing: Theme.sp(5)
                 Repeater { model: wh.list
                     Rectangle {
+                        required property var modelData
                         anchors.verticalCenter: parent.verticalCenter
                         width: modelData.is_active ? Theme.sp(20) : Theme.sp(7); height: Theme.sp(7); radius: height / 2
                         color: modelData.is_active ? Theme.accent : (Niri.winsFor(modelData.id).length > 0 ? Theme.text : Theme.muted)
@@ -118,8 +135,9 @@ Item {
             Repeater { model: SystemTray.items
                 Item {
                     id: ti
+                    required property var modelData
                     width: Theme.sp(16); height: Theme.bar
-                    Image { anchors.centerIn: parent; width: Theme.sp(16); height: width; source: modelData.icon; sourceSize.width: 32; asynchronous: true }
+                    Image { anchors.centerIn: parent; width: Theme.sp(16); height: width; source: modelData.icon; sourceSize.width: 32; sourceSize.height: 32; asynchronous: true }
                     QsMenuAnchor { id: ma; menu: modelData.menu; anchor.item: ti; anchor.edges: Edges.Bottom | Edges.Left; anchor.gravity: Edges.Bottom | Edges.Right }
                     TapHandler { acceptedButtons: Qt.LeftButton; onTapped: { if (modelData.onlyMenu && modelData.hasMenu) ma.open(); else modelData.activate(); } }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (modelData.hasMenu) ma.open() }

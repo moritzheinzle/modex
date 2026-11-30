@@ -65,6 +65,7 @@ Item {
     }
     readonly property string query: field.text.trim()
     readonly property var results: {
+        if (!c.visible) return [];
         const q = query.toLowerCase();
         const out = [];
         const cv = q !== "" ? calc(query) : null;
@@ -87,7 +88,7 @@ Item {
         else if (r.kind === "act") r.run();
         else if (r.kind === "calc") { Island.copy(r.value); Island.osd("custom", "", "Copied", -1, 1400, r.value); }
     }
-    Component.onCompleted: field.focusEntry()
+    onVisibleChanged: if (visible) { field.text = ""; list.currentIndex = 0; field.focusEntry(); }
 
     Field { id: field; x: Theme.sp(16); y: Theme.sp(16); width: parent.width - Theme.sp(32); big: true; placeholder: "Search apps, windows, actions, or type a sum"
         onAccepted: t => c.choose(c.results[list.currentIndex])
@@ -97,7 +98,7 @@ Item {
     ListView {
         id: list
         x: Theme.sp(10); y: field.y + field.height + Theme.sp(8); width: parent.width - Theme.sp(20); height: c.shownRows * c.rowH
-        clip: true; model: c.results; currentIndex: 0; boundsBehavior: Flickable.StopAtBounds
+        clip: true; model: c.results; currentIndex: 0; reuseItems: true; boundsBehavior: Flickable.StopAtBounds
         onCountChanged: currentIndex = 0
         highlightFollowsCurrentItem: true; highlightMoveDuration: 0
         delegate: Item {

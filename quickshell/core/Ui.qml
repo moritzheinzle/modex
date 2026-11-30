@@ -11,6 +11,7 @@ Singleton {
     property string openId: ""        // "hub", "settings", module id ...
     property string openScreen: ""
     property real anchorX: 0
+    property string openSide: "centre"   // which island hosts the open detail: left | right | centre
     property bool pinned: false
     property int calOffset: 0         // months shown by calendar (wheel on clock)
 
@@ -25,25 +26,25 @@ Singleton {
 
     readonly property bool needsCatcher: pinned || kbd || Island.userState !== ""
 
-    function hover(id, screenName, x) {
+    function hover(id, screenName, x, side) {
         if (Island.userState !== "") return;   // a user-opened island owns the pointer
         closeTimer.stop();
         if (openId !== id || openScreen !== screenName) { calOffset = 0; pinned = false; grabbed = false; }
-        openId = id; openScreen = screenName;
+        openId = id; openScreen = screenName; openSide = side || "centre";
         if (x !== undefined) anchorX = x;
     }
     function leave() { if (!pinned && !kbd) closeTimer.restart(); }
     function keep() { closeTimer.stop(); }
-    function toggle(id, screenName, x) {
+    function toggle(id, screenName, x, side) {
         if (pinned && openId === id && openScreen === screenName) { dismiss(); return; }
-        hover(id, screenName, x);
+        hover(id, screenName, x, side);
         pinned = true;
     }
-    function pin(id, screenName, x) {
+    function pin(id, screenName, x, side) {
         if (Island.userState !== "") Island.userState = "";
         closeTimer.stop();
         if (openId !== id || openScreen !== screenName) { calOffset = 0; grabbed = false; }
-        openId = id; openScreen = screenName; anchorX = x === undefined ? anchorX : x; pinned = true;
+        openId = id; openScreen = screenName; openSide = side || "centre"; anchorX = x === undefined ? anchorX : x; pinned = true;
     }
     function closePanels() { closeTimer.stop(); openId = ""; pinned = false; grabbed = false; calOffset = 0; }
     function dismiss() { closePanels(); Island.reset(); }

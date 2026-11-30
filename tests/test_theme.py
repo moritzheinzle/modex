@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "scripts/modex-theme"
 MIGRATE = ROOT / "scripts/modex-migrate"
-IDS = ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper"]
+IDS = ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum"]
 sys.path.insert(0, str(ROOT / "scripts"))
 from importlib.machinery import SourceFileLoader  # noqa: E402
 
@@ -45,20 +45,31 @@ class ThemeFiles(unittest.TestCase):
                     self.assertTrue((Path(d) / i / f).is_file())
                 self.assertEqual(json.loads((Path(d) / i / "theme.json").read_text())["id"], i)
 
-    def test_layer_rule_for_blur_themes_only(self):
+    def test_layer_rule_for_every_theme(self):
         with tempfile.TemporaryDirectory() as d:
             for i in IDS:
                 self.assertEqual(run(THEME, "apply", i, "--out", Path(d) / i).returncode, 0)
                 kdl = (Path(d) / i / "niri.kdl").read_text()
-                blur = json.loads((ROOT / "themes" / f"{i}.json").read_text())["blur"]
                 self.assertNotIn("blur true", kdl, i)
                 self.assertNotIn("modex-notch", kdl, i)
-                if blur:
-                    self.assertIn('match namespace="^modex-(bar|island|panel)"', kdl, i)
-                    self.assertIn("background-effect { xray false; }", kdl, i)
-                    self.assertEqual(kdl.count("layer-rule"), 1, i)
-                else:
-                    self.assertNotIn("layer-rule", kdl, i)
+                self.assertIn('match namespace="^modex-(bar|island|dock)"', kdl, i)
+                self.assertIn("background-effect { xray false; }", kdl, i)
+                self.assertEqual(kdl.count("layer-rule"), 1, i)
+
+    def test_niri_follows_shell_look(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "cfg"
+            cfg.mkdir()
+            (cfg / "shell.json").write_text(json.dumps({"shape": "rectangle", "borderWidth": 4, "material": "bevel"}))
+            self.assertEqual(run(THEME, "apply", "retro-blue", "--out", Path(d) / "o", env={"MODEX_CONFIG_DIR": str(cfg)}).returncode, 0)
+            kdl = (Path(d) / "o" / "niri.kdl").read_text()
+            self.assertIn("width 4", kdl)
+            self.assertIn("geometry-corner-radius 0", kdl)
+            (cfg / "shell.json").write_text(json.dumps({"shape": "round", "borderWidth": 99, "material": "platinum"}))
+            self.assertEqual(run(THEME, "apply", "retro-platinum", "--out", Path(d) / "p", env={"MODEX_CONFIG_DIR": str(cfg)}).returncode, 0)
+            kdl = (Path(d) / "p" / "niri.kdl").read_text()
+            self.assertIn("width 3", kdl)          # invalid width falls back to the material default
+            self.assertIn("geometry-corner-radius 16", kdl)
 
     def test_unknown_id_and_bad_theme_leave_state(self):
         with tempfile.TemporaryDirectory() as d:

@@ -6,6 +6,8 @@ import "services"
 
 Item {
     id: root
+    property var probe: null
+    readonly property bool test: Quickshell.env("MODEX_TEST") === "1"
     function scr() { return Island.focusScreen; }
     function sw(name) { for (const s of Quickshell.screens) if (s.name === name) return s.width; return 1000; }
     function toggleOn(id) {
@@ -18,12 +20,24 @@ Item {
         target: "modex"
         function setTheme(id: string): string { Settings.setTheme(id); return "theme=" + Settings.theme; }
         function cycleTheme(): string { Settings.cycleTheme(); return "theme=" + Settings.theme; }
-        function setBarStyle(id: string): string { Settings.setBarStyle(id); return "barStyle=" + Settings.barStyle; }
-        function cycleBarStyle(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.barStyle; }
-        function setLayout(id: string): string { Settings.setBarStyle(id); return "barStyle=" + Settings.barStyle; }
-        function cycleLayout(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.barStyle; }
+        function setBarStyle(id: string): string { Settings.setBarStyle(id); return "barStyle=" + Settings.layout; }
+        function setPreset(id: string): string { return Settings.applyPreset(id) ? "preset=" + id : "unknown preset"; }
+        function cyclePreset(): string { Settings.cyclePreset(); return "preset=" + (Settings.activePreset ? Settings.activePreset.id : "custom"); }
+        function cycleBarStyle(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.layout; }
+        function setLayout(id: string): string { Settings.setBarStyle(id); return "barStyle=" + Settings.layout; }
+        function cycleLayout(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.layout; }
         function toggleCalendar(): string { return "calendar=" + root.toggleOn("clock"); }
         function toggleHub(): string { const s = root.scr(); if (Ui.isOpen("hub", s) && Ui.pinned) { Ui.dismiss(); return "hub=closed"; } Island.reset(); Ui.pin("hub", s, root.sw(s) / 2); return "hub=open"; }
+        // control center on the right island, optionally on a detail page: wifi | bt | sound | display | focus | power
+        function toggleControlCenter(page: string): string {
+            const s = root.scr();
+            if (Ui.isOpen("network", s) && Ui.pinned && Ui.openSide === "right" && Island.ccPage === (page === "main" ? "" : page)) { Ui.dismiss(); return "controlCenter=closed"; }
+            Island.reset();
+            const id = Settings.right.indexOf("network") >= 0 ? "network" : (Settings.right.length > 0 ? Settings.right[0] : "");
+            if (id === "") return "no status modules";
+            Ui.pin(id, s, 0, "right"); Island.ccPage = (page === "main" || page === "") ? "" : page; return "controlCenter=open";
+        }
+        function settingsPage(id: string): string { if (!root.test) return "test mode off"; Island.settingsPage = id; return "page=" + id; }
         function toggleMedia(): string { return "media=" + root.toggleOn("media"); }
         function toggleSettings(): string { return "settings=" + root.toggleOn("settings"); }
         function toggleLauncher(): string {
@@ -55,5 +69,17 @@ Item {
         }
         // "state|output|kbd" of the island that currently reacts to events (for tests)
         function islandState(): string { return Island.describe(); }
+        // "l:x,w,level|c:x,w|r:x,w,level|W" of the focused output (content rects of the three islands)
+        function layoutState(): string { return Island.layouts[root.scr()] || "none"; }
+        // test-only (MODEX_TEST=1)
+        function hoverModule(id: string): string {
+            if (!root.test) return "test mode off";
+            const s = root.scr();
+            if (id === "") { Ui.closePanels(); return "hover=none"; }
+            Ui.hover(id, s, 0, Settings.left.indexOf(id) >= 0 ? "left" : "right"); return "hover=" + id;
+        }
+        function layoutCheck(): string { return root.test ? Island.layoutCheck() : "test mode off"; }
+        function perfStart(): string { if (!root.test) return "test mode off"; root.probe.start(); return "perf started"; }
+        function perfStop(): string { return root.test ? root.probe.stop() : "test mode off"; }
     }
 }

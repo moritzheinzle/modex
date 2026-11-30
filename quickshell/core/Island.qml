@@ -38,8 +38,13 @@ Singleton {
         return Quickshell.screens.length ? Quickshell.screens[0].name : "";
     }
     readonly property string evScreen: userState !== "" && userScreen !== "" ? userScreen : focusScreen
-    readonly property int restH: Settings.barStyle === "islands" ? Theme.islandH : Theme.bar
-    readonly property bool attached: Settings.barStyle !== "islands"   // flat top, hangs from the screen edge
+    readonly property string layout: Settings.layout
+    readonly property bool islandLike: layout === "islands" || layout === "island-only" || layout === "dock"
+    readonly property int restH: islandLike ? Theme.islandH : Theme.bar
+    readonly property bool attached: !islandLike                    // flat top, hangs from the screen edge
+    readonly property bool sidesShown: layout !== "island-only" && layout !== "dock"
+    readonly property int topY: islandLike ? Theme.islandTop : 0
+    readonly property int topReserve: topY + restH + Theme.sp(Settings.topGap)
 
     readonly property bool hasActivity: (Media.has && Media.playing) || Focus.running || AiService.busy
         || (Sys.hasBattery && Sys.charging && Sys.batteryPct < 100) || Shelf.items.length > 0
@@ -70,6 +75,77 @@ Singleton {
     function describe() {
         const s = evScreen;
         return stateFor(s) + "|" + s + "|" + (kbdHeld ? "1" : "0");
+    }
+
+    property string settingsPage: "looks"
+    property string ccPage: ""           // control center detail page ("" = overview)
+    function pageFor(mod) { return ({ network: "wifi", bluetooth: "bt", volume: "sound", battery: "power", brightness: "display", notifications: "focus" })[mod] || ""; }
+    property var layouts: ({})
+    function setLayoutText(name, t) { const m = Object.assign({}, layouts); m[name] = t; layouts = m; }
+
+    // ---- reactive layout --------------------------------------------------------------------------
+    // Pure: plain numbers in, plain numbers out (also exercised by the test-only layoutCheck IPC).
+    // p: { W, m (outer margin), gap, connected, L:[width per level 0..4], R:[...], C (wanted centre width), cmin,
+    //      expand: "left"|"right"|"", ew (wanted width of the expanded side), lockL, lockR (levels, -1 = free) }
+    // Sides compact level by level (title shortens, title hides, labels hide, single pill) when the centre grows;
+    // the centre yields (down to cmin) when a side expands; the expanded island always wins.
+    function layoutFor(p) {
+        const g = p.gap, avail = p.W - 2 * p.m, top = 4;
+        let ll = p.lockL >= 0 ? p.lockL : 0, rl = p.lockR >= 0 ? p.lockR : 0;
+        const lwAt = () => p.L[Math.min(ll, p.L.length - 1)], rwAt = () => p.R[Math.min(rl, p.R.length - 1)];
+        let lw = lwAt(), rw = rwAt(), cw = Math.max(p.cmin, p.C);
+        if (p.expand === "left") lw = Math.max(lw, p.ew);
+        if (p.expand === "right") rw = Math.max(rw, p.ew);
+        const total = () => lw + cw + rw + (lw > 0 ? g : 0) + (rw > 0 ? g : 0);
+        const sideExp = p.expand === "left" || p.expand === "right";
+        for (let guard = 40; total() > avail + 0.01 && guard > 0; guard--) {
+            const canL = p.lockL < 0 && ll < top && lw > 0 && p.expand !== "left";
+            const canR = p.lockR < 0 && rl < top && rw > 0 && p.expand !== "right";
+            if (sideExp) {
+                if (cw > p.cmin) cw = Math.max(p.cmin, cw - (total() - avail));
+                else if (canL) { ll++; lw = lwAt(); }
+                else if (canR) { rl++; rw = rwAt(); }
+                else break;
+            } else {
+                if (canL && (!canR || lw >= rw)) { ll++; lw = lwAt(); }
+                else if (canR) { rl++; rw = rwAt(); }
+                else if (cw > p.cmin) cw = Math.max(p.cmin, cw - (total() - avail));
+                else break;
+            }
+        }
+        let over = total() - avail;
+        if (over > 0.01) {                       // last resort: never leave the output
+            const takeC = Math.min(over, cw); cw -= takeC; over -= takeC;
+            const fixL = p.expand === "left", fixR = p.expand === "right";
+            const sl = fixL ? 0 : lw, sr = fixR ? 0 : rw, st = sl + sr;
+            if (over > 0.01 && st > 0) { const t = Math.min(over, st); lw -= t * sl / st; rw -= t * sr / st; over -= t; }
+            if (over > 0.01) { if (fixL) lw = Math.max(0, lw - over); else if (fixR) rw = Math.max(0, rw - over); }
+        }
+        const lx = p.m;
+        let rx = p.W - p.m - rw;
+        const minx = lx + lw + (lw > 0 ? g : 0), maxx = rx - (rw > 0 ? g : 0) - cw;
+        let cx = Math.max(minx, Math.min(maxx, Math.round(p.W / 2 - cw / 2)));
+        if (maxx < minx) cx = minx;
+        if (p.connected) {                       // one bar: sides stretch up to the centre bulge
+            lw = Math.max(0, cx - lx); rx = cx + cw; rw = Math.max(0, p.W - p.m - rx);
+        }
+        return { lx: lx, lw: lw, ll: ll, cx: cx, cw: cw, rx: rx, rw: rw, rl: rl };
+    }
+    // test-only: "ok N" or the first violated invariant across output widths and scales
+    function layoutCheck() {
+        let n = 0;
+        for (const W of [1280, 1440, 1920]) for (const k of [0.85, 1, 1.3]) for (const conn of [false, true]) for (const exp of ["", "left", "right"])
+        for (const C of [100, 150, 330, 460, 560, 640]) for (const lk of [-1, 0, 2]) {
+            const sc = x => Math.round(x * k), gap = conn ? 0 : 8;
+            const p = { W: W, m: conn ? 0 : sc(12), gap: gap, connected: conn, L: [sc(330), sc(260), sc(170), sc(120), sc(80)], R: [sc(300), sc(240), sc(190), sc(110), sc(70)],
+                        C: sc(C), cmin: sc(100), expand: exp, ew: sc(420), lockL: exp === "left" ? lk : -1, lockR: exp === "right" ? lk : -1 };
+            const r = layoutFor(p); n++;
+            const e = 0.5, cEnd = r.cx + r.cw;
+            const bad = r.lx < p.m - e || r.rx + r.rw > W - p.m + e || r.cx < r.lx + r.lw + (r.lw > 0 ? gap : 0) - e || cEnd + (r.rw > 0 ? gap : 0) > r.rx + e
+                || r.cw < 0 || r.lw < 0 || r.rw < 0 || r.cw < Math.min(p.C, p.cmin) - e;
+            if (bad) return "violation " + JSON.stringify({ W: W, k: k, conn: conn, exp: exp, C: C, lk: lk, r: r });
+        }
+        return "ok " + n;
     }
 
     // ---- events

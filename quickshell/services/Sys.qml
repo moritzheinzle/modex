@@ -63,6 +63,7 @@ Singleton {
     readonly property var source: Pipewire.defaultAudioSource
     PwObjectTracker { objects: [root.source] }
     readonly property bool micMuted: source !== null && source.audio !== null ? source.audio.muted : false
+    function toggleMicMute() { if (source !== null && source.audio !== null) source.audio.muted = !source.audio.muted; }
     onMicMutedChanged: { if (_volInit) Island.osd("mic", micMuted ? "\uf131" : "\uf130", micMuted ? "Microphone muted" : "Microphone on", -1); }
     onChargingChanged: { if (_volInit && hasBattery) Island.osd("power", charging ? "\uf1e6" : "\uf240", charging ? "Plugged in" : "On battery", batteryPct / 100); }
     property bool lowShown: false
@@ -103,7 +104,7 @@ Singleton {
         Island.osd("brightness", "\uf185", "Brightness", brightness);
     }
     function stepBrightness(d) { setBrightness(brightness + d); }
-    Component.onCompleted: readBright()
+    Component.onCompleted: { readBright(); netProc.running = true; btProc.running = true; }
 
     // --- network
     property bool netUp: false
@@ -128,7 +129,9 @@ Singleton {
             root.netSignal = sig;
         } }
     }
-    Timer { interval: 8000; repeat: true; running: root.wantNet; triggeredOnStart: true; onTriggered: netProc.running = true }
+    // event driven: nmcli monitor reports changes, a short debounce refreshes the state once
+    Timer { id: netDebounce; interval: 400; onTriggered: netProc.running = true }
+    Process { command: ["nmcli", "monitor"]; running: true; stdout: SplitParser { onRead: l => netDebounce.restart() } }
     Process { id: netSet }
     function setWifi(on) { netSet.command = ["nmcli", "radio", "wifi", on ? "on" : "off"]; netSet.running = true; wifiOn = on; }
 
@@ -144,7 +147,9 @@ Singleton {
             root.btDevices = (parts[1] || "").split("\n").filter(l => l.startsWith("Device ")).map(l => l.split(" ").slice(2).join(" "));
         } }
     }
-    Timer { interval: 10000; repeat: true; running: root.wantBt; triggeredOnStart: true; onTriggered: btProc.running = true }
+    Timer { id: btDebounce; interval: 400; onTriggered: btProc.running = true }
+    Process { command: ["bluetoothctl", "--monitor"]; running: true
+        stdout: SplitParser { onRead: l => { if (l.indexOf("Connected:") >= 0 || l.indexOf("Powered:") >= 0 || l.indexOf("Device") >= 0) btDebounce.restart(); } } }
     Process { id: btSet }
     function setBt(on) { btSet.command = ["bluetoothctl", "power", on ? "on" : "off"]; btSet.running = true; btOn = on; }
 }

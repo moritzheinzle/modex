@@ -8,6 +8,12 @@ import "."
 // runs on an explicit click.
 Rectangle {
     id: c
+    // Run arms 700 ms after the command appears, so a click meant for something else can never run it
+    property bool armed: false
+    property string cmd: AiService.confirmCmd
+    onCmdChanged: { armed = false; if (cmd !== "") arm.restart(); }
+    Component.onCompleted: if (cmd !== "") arm.restart()
+    Timer { id: arm; interval: 700; onTriggered: c.armed = true }
     implicitHeight: cc.implicitHeight + Theme.sp(20)
     radius: Theme.radius * 0.7
     color: Theme.chip; border.width: 1; border.color: Theme.warn
@@ -18,8 +24,8 @@ Rectangle {
             TextEdit { id: cmd; x: 6; y: 6; width: parent.width - 12; readOnly: true; selectByMouse: true; text: AiService.confirmCmd
                 textFormat: TextEdit.PlainText; wrapMode: TextEdit.WrapAnywhere; color: Theme.text; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Theme.fs } }
         RowLayout { Layout.fillWidth: true; spacing: Theme.sp(8)
-            Chip { active: true; implicitWidth: Theme.sp(70); implicitHeight: Theme.sp(28); onClicked: AiService.runConfirmed()
-                Label { anchors.centerIn: parent; text: "Run"; color: Theme.accentText; font.weight: Font.DemiBold } }
+            Btn { active: c.armed; opacity: c.armed ? 1 : 0.4; implicitWidth: Theme.sp(70); implicitHeight: Theme.sp(28); onClicked: if (c.armed) AiService.runConfirmed()
+                Label { anchors.centerIn: parent; text: c.armed ? "Run" : "Wait"; color: c.armed ? Theme.accentText : Theme.text; font.weight: Font.DemiBold } }
             Chip { implicitWidth: Theme.sp(70); implicitHeight: Theme.sp(28); onClicked: AiService.declineConfirm()
                 Label { anchors.centerIn: parent; text: "Cancel" } } }
     }

@@ -1,0 +1,49 @@
+{
+  "id": "slate",
+  "name": "Slate",
+  "light": false,
+  "surface": "#1B2128",
+  "surfaceAlt": "#252D36",
+  "text": "#EEF2F6",
+  "muted": "#AAB6C2",
+  "chip": "#1CFFFFFF",
+  "chipHover": "#33FFFFFF",
+  "rim": "#26FFFFFF",
+  "accent": "#8FB8E8",
+  "good": "#7FD99A",
+  "warn": "#E8C468",
+  "bad": "#FF7A70",
+  "radius": 14,
+  "gap": 10,
+  "blur": false,
+  "shadow": true,
+  "windowOpacity": 1.0,
+  "wall": [
+    "#18202a",
+    "#2a3644",
+    "#3d4c5e"
+  ],
+  "terminal": {
+    "bg": "#1B2128",
+    "fg": "#E4EAF0",
+    "cursor": "#8FB8E8",
+    "ansi": [
+      "#08090A",
+      "#e5736b",
+      "#7fd99a",
+      "#e8c468",
+      "#7aa7f0",
+      "#c792ea",
+      "#6fd3d0",
+      "#c9cfce",
+      "#5a6060",
+      "#ff8f87",
+      "#97e19c",
+      "#f2d77f",
+      "#92b9ff",
+      "#dfaaf0",
+      "#8fe0e0",
+      "#E6E8E8"
+    ]
+  }
+}
