@@ -178,6 +178,8 @@ PanelWindow {
     }
     readonly property bool sideHov: isL.hovered || isR.hovered
     onOpenSideChanged: if (openSide === "") Island.ccPage = ""
+    readonly property bool overOpen: (openSide === "left" && isL.hovered) || (openSide === "right" && isR.hovered)
+    onOverOpenChanged: { if (overOpen) Ui.overScreen = name; else if (Ui.overScreen === name) { Ui.overScreen = ""; if (openSide !== "") Ui.leave(); } }
     onSideHovChanged: if (openSide !== "") { if (sideHov) Ui.keep(); else Ui.leave(); }
     readonly property bool hubWanted: hov && (st === "idle" || st === "activity" || st === "hub")
     onHubWantedChanged: Qt.callLater(() => {

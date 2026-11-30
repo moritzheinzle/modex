@@ -13,6 +13,7 @@ Singleton {
     property real anchorX: 0
     property string openSide: "centre"   // which island hosts the open detail: left | right | centre
     property bool pinned: false
+    property string overScreen: ""    // output whose open side island the pointer is still on
     property int calOffset: 0         // months shown by calendar (wheel on clock)
 
     // A text entry asked for the keyboard. The grab is tied to the exact surface and island state it
@@ -53,6 +54,7 @@ Singleton {
     Timer {
         id: closeTimer
         interval: 250
-        onTriggered: if (!root.pinned && !root.kbd) { root.openId = ""; root.calOffset = 0; }
+        // leaving a bar icon for the panel below it in the same island is not leaving the island
+        onTriggered: if (!root.pinned && !root.kbd && !(root.overScreen !== "" && root.overScreen === root.openScreen && root.openSide !== "centre")) { root.openId = ""; root.calOffset = 0; }
     }
 }
