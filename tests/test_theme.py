@@ -53,7 +53,7 @@ class ThemeFiles(unittest.TestCase):
                 kdl = (Path(d) / i / "niri.kdl").read_text()
                 self.assertNotIn("blur true", kdl, i)
                 self.assertNotIn("modex-notch", kdl, i)
-                self.assertIn('match namespace="^modex-(bar|island|dock)"', kdl, i)
+                self.assertIn('match namespace="^modex-(bar|island|dock|panel)"', kdl, i)
                 self.assertIn("background-effect { xray false; }", kdl, i)
                 self.assertEqual(kdl.count("layer-rule"), 1, i)
 
@@ -117,6 +117,18 @@ class ThemeFiles(unittest.TestCase):
             os.symlink(d / "keep.kdl", d / "o/niri.kdl")
             self.assertEqual(run(THEME, "apply", "obsidian", "--out", d / "o").returncode, 0)
             self.assertEqual((d / "keep.kdl").read_text(), "keep")
+
+    def test_current_shell_niri_follows_its_rest_setting(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "cfg"
+            cfg.mkdir()
+            for rest, strut in (("hidden", -10), ("minimal", 0), ("line", 0)):
+                (cfg / "shell.json").write_text(json.dumps({"shell": "current", "current": {"rest": rest}}))
+                self.assertEqual(run(THEME, "apply", "glass", "--out", Path(d) / rest, env={"MODEX_CONFIG_DIR": str(cfg)}).returncode, 0)
+                kdl = (Path(d) / rest / "niri.kdl").read_text()
+                self.assertIn("gaps 10", kdl)
+                self.assertIn(f"struts {{ left {strut}; right {strut}; top {strut}; bottom {strut}; }}", kdl)
+                self.assertIn("border { off; }", kdl)
 
 
 @unittest.skipUnless(NIRI, "niri not installed")

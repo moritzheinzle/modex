@@ -3,7 +3,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Settings of the Current shell: the "current" object inside ~/.config/modex/shell.json.
+// Settings of the Current shell, from ~/.config/modex/shell.json. The look (theme, material, shape, density, accent, scale)
+// is the shared top-level one both shells use; what only Current has lives in its "current" object.
 // Every key is validated, unknown keys (also the islands' own) are kept untouched, writes are atomic (temp + rename),
 // the file carries a schema version, and every change can be undone.
 Singleton {
@@ -24,8 +25,12 @@ Singleton {
     readonly property var purposeNames: ({ workspaces: "Workspaces", sound: "Sound and network", time: "Time and calendar", apps: "Apps and pocket", none: "Nothing" })
     readonly property var edgeNames: ["top", "right", "bottom", "left"]
     readonly property var themeIds: ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum"]
-    readonly property var defaults: ({ thickness: 8, fluidity: 1, swell: 14, delay: 40, closeDelay: 260, reserve: 8, motion: true,
-        mode: "liquid", statusStyle: "bezel", fillGaps: true, colors: "theme", accent: "",
+    readonly property var materials: ["liquid", "frosted", "solid", "black", "paper", "outline", "bevel", "platinum"]
+    readonly property var shapes: ["pill", "round", "soft", "rectangle"]
+    readonly property var densities: ["compact", "normal", "roomy"]
+    readonly property var rests: ["hidden", "minimal", "line"]
+    readonly property var defaults: ({ rest: "minimal", thickness: 3, fluidity: 1, swell: 14, delay: 40, closeDelay: 260, motion: true,
+        mode: "liquid",
         edges: { top: "time", right: "sound", bottom: "apps", left: "workspaces" }, clock24: true, seconds: false, notifSeconds: 6, pinned: [], ai: { perMinute: 10, perDay: 200 } })
 
     property var raw: ({})            // the whole file
@@ -37,18 +42,14 @@ Singleton {
     function bool(x, d) { return typeof x === "boolean" ? x : d; }
     function norm(c) {
         const d = defaults, o = {};
-        o.thickness = Math.round(num(c.thickness, 3, 10, d.thickness));
+        o.rest = rests.indexOf(c.rest) >= 0 ? c.rest : d.rest;
+        o.thickness = Math.round(num(c.thickness, 2, 6, d.thickness));
         o.fluidity = num(c.fluidity, 0.5, 1.6, d.fluidity);
         o.swell = Math.round(num(c.swell, 0, 24, d.swell));
         o.delay = Math.round(num(c.delay, 0, 300, d.delay));
         o.closeDelay = Math.round(num(c.closeDelay, 100, 800, d.closeDelay));
-        o.reserve = Math.round(num(c.reserve, 0, 24, d.reserve));
         o.motion = bool(c.motion, d.motion);
         o.mode = (c.mode === "clean" || c.mode === "liquid") ? c.mode : d.mode;
-        o.statusStyle = (c.statusStyle === "notches" || c.statusStyle === "bezel" || c.statusStyle === "hidden") ? c.statusStyle : d.statusStyle;
-        o.fillGaps = bool(c.fillGaps, d.fillGaps);
-        o.colors = (c.colors === "theme" || c.colors === "dark" || c.colors === "wallpaper") ? c.colors : d.colors;
-        o.accent = (typeof c.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(c.accent)) ? c.accent : "";
         const e = (c.edges && typeof c.edges === "object") ? c.edges : {};
         o.edges = {};
         for (const k of edgeNames) o.edges[k] = purposes.indexOf(e[k]) >= 0 ? e[k] : d.edges[k];
@@ -61,19 +62,28 @@ Singleton {
         return o;
     }
     readonly property var cur: norm(raw.current && typeof raw.current === "object" ? raw.current : {})
+    readonly property string rest: cur.rest
     readonly property int thickness: cur.thickness
     readonly property real fluidity: cur.fluidity
     readonly property int swell: cur.swell
     readonly property int delay: cur.delay
     readonly property int closeDelay: cur.closeDelay
-    readonly property int reserve: cur.reserve
     readonly property bool motion: cur.motion
     readonly property string mode: cur.mode
-    readonly property string statusStyle: cur.statusStyle
-    readonly property bool fillGaps: cur.fillGaps
-    readonly property int topReserve: statusStyle === "bezel" ? 34 : thickness
-    readonly property string colors: cur.colors
-    readonly property string accent: cur.accent
+
+    // ---- the shared look, validated like the islands settings do
+    function pick(v, list, d) { return list.indexOf(v) >= 0 ? v : d; }
+    readonly property string material: pick(raw.material, materials, "liquid")
+    readonly property string shape: pick(raw.shape, shapes, "pill")
+    readonly property string density: pick(raw.density, densities, "normal")
+    readonly property string accent: (typeof raw.accent === "string" && /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(raw.accent)) ? raw.accent : ""
+    readonly property real scale: num(raw.scale, 0.85, 1.3, 1)
+    readonly property real densK: density === "compact" ? 0.88 : density === "roomy" ? 1.14 : 1
+    // corner radius of the drop's lower end for the chosen shape
+    readonly property int corner: shape === "rectangle" ? 6 : shape === "soft" ? 24 : shape === "round" ? 44 : 68
+    // height of the resting content strip (minimal) and what windows must leave free at the top
+    readonly property int restH: Math.round(30 * scale * densK)
+    readonly property int topZone: rest === "minimal" ? restH : rest === "line" ? thickness : 0
     readonly property var edges: cur.edges
     readonly property var pinned: cur.pinned
     function pin(id) { if (pinned.indexOf(id) < 0) set("pinned", pinned.concat([id])); }
@@ -99,23 +109,25 @@ Singleton {
         stdout: SplitParser { onRead: l => { if (root.imageExt.indexOf(l.slice(l.lastIndexOf(".") + 1).toLowerCase()) >= 0) wf.hits = wf.hits.concat([l]); } }
         onExited: root.wallFound = hits.length === 1 ? hits[0] : "" }
 
-    function snap() { history = history.concat([JSON.stringify(raw.current || {})]).slice(-30); }
-    function set(key, value) {
-        snap();
-        const c = Object.assign({}, raw.current || {}); c[key] = value;
-        const r = Object.assign({}, raw); r.current = c; raw = r; save.restart();
+    // undo covers both the "current" object and the shared look keys
+    readonly property var lookKeys: ["material", "shape", "density", "accent", "scale"]
+    function snap() { history = history.concat([JSON.stringify(raw)]).slice(-30); }
+    function put(key, value) {
+        const r = Object.assign({}, raw);
+        if (lookKeys.indexOf(key) >= 0) r[key] = value;
+        else { const c = Object.assign({}, raw.current || {}); c[key] = value; r.current = c; }
+        raw = r; save.restart();
+        if (key === "rest" || key === "shape") applyTheme(themeId);
     }
+    function set(key, value) { snap(); put(key, value); }
     // live changes while dragging: one undo step for the whole drag
     function begin() { snap(); }
-    function live(key, value) {
-        const c = Object.assign({}, raw.current || {}); c[key] = value;
-        const r = Object.assign({}, raw); r.current = c; raw = r; save.restart();
-    }
+    function live(key, value) { put(key, value); }
     function setEdge(edge, purpose) { set("edges", Object.assign({}, edges, { [edge]: purpose })); }
     // two edges swap their purposes (a drag from one edge to another)
     function swapEdges(a, b) { const m = Object.assign({}, edges); const t = m[a]; m[a] = m[b]; m[b] = t; set("edges", m); }
-    function undo() { if (history.length === 0) return false; const h = history.slice(); const c = JSON.parse(h.pop()); history = h; const r = Object.assign({}, raw); r.current = c; raw = r; save.restart(); return true; }
-    function reset() { snap(); const r = Object.assign({}, raw); delete r.current; raw = r; save.restart(); }
+    function undo() { if (history.length === 0) return false; const h = history.slice(); const r = JSON.parse(h.pop()); history = h; const t = r.theme; raw = r; save.restart(); applyTheme(typeof t === "string" ? t : "glass"); return true; }
+    function reset() { snap(); const r = Object.assign({}, raw); delete r.current; raw = r; save.restart(); applyTheme(themeId); }
     readonly property bool canUndo: history.length > 0
 
     Process {
@@ -128,15 +140,21 @@ Singleton {
         r.theme = id;
         raw = r;
         save.restart();
-        if (themeProc.running) themeProc.running = false;
+        applyTheme(id);
+        return true;
+    }
+    // writes theme.json and niri.kdl again, after the settings file (niri gaps depend on shell, rest and shape)
+    property string wantTheme: ""
+    function applyTheme(id) { wantTheme = themeIds.indexOf(id) >= 0 ? id : themeId; applyT.restart(); }
+    Timer { id: applyT; interval: 600; onTriggered: {
+        if (themeProc.running) { restart(); return; }
         themeProc.command = [
             "sh", "-c",
             "[ -x \"$2\" ] && exec \"$2\" apply \"$1\"; command -v modex-theme >/dev/null 2>&1 && exec modex-theme apply \"$1\"",
-            "sh", id, root.themeScript
+            "sh", root.wantTheme, root.themeScript
         ];
         themeProc.running = true;
-        return true;
-    }
+    } }
     function cycleTheme() {
         const i = themeIds.indexOf(themeId);
         return setTheme(themeIds[(i + 1) % themeIds.length]);
@@ -161,15 +179,17 @@ Singleton {
         onFileChanged: if (!save.running) reload()
         onLoadFailed: root.loaded = true }
 
-    // ---- the command style settings field: "thickness 8", "dark", "24 hour clock" ...
+    // ---- the command style settings field: "thickness 3", "dark", "24 hour clock" ...
     // returns { ok, text } and applies the change; every change can be undone
     readonly property var commands: [
-        { words: "thickness", kind: "num", key: "thickness", lo: 3, hi: 10, hint: "line thickness 3 to 10" },
+        { words: "rest hidden", kind: "set", key: "rest", value: "hidden", hint: "nothing on screen at rest" },
+        { words: "rest minimal", kind: "set", key: "rest", value: "minimal", hint: "time, workspaces and status at rest" },
+        { words: "rest line", kind: "set", key: "rest", value: "line", hint: "a thin line at the top at rest" },
+        { words: "thickness", kind: "num", key: "thickness", lo: 2, hi: 6, hint: "line thickness 2 to 6" },
         { words: "swell", kind: "num", key: "swell", lo: 0, hi: 24, hint: "how far the line rises towards the pointer" },
         { words: "fluidity", kind: "num", key: "fluidity", lo: 0.5, hi: 1.6, hint: "0.5 firm to 1.6 loose" },
         { words: "delay", kind: "num", key: "delay", lo: 0, hi: 300, hint: "hover delay in ms" },
         { words: "close delay", kind: "num", key: "closeDelay", lo: 100, hi: 800, hint: "ms before a panel closes" },
-        { words: "reserve", kind: "num", key: "reserve", lo: 0, hi: 24, hint: "space kept free on every edge" },
         { words: "notification seconds", kind: "num", key: "notifSeconds", lo: 2, hi: 20, hint: "how long a notification stays" },
         { words: "motion on", kind: "set", key: "motion", value: true, hint: "animations on" },
         { words: "motion off", kind: "set", key: "motion", value: false, hint: "no animation" },
@@ -177,16 +197,11 @@ Singleton {
         { words: "12 hour clock", kind: "set", key: "clock24", value: false, hint: "12 hour time" },
         { words: "seconds on", kind: "set", key: "seconds", value: true, hint: "show seconds" },
         { words: "seconds off", kind: "set", key: "seconds", value: false, hint: "hide seconds" },
-        { words: "wallpaper colours", kind: "set", key: "colors", value: "wallpaper", hint: "colours from the wallpaper" },
-        { words: "theme colours", kind: "set", key: "colors", value: "theme", hint: "colours from the current theme" },
-        { words: "dark border", kind: "set", key: "colors", value: "dark", hint: "deep #0D0E10 black frame" },
-        { words: "mode clean", kind: "set", key: "mode", value: "clean", hint: "Apple Clean calm damped feel" },
-        { words: "mode liquid", kind: "set", key: "mode", value: "liquid", hint: "organic liquid drop physics" },
-        { words: "status notches", kind: "set", key: "statusStyle", value: "notches", hint: "top status clusters in notches" },
-        { words: "status bezel", kind: "set", key: "statusStyle", value: "bezel", hint: "integrated 34 px top bezel bar" },
-        { words: "status hidden", kind: "set", key: "statusStyle", value: "hidden", hint: "hide top status bar" },
-        { words: "fill gaps on", kind: "set", key: "fillGaps", value: true, hint: "fill gaps between tiled windows" },
-        { words: "fill gaps off", kind: "set", key: "fillGaps", value: false, hint: "show wallpaper in window gaps" },
+        { words: "mode clean", kind: "set", key: "mode", value: "clean", hint: "calm, damped motion" },
+        { words: "mode liquid", kind: "set", key: "mode", value: "liquid", hint: "loose liquid motion" },
+        { words: "liquid glass", kind: "set", key: "material", value: "liquid", hint: "Liquid Glass material (both shells)" },
+        { words: "frosted glass", kind: "set", key: "material", value: "frosted", hint: "frosted material (both shells)" },
+        { words: "solid", kind: "set", key: "material", value: "solid", hint: "solid material (both shells)" },
         { words: "undo", kind: "undo", hint: "undo the last change" },
         { words: "reset", kind: "reset", hint: "back to the defaults" }
     ]
@@ -208,8 +223,7 @@ Singleton {
                 set(c.key, c.value); return { ok: true, text: c.hint };
             }
         }
-        if (t === "dark") { set("colors", "dark"); return { ok: true, text: "deep #0D0E10 black frame" }; }
-        if (t === "light") { set("colors", "theme"); return { ok: true, text: "colours from the current theme" }; }
+        if (t === "dark" || t === "light") { const id = t === "dark" ? "glass" : "glass-light"; setTheme(id); return { ok: true, text: "theme " + id }; }
         return { ok: false, text: "" };
     }
 }

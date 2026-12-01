@@ -30,9 +30,9 @@ Item {
         return null;
     }
 
-    Head { x: 16; y: 12; text: p.hoveredName !== "" ? p.hoveredName.toUpperCase() : "APPS"; maxW: Math.max(60, parent.width * 0.62 - 28) }
+    Head { x: 16; y: 12; text: p.hoveredName !== "" ? p.hoveredName : "Apps"; maxW: Math.max(60, parent.width * 0.62 - 28) }
     Flickable {
-        id: df; x: 8; y: 34; width: Math.max(60, parent.width * 0.62 - 12); height: Math.max(20, parent.height - 42)
+        id: df; x: 16; y: 34; width: Math.max(60, parent.width * 0.62 - 20); height: Math.max(20, parent.height - 42)
         contentWidth: dr.implicitWidth; clip: true; boundsBehavior: Flickable.StopAtBounds
         Row {
             id: dr; spacing: 6; y: 2
@@ -92,12 +92,11 @@ Item {
         }
     }
 
-    Rectangle { x: parent.width * 0.62; y: 14; width: 1; height: parent.height - 28; color: Pal.hair }
     Item {
         x: parent.width * 0.62 + 14; y: 12; width: Math.max(40, parent.width * 0.38 - 26); height: 18
-        Head { text: "POCKET" }
+        Head { text: "Pocket" }
         CText {
-            visible: Pocket.items.length > 0; x: parent.width - width; text: "Clear"; px: 11; color: Pal.muted; boxH: 18
+            visible: Pocket.items.length > 0; x: parent.width - width; text: "Clear"; px: 12; color: Pal.muted; boxH: 18
             MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: Pocket.clear() }
         }
     }
@@ -110,7 +109,7 @@ Item {
                 model: (Pocket.items || []).slice(0, 6)
                 Row1 { required property string modelData; width: pc.width; icon: "file"; label: Pocket.name(modelData); onClicked: Pocket.open(modelData); onRightClicked: Pocket.copyPath(modelData); onMiddleClicked: Pocket.remove(modelData) }
             }
-            CText { x: 8; visible: Pocket.items.length === 0; text: "Drop files on the bottom edge"; px: 12; color: Pal.muted; maxW: Math.max(20, pc.width - 16) }
+            CText { x: 8; visible: Pocket.items.length === 0; text: "Drop files here to hold them"; px: 12; color: Pal.muted; maxW: Math.max(20, pc.width - 16) }
         }
     }
     DropArea { anchors.fill: parent; keys: ["text/uri-list"]; onDropped: d => { if (d.hasUrls) { d.acceptProposedAction(); Pocket.add(d.urls); } } }

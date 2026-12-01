@@ -5,7 +5,8 @@ import "core"
 import "services"
 import "line"
 
-// Current: a living line around every output. Edge strips at rest; panel surfaces appear only while a panel is open.
+// Current: liquid drops that hang from the screen edges. At rest at most small content or a thin line; panel surfaces appear
+// only while a panel is open.
 ShellRoot {
     id: root
     readonly property bool fullTest: Quickshell.env("MODEX_FULLSCREEN_TEST") === "1"
@@ -26,11 +27,8 @@ ShellRoot {
             Surface { visible: !root.fullTest; scr: sc.modelData; field: fld; slot: fld.sUser; idx: 1 }
             Surface { visible: !root.fullTest; scr: sc.modelData; field: fld; slot: fld.sNote; idx: 2 }
             Surface { visible: !root.fullTest; scr: sc.modelData; field: fld; slot: fld.sDrop; idx: 3 }
-            StatusBar { scr: sc.modelData; field: fld }
-            Reserve { scr: sc.modelData; edge: 0 }
-            Reserve { scr: sc.modelData; edge: 1 }
-            Reserve { scr: sc.modelData; edge: 2 }
-            Reserve { scr: sc.modelData; edge: 3 }
+            RestBar { scr: sc.modelData; field: fld }
+            Reserve { scr: sc.modelData }
             Catcher { scr: sc.modelData; field: fld }
             Wallpaper { scr: sc.modelData }
         }

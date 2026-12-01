@@ -25,13 +25,13 @@ Item {
         CText {
             x: (p.n && p.n.urgent) ? 28 : 16; y: 6; boxH: 18
             text: p.n ? ((p.n.app !== "" ? p.n.app : "Notification") + (p.n.time ? "  ·  " + p.n.time : "")) : ""
-            px: 11; color: (p.n && p.n.urgent) ? Pal.bad : Pal.muted; bold: true
+            px: 12; color: (p.n && p.n.urgent) ? Pal.bad : Pal.muted; bold: true
             maxW: Math.max(40, parent.width - x - (moreLbl.visible ? moreLbl.width + 8 : 0) - 38)
         }
         CText {
             id: moreLbl; visible: p.more > 0
             x: parent.width - width - (closeBtn.visible ? 38 : 16); y: 6; boxH: 18
-            text: "+" + p.more; px: 11; color: Pal.accent; bold: true
+            text: "+" + p.more; px: 12; color: Pal.accent; bold: true
         }
         Item {
             id: closeBtn; x: parent.width - 32; y: 4; width: 24; height: 24; visible: hov.hovered
@@ -63,8 +63,8 @@ Item {
                 Item {
                     id: ab; required property var modelData
                     width: Math.min(130, at.width + 20); height: 24
-                    Rectangle { anchors.fill: parent; radius: 12; color: am.containsMouse ? Pal.chipHover : Pal.chip; border.width: 1; border.color: Pal.hair }
-                    CText { id: at; x: 10; y: 2; boxH: 20; text: ab.modelData ? (ab.modelData.text || "Open") : "Open"; px: 11; maxW: 110 }
+                    Rectangle { anchors.fill: parent; radius: 12; color: am.containsMouse ? Pal.chipHover : Pal.chip; }
+                    CText { id: at; x: 10; y: 2; boxH: 20; text: ab.modelData ? (ab.modelData.text || "Open") : "Open"; px: 12; maxW: 110 }
                     MouseArea {
                         id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: { if (p.n && ab.modelData) Notifs.invoke(p.n.id, ab.modelData.id); Notifs.next(); }

@@ -18,10 +18,15 @@ Item {
             Cfg.set("mode", mode);
             return "mode=" + Cfg.mode;
         }
-        function setStatusStyle(style: string): string {
-            if (style !== "notches" && style !== "bezel" && style !== "hidden") return "unknown statusStyle: " + style;
-            Cfg.set("statusStyle", style);
-            return "statusStyle=" + Cfg.statusStyle;
+        function setRest(rest: string): string {
+            if (Cfg.rests.indexOf(rest) < 0) return "unknown rest: " + rest;
+            Cfg.set("rest", rest);
+            return "rest=" + Cfg.rest;
+        }
+        function setMaterial(id: string): string {
+            if (Cfg.materials.indexOf(id) < 0) return "unknown material: " + id;
+            Cfg.set("material", id);
+            return "material=" + Cfg.material;
         }
         function setBarStyle(id: string): string { return "barStyle=current"; }
         function cycleBarStyle(): string { return "barStyle=current"; }
@@ -67,9 +72,10 @@ Item {
         function hoverEdge(edge: string): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.hotMove(e, f.length(e) / 2, 1, true); return "hover=" + edge; }
         function leaveEdge(): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); if (f) for (let e = 0; e < 4; e++) f.hotLeave(e, true); return "left"; }
         function dbg(): string { const f = Cur.focusField(); if (!f) return 'none'; return f.slots.map(a => [a.kind, a.edge, a.want, a.live, a.mapped, a.dep.toFixed(1), a.hw.toFixed(1), a.depthWant, JSON.stringify(a.rect)].join(',')).join(' | ') + ' pv=' + f.pV0 + ' W=' + f.ow; }
-        function dbg2(): string { const f = Cur.focusField(); if (!f) return 'none'; return ['flow', f.flowA, f.flowPh, 'sw', f.swA, f.swS, 'wave', f.waveA, f.waveS, 'g', f.ga0, f.ga1, f.ga2, f.ga3, f.gf3, 'slots', f.slots.map(a => a.dep + '/' + a.hw).join(','), 'vis', f.vis, 'pal', Pal.line, Pal.accent, 'wall', !!Pal.wall, 'edit', f.editing, 'tm', Clock.time].join(' '); }
+        function dbg2(): string { const f = Cur.focusField(); if (!f) return 'none'; return ['rim', f.rimA, 'wave', f.waveA, 'g', f.ga0, f.ga1, f.ga2, f.ga3, 'slots', f.slots.map(a => a.dep + '/' + a.hw).join(','), 'pal', Pal.fill, Pal.accent, 'tm', Clock.time].join(' '); }
         function pose(edge: string, kind: string, frac: real, o: real, det: real, len: real, dep: real): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.pose(e, kind, f.length(e) * frac, o, det, len, dep); return "pose"; }
         function bead(edge: string, frac: real): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.bead(e, f.length(e) * frac); return "bead"; }
+        function testQuiet(): string { if (!root.test) return "test mode off"; Notifs.dnd = true; Notifs.clearQueue(); return "quiet"; }
         function clearNotes(): string { if (!root.test) return "test mode off"; Notifs.clearQueue(); return "cleared"; }
         function swaps(): string { return root.test ? JSON.stringify(Cur.swapMap) : "test mode off"; }
         function perfStart(): string { return root.test ? Cur.recStart() : "test mode off"; }

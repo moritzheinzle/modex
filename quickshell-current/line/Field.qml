@@ -11,38 +11,34 @@ Item {
     readonly property string name: scr.name
     readonly property real ow: scr.width
     readonly property real oh: scr.height
-    readonly property real bt: Cfg.thickness
-    readonly property real topBt: Cfg.topReserve
-    readonly property real rr: 18
+    // at rest only the "line" setting draws anything on the edge (a thin line at the top); otherwise the edges the drops
+    // hang from sit one pixel outside the screen
+    readonly property bool lineRest: Cfg.rest === "line"
+    readonly property real bt: lineRest ? Cfg.thickness : -1
     readonly property bool clean: Cfg.mode === "clean"
-    property real statusLeftW: 96
-    property real statusCentreW: 88
-    property real statusRightW: 132
-    property real statusNotchH: 26
     readonly property real k: Cfg.motion ? Cfg.fluidity : 0
-    readonly property real strip: Math.max(56, (Cfg.statusStyle === "notches" ? Math.max(topBt, bt + statusNotchH - 2) : topBt) + 42)
+    readonly property real strip: 48
     readonly property real hot: 0
     readonly property real corner: 0
     readonly property real panelCorner: 40            // corner guard ONLY for triggering forced edge panels
     readonly property real spr: clean ? (6.4 / Math.max(0.55, k)) : (4.0 / Math.max(0.55, k))
-    readonly property real dmp: clean ? 0.88 : Math.max(0.24, Math.min(0.55, 0.34 / Math.max(0.6, k)))
-    readonly property real closeDmp: clean ? 0.90 : 0.48
+    readonly property real dmp: clean ? 0.88 : 0.44
+    readonly property real closeDmp: clean ? 0.90 : 0.62
+    function base(edge) { return edge === 0 ? bt : -1; }
 
-    // ---- geometry of the contour (matches the shader)
-    readonly property real lt: Math.max(0, ow - 2 * bt - 2 * rr)
-    readonly property real lr: Math.max(0, oh - topBt - bt - 2 * rr)
-    readonly property real ar: Math.PI * rr / 2
-    readonly property real pp: Math.max(1, 2 * lt + 2 * lr + 4 * ar)
+    // ---- geometry of the contour (matches the shader): arc length clockwise from the top left
+    readonly property real pp: Math.max(1, 2 * ow + 2 * oh)
     function sOf(edge, x) {
         switch (edge) {
-        case 0: return x - bt - rr;
-        case 1: return lt + ar + (x - topBt - rr);
-        case 2: return lt + 2 * ar + lr + (ow - bt - rr - x);
-        default: return 2 * lt + lr + 3 * ar + (oh - bt - rr - x);
+        case 0: return x;
+        case 1: return ow + x;
+        case 2: return ow + oh + (ow - x);
+        default: return 2 * ow + oh + (oh - x);
         }
     }
     function length(edge) { return edge === 0 || edge === 2 ? ow : oh; }
-    readonly property vector4d geom: Qt.vector4d(ow, oh, bt, rr)
+    readonly property vector4d geom: Qt.vector4d(ow, oh, 0, 0)
+    readonly property vector4d baseV: Qt.vector4d(base(0), -1, -1, -1)
 
     // ---- moveable liquid drop (active in Liquid Drop mode only)
     property real swS: 0
@@ -60,7 +56,7 @@ Item {
     }
     readonly property vector4d swellV: f.clean ? Qt.vector4d(0, 0, 0, 0) : Qt.vector4d(swS, Math.max(0, swA), swLag, swEdge)
     function moveDrop(e, x) {
-        if (clean || Cur.noHover) return;
+        if (clean || !lineRest || e !== 0 || Cur.noHover) return;
         const targetS = sOf(e, x);
         let ds = targetS - swS;
         ds -= pp * Math.floor(ds / pp + 0.5);
@@ -83,7 +79,7 @@ Item {
     // a wave of the given amplitude travels clockwise at constant speed from arc position `from` to `to` (to may exceed pp)
     function sendWave(from, to, amp, done) {
         if (waveDone) { const prev = waveDone; waveDone = null; prev(); }
-        if (!Cfg.motion) { if (done) done(); return; }
+        if (!Cfg.motion || !lineRest) { if (done) done(); return; }
         fadeT.stop();
         waveDone = done || null; waveS = from; waveA = amp;
         wanim.from = from; wanim.to = to; wanim.duration = Math.max(200, Math.abs(to - from) / 1.5);   // 1500 px/s
@@ -104,10 +100,10 @@ Item {
     Behavior on ga1 { enabled: Cfg.motion; NumberAnimation { duration: 260 } }
     Behavior on ga2 { enabled: Cfg.motion; NumberAnimation { duration: 260 } }
     Behavior on ga3 { enabled: Cfg.motion; NumberAnimation { duration: 260 } }
-    readonly property vector4d gV0: Qt.vector4d(sOf(1, oh - bt - rr), sOf(1, topBt + rr), gf0, ga0)
-    readonly property vector4d gV1: Qt.vector4d(sOf(3, oh - bt - rr), sOf(3, topBt + rr), gf1, ga1)
-    readonly property vector4d gV2: Qt.vector4d(sOf(2, bt + rr), sOf(2, ow - bt - rr), gf2, ga2)
-    readonly property vector4d gV3: Qt.vector4d(sOf(0, bt + rr), sOf(0, ow - bt - rr), gf3, ga3)
+    readonly property vector4d gV0: Qt.vector4d(sOf(1, oh - 18), sOf(1, 18), gf0, ga0)
+    readonly property vector4d gV1: Qt.vector4d(sOf(3, oh - 18), sOf(3, 18), gf1, ga1)
+    readonly property vector4d gV2: Qt.vector4d(sOf(2, 18), sOf(2, ow - 18), gf2, ga2)
+    readonly property vector4d gV3: Qt.vector4d(sOf(0, 18), sOf(0, ow - 18), gf3, lineRest ? ga3 : 0)
     function showGauge(kind, v) {
         if (kind === "volume") { gf0 = v; ga0 = 1; gh0.restart(); }
         else if (kind === "brightness") { gf1 = v; ga1 = 1; gh1.restart(); }
@@ -125,13 +121,14 @@ Item {
     onTimerRunningChanged: ga3 = timerRunning ? 1 : 0
     onTimerFracChanged: gf3 = timerFrac
 
-    // ---- AI flow light
-    property real flowA: 0
-    property real flowPh: 0
-    Behavior on flowA { enabled: Cfg.motion; NumberAnimation { duration: 500 } }
-    NumberAnimation { target: f; property: "flowPh"; from: 0; to: 1; duration: 2600; loops: Animation.Infinite; running: f.flowA > 0.01 && Cfg.motion }
+    // ---- the coloured light around the open assistant; it moves only while the assistant is open, faster while it thinks
     readonly property bool thinking: AiService.busy && userKind === "ai"
-    onThinkingChanged: flowA = thinking ? 1 : 0
+    readonly property bool aiOpen: slotUser.kind === "ai" && slotUser.want
+    property real rimA: aiOpen ? 1 : 0
+    property real rimPh: 0
+    Behavior on rimA { enabled: Cfg.motion; NumberAnimation { duration: 500 } }
+    FrameAnimation { running: f.rimA > 0.01 && Cfg.motion; onTriggered: f.rimPh = (f.rimPh + frameTime * (f.thinking ? 0.45 : 0.08)) % 1 }
+    readonly property int aiBody: slotUser.kind === "ai" ? 1 : -1
 
     // ---- panels
     property alias sEdge: slotEdge
@@ -141,10 +138,10 @@ Item {
     readonly property bool sNoteWant: slotNote.want
     property bool pinned: false
     readonly property var slots: [slotEdge, slotUser, slotNote, slotDrop]
-    Slot { id: slotEdge; role: 0; k: f.k; spr: f.spr; dmp: f.dmp; closeDmp: f.closeDmp; animate: Cfg.motion }
-    Slot { id: slotUser; role: 1; k: f.k; spr: f.spr; dmp: f.dmp; closeDmp: f.closeDmp; animate: Cfg.motion }
-    Slot { id: slotNote; role: 2; k: f.k; spr: f.spr; dmp: f.dmp; closeDmp: f.closeDmp; animate: Cfg.motion; floating: false }
-    Slot { id: slotDrop; role: 3; k: f.k; spr: f.spr; dmp: f.dmp; closeDmp: f.closeDmp; animate: Cfg.motion }
+    Slot { id: slotEdge; role: 0; k: f.k; animate: Cfg.motion }
+    Slot { id: slotUser; role: 1; k: f.k; animate: Cfg.motion }
+    Slot { id: slotNote; role: 2; k: f.k; animate: Cfg.motion; floating: false }
+    Slot { id: slotDrop; role: 3; k: f.k; animate: Cfg.motion }
     readonly property bool anyMoving: slotEdge.moving || slotUser.moving || slotNote.moving || slotDrop.moving
     // neighbouring bumps on one edge pull towards each other
     function eff(a) {
@@ -166,42 +163,19 @@ Item {
     readonly property vector4d edgesV: Qt.vector4d(ef(slotEdge), ef(slotUser), ef(slotNote), ef(slotDrop))
     function ov(a) { return a.depthWant > 1 ? Math.max(0, Math.min(1.2, a.dep / a.depthWant)) : 0; }
     readonly property vector4d openV: Qt.vector4d(ov(slotEdge), ov(slotUser), ov(slotNote), ov(slotDrop))
-    // the meniscus radius where the liquid meets the edge: 14 px in clean mode, 34 px in liquid mode
-    readonly property real meniscus: clean ? 14 : 34
+    // the radius of the concave join where a drop meets the edge
+    readonly property real meniscus: Cfg.shape === "rectangle" ? 14 : Cfg.shape === "soft" ? 28 : clean ? 34 : 44
     function cutOf(a) { return a.live ? Qt.vector4d(a.rect.x, a.rect.y, a.rect.x + a.rect.width, a.rect.y + a.rect.height) : Qt.vector4d(0, 0, 0, 0); }
     readonly property vector4d cutV0: cutOf(slotEdge)
     readonly property vector4d cutV1: cutOf(slotUser)
     readonly property vector4d cutV2: cutOf(slotNote)
     readonly property vector4d cutV3: cutOf(slotDrop)
     property real vis: 1
-    readonly property vector4d fxV: Qt.vector4d(flowA, flowPh, meniscus, vis)
-    function notchSuppress(cx, hw) {
-        if (Cfg.statusStyle !== "notches") return 0;
-        let sup = 0;
-        for (const sl of slots) {
-            if (sl.edge !== 0 || sl.dep < 0.5) continue;
-            const open = sl.depthWant > 1 ? Math.max(0, Math.min(1, sl.dep / sl.depthWant)) : 0;
-            const panelHalf = Math.max(sl.hw, sl.len * 0.5 * Math.min(1, open * 1.4));
-            const dist = Math.abs(cx - eff(sl));
-            const reach = hw + panelHalf + meniscus + 20;
-            if (dist < reach) {
-                const prox = Math.min(1, (reach - dist) / Math.max(24, meniscus + 20));
-                sup = Math.max(sup, Math.min(1, open * 1.6) * prox);
-            }
-        }
-        return sup;
-    }
-    readonly property real statusEdgeM: Cfg.statusStyle === "bezel" ? 14 : 36
-    readonly property vector4d topBarV: Qt.vector4d(topBt, Cfg.statusStyle === "notches" ? 1 : 0, statusNotchH, clean ? 0 : 1)
-    readonly property vector4d nLV: Qt.vector4d(statusEdgeM + statusLeftW * 0.5, statusLeftW * 0.5, statusNotchH, notchSuppress(statusEdgeM + statusLeftW * 0.5, statusLeftW * 0.5))
-    readonly property vector4d nCV: Qt.vector4d(ow * 0.5, statusCentreW * 0.5, statusNotchH, notchSuppress(ow * 0.5, statusCentreW * 0.5))
-    readonly property vector4d nRV: Qt.vector4d(ow - statusEdgeM - statusRightW * 0.5, statusRightW * 0.5, statusNotchH, notchSuppress(ow - statusEdgeM - statusRightW * 0.5, statusRightW * 0.5))
-
+    readonly property vector4d fxV: Qt.vector4d(rimA, rimPh, meniscus, vis)
     // rectangle (screen px) of a surface that holds a bump, with room for shoulders, pulls, overshoot and shadow
     function rectFor(edge, centre, len, depth, floating) {
-        const mx = Math.max(160, Math.ceil(meniscus * 2.8 + len * 0.08 + 56));
-        const baseB = edge === 0 ? Math.max(bt, topBt, Cfg.statusStyle === "notches" ? (bt + statusNotchH - 2) : 0) : bt;
-        const d = Math.ceil(baseB + depth * 1.28 + (floating ? 12 : 0) + 34);
+        const mx = Math.ceil(meniscus * 1.4 + len * 0.08 + 64);
+        const d = Math.ceil(Math.max(0, base(edge)) + depth * 1.18 + (floating ? 12 : 0) + 56);
         let r;
         if (edge === 0) r = Qt.rect(centre - len / 2 - mx, 0, len + 2 * mx, d);
         else if (edge === 2) r = Qt.rect(centre - len / 2 - mx, oh - d, len + 2 * mx, d);
@@ -239,7 +213,6 @@ Item {
     property int dragging: 0
     property int kbdSlot: -1                 // index in slots that holds the keyboard, -1 none
     property string userKind: ""             // "" | ai | settings
-    property bool editing: false
     function shared(e) {
         const g = scr;
         for (const o of Quickshell.screens) {
@@ -319,11 +292,11 @@ Item {
         if (idx !== 0) return;
         overPanel = on; if (on) closeT.stop(); else if (sEdge.want && !pinned) closeT.restart();
     }
-    function pinEdge(e, purpose) {
+    function pinEdge(e, purpose, centre) {
         reopen.stop(); intentT.stop(); closeT.stop();
         pinned = true;
         const z = sizeOf(purpose, e);
-        openSlot(sEdge, purpose, e, length(e) / 2, z.len, z.dep);
+        openSlot(sEdge, purpose, e, centre === undefined ? length(e) / 2 : centre, z.len, z.dep);
     }
     // ---- user panels: assistant (also the launcher) and settings
     function openUser(kind, prompt, submit) {
@@ -332,13 +305,13 @@ Item {
         userKind = kind;
         if (kind === "ai") {
             AiService.pendingPrompt = prompt; AiService.pendingSubmit = submit === true;
-            const len = Math.min(ow - 80, 720);
+            const len = Math.min(ow - 80, Math.round(720 * Cfg.scale));
             if (!clean) sendWave(sOf(2, ow * 0.8), sOf(2, ow / 2), 6, null);
-            openSlot(slotUser, "ai", 2, ow / 2, len, 74, Math.min(oh - 160, 660));
+            openSlot(slotUser, "ai", 2, ow / 2, len, Math.round(84 * Cfg.scale), Math.min(oh - 120, Math.round(720 * Cfg.scale)));
             kbdT.restart();
         } else {
-            const len = Math.min(oh - 100, 620);
-            openSlot(slotUser, "settings", 1, oh / 2, len, Math.min(ow - 120, 500), Math.min(ow - 120, 500));
+            const len = Math.min(oh - 100, Math.round(760 * Cfg.scale)), dep = Math.min(ow - 120, Math.round(520 * Cfg.scale));
+            openSlot(slotUser, "settings", 1, oh / 2, len, dep, dep);
         }
     }
     Timer { id: kbdT; interval: 260; onTriggered: if (f.userKind === "ai") f.kbdSlot = 1 }
@@ -346,21 +319,13 @@ Item {
     function release() { kbdSlot = -1; }
     property string lastKind: ""
     onUserKindChanged: { kbdSlot = -1; if (lastKind === "ai" && userKind !== "ai" && !Cur.switching) AiInput.closed(); lastKind = userKind; }
-    // sizes of the edge panels (length along the edge, depth)
+    // size of an edge panel on screen (w x h); along the edge and inward depend on which edge it hangs from
+    readonly property var sizes: ({ workspaces: [420, 520], sound: [420, 660], time: [720, 390], apps: [700, 220], media: [480, 200], clipboard: [480, 360],
+        system: [420, 480], notes: [480, 360], themes: [560, 470] })
     function sizeOf(purpose, e) {
-        const along = e === 0 || e === 2 ? ow : oh;
-        switch (purpose) {
-        case "workspaces": return { len: Math.min(along - 120, 360), dep: 270 };
-        case "sound": return { len: Math.min(along - 120, 470), dep: 330 };
-        case "time": return { len: Math.min(along - 120, 620), dep: 400 };
-        case "apps": return { len: Math.min(along - 120, 620), dep: 150 };
-        case "media": return { len: Math.min(along - 120, 420), dep: 170 };
-        case "clipboard": return { len: Math.min(along - 120, 420), dep: 300 };
-        case "system": return { len: Math.min(along - 120, 420), dep: 300 };
-        case "notes": return { len: Math.min(along - 120, 420), dep: 300 };
-        case "themes": return { len: Math.min(along - 120, 480), dep: 380 };
-        }
-        return { len: 300, dep: 150 };
+        const z = sizes[purpose] || [320, 180], horiz = e === 0 || e === 2, k = Cfg.scale * Cfg.densK;
+        const along = horiz ? ow : oh, across = horiz ? oh : ow;
+        return { len: Math.min(along - 80, Math.round(z[horiz ? 0 : 1] * k)), dep: Math.min(across - 80, Math.round(z[horiz ? 1 : 0] * k)) };
     }
     function openEdge(e, purpose, x) {
         if (sEdge.want && sEdge.edge === e && sEdge.kind === purpose) return;
@@ -380,20 +345,20 @@ Item {
         } }
     function dismiss() {
         reopen.stop(); intentT.stop(); closeT.stop(); kbdT.stop(); dropT.stop();
-        userKind = ""; kbdSlot = -1; editing = false; pinned = false; dropHold = true;
+        userKind = ""; kbdSlot = -1; pinned = false; dropHold = true;
         closeSlot(sUser); closeSlot(sEdge); closeSlot(sDrop);
     }
     // ---- events on this output
     readonly property bool isFocus: name === Cur.focusName
     property bool notePending: false
-    readonly property real noteLen: Math.min(ow - 120, 400)
+    readonly property real noteLen: Math.min(ow - 120, Math.round(420 * Cfg.scale))
     readonly property real noteCentre: ow - noteLen / 2 - 90
     function startNote() {
         if (!isFocus || Notifs.head === null || slotNote.want || notePending) return;
         notePending = true;
         sendWave(sOf(3, oh * 0.62), sOf(0, noteCentre) + pp, clean ? 3.5 : 8, () => {
             f.notePending = false;
-            if (Notifs.head !== null) f.openSlot(slotNote, "note", 0, f.noteCentre, f.noteLen, 112);
+            if (Notifs.head !== null) f.openSlot(slotNote, "note", 0, f.noteCentre, f.noteLen, Math.round(150 * Cfg.scale));
         });
     }
     Connections { target: Notifs; function onHeadChanged() { if (Notifs.head !== null) f.startNote(); } }

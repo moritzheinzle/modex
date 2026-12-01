@@ -22,12 +22,7 @@ Item {
     readonly property int rowH: 36
     readonly property bool asking: AiInput.recording || AiInput.attach !== null || AiInput.notice !== ""
 
-    component Card: Rectangle {
-        radius: 14
-        color: Pal.card
-        border.width: 1
-        border.color: Pal.cardBorder
-    }
+    component Card: Item {}
 
     function calc(src) {
         const s = src.replace(/×/g, "*").replace(/÷/g, "/");
@@ -139,7 +134,7 @@ Item {
     }
     function wantH() {
         const maxD = p.slot ? p.slot.depthMax : 560;
-        const insetPad = 30;
+        const insetPad = 40;
         // the wave pushes the liquid edge out a little while it records
         if (asking) return Math.min(maxD, insetPad + 8 + askCol.tall + 24 + 10 + 46 + 8 + (AiInput.recording ? Math.round(AiInput.level * 22) : 0));
         if (view === "answer") {
@@ -220,10 +215,9 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: 14
-            color: Pal.card
-            border.width: 1
-            border.color: input.activeFocus ? Pal.accent : Pal.cardBorder
-            Behavior on border.color { enabled: Cfg.motion; ColorAnimation { duration: 140 } }
+            color: Pal.chip
+            
+            
         }
 
         Rectangle {
@@ -297,10 +291,10 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: shotRow.width + 18; height: 26; radius: 9
             color: shotMa.containsMouse ? Pal.chipHover : Pal.chip
-            border.width: 1; border.color: Pal.hair
+            
             Row { id: shotRow; anchors.centerIn: parent; height: 18; spacing: 6
                 Icon { anchors.verticalCenter: parent.verticalCenter; name: "image"; size: 13; color: Pal.muted }
-                CText { boxH: 18; px: 11; text: "Screen"; color: Pal.muted } }
+                CText { boxH: 18; px: 12; text: "Screen"; color: Pal.muted } }
             MouseArea { id: shotMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: AiInput.pickScreen() }
         }
 
@@ -320,8 +314,8 @@ Item {
                 anchors.fill: parent
                 radius: 9
                 color: actionPill.stopMode ? Pal.chipHover : (pillMa.containsMouse && actionPill.canAsk ? Pal.accent : Pal.chip)
-                border.width: 1
-                border.color: actionPill.stopMode ? Pal.bad : (actionPill.canAsk ? Pal.cardBorder : Pal.hair)
+                
+                
                 Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
             }
 
@@ -329,7 +323,7 @@ Item {
                 id: pillTxt
                 anchors.centerIn: parent
                 boxH: 18
-                px: 11
+                px: 12
                 bold: actionPill.stopMode || actionPill.canAsk
                 text: actionPill.stopMode ? "Stop" : (actionPill.canAsk ? "Tab · Ask" : "? Ask")
                 color: actionPill.stopMode ? Pal.bad : (pillMa.containsMouse && actionPill.canAsk ? Pal.accentText : (actionPill.canAsk ? Pal.accent : Pal.muted))
@@ -390,8 +384,8 @@ Item {
                         anchors.fill: parent
                         radius: 10
                         color: row.act ? Pal.chipHover : Pal.chip
-                        border.width: 1
-                        border.color: row.act ? Pal.cardBorder : "transparent"
+                        
+                        
                         opacity: row.act ? 1 : (rm.containsMouse ? 0.9 : 0)
                         Behavior on opacity { enabled: Cfg.motion; NumberAnimation { duration: 120 } }
                     }
@@ -412,7 +406,7 @@ Item {
                         width: 22
                         height: 22
                         radius: 6
-                        color: Pal.chip
+                        color: "transparent"
                         Image {
                             id: appIc
                             anchors.fill: parent
@@ -448,7 +442,7 @@ Item {
                         x: row.width - width - 10
                         y: Math.round((parent.height - boxH) / 2)
                         text: row.modelData.sub || ""
-                        px: 11
+                        px: 12
                         color: row.modelData.kind === "ai" ? Pal.accent : Pal.muted
                         maxW: Math.max(40, row.width * 0.42)
                     }

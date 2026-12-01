@@ -19,12 +19,7 @@ Item {
     }
     property double lastStepMs: 0
 
-    component Card: Rectangle {
-        radius: 14
-        color: Pal.card
-        border.width: 1
-        border.color: Pal.cardBorder
-    }
+    component Card: Item {}
 
     // Header row
     Item {
@@ -35,7 +30,7 @@ Item {
 
         Head {
             anchors.verticalCenter: parent.verticalCenter
-            text: "WORKSPACES"
+            text: "Workspaces"
         }
 
         CText {
@@ -43,7 +38,7 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             boxH: 18
-            px: 11
+            px: 12
             color: Pal.muted
             text: p.totalWins + (p.totalWins === 1 ? " window" : " windows")
         }
@@ -88,8 +83,8 @@ Item {
                             anchors.fill: parent
                             radius: 10
                             color: wsTab.active ? Pal.accent : (tabMa.containsMouse ? Pal.chipHover : Pal.chip)
-                            border.width: 1
-                            border.color: wsTab.active ? Pal.accent : (tabMa.containsMouse ? Pal.cardBorder : Pal.hair)
+                            
+                            
                             Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
                         }
 
@@ -157,7 +152,7 @@ Item {
                     width: col.width
                     implicitHeight: wsInner.implicitHeight + 22
                     height: implicitHeight
-                    border.color: wsCard.wsActive ? Pal.accent : Pal.cardBorder
+                    
 
                     Column {
                         id: wsInner
@@ -182,10 +177,10 @@ Item {
                                 CText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     boxH: 18
-                                    px: 11
+                                    px: 12
                                     bold: true
                                     color: wsCard.wsActive ? Pal.text : Pal.muted
-                                    text: wsCard.modelData ? (wsCard.modelData.name ? ("WS " + wsCard.modelData.idx + " · " + wsCard.modelData.name) : ("WORKSPACE " + wsCard.modelData.idx)) : ""
+                                    text: wsCard.modelData ? (wsCard.modelData.name ? (wsCard.modelData.idx + " · " + wsCard.modelData.name) : ("Workspace " + wsCard.modelData.idx)) : ""
                                     maxW: Math.max(40, wsInner.width - 42)
                                 }
                             }
@@ -193,7 +188,7 @@ Item {
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 boxH: 18
-                                px: 11
+                                px: 12
                                 color: Pal.muted
                                 text: String(wsCard.wins.length)
                             }
@@ -218,9 +213,9 @@ Item {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: 10
-                                    color: wr.focused ? Pal.chipHover : (wr.hot ? Pal.chipHover : Pal.chip)
-                                    border.width: 1
-                                    border.color: wr.focused ? Pal.accent : (wr.hot ? Pal.cardBorder : Pal.hair)
+                                    color: wr.focused ? Pal.chipHover : (wr.hot ? Pal.chipHover : "transparent")
+                                    
+                                    
                                     Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
                                 }
 
@@ -242,9 +237,9 @@ Item {
                                     width: 22
                                     height: 22
                                     radius: 6
-                                    color: Pal.card
-                                    border.width: 1
-                                    border.color: Pal.hair
+                                    color: "transparent"
+                                    
+                                    
                                     clip: true
 
                                     Image {
@@ -344,7 +339,7 @@ Item {
 
                     CText {
                         text: p.wss.length === 0 ? (Niri.ready ? "No workspaces" : Niri.reason) : "No open windows"
-                        px: 13
+                        px: 14
                         bold: true
                         color: Pal.text
                         maxW: emptyCol.width
@@ -353,7 +348,7 @@ Item {
                     CText {
                         visible: p.wss.length > 0
                         text: "Click a workspace pill above or scroll to switch"
-                        px: 11
+                        px: 12
                         color: Pal.muted
                         maxW: emptyCol.width
                     }

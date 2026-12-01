@@ -16,12 +16,7 @@ Item {
     onVisibleChanged: SysStats.pollActive = p.visible
     Component.onDestruction: SysStats.pollActive = false
 
-    component Card: Rectangle {
-        radius: 14
-        color: Pal.card
-        border.width: 1
-        border.color: Pal.cardBorder
-    }
+    component Card: Item {}
 
     component Meter: Item {
         id: m
@@ -61,11 +56,10 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: 10
-            color: pma.containsMouse ? Pal.chipHover : Pal.chip
-            border.width: 1
-            border.color: pma.containsMouse ? (pill.danger ? Pal.bad : Pal.accent) : Pal.hair
+            color: pma.containsMouse ? Pal.chipHover : "transparent"
+            
+            
             Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
-            Behavior on border.color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
         }
 
         Item {
@@ -143,7 +137,7 @@ Item {
                     Item {
                         width: sysCol.width
                         height: 18
-                        Head { anchors.verticalCenter: parent.verticalCenter; text: "SYSTEM" }
+                        Head { anchors.verticalCenter: parent.verticalCenter; text: "System" }
                         Row {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
@@ -155,7 +149,7 @@ Item {
                             }
                             CText {
                                 anchors.verticalCenter: parent.verticalCenter
-                                boxH: 16; text: "LIVE"; px: 10; bold: true; color: Pal.muted
+                                boxH: 18; text: "Live"; px: 12; bold: true; color: Pal.muted
                             }
                         }
                     }
@@ -209,7 +203,7 @@ Item {
                     width: Math.max(40, parent.width - 24)
                     spacing: 8
 
-                    Head { text: "POWER" }
+                    Head { text: "Power" }
 
                     Grid {
                         width: pwrCol.width

@@ -13,9 +13,9 @@ Item {
     property real depthWant: 200         // current wanted depth (content driven)
     readonly property bool clean: Cfg.mode === "clean"
     property real k: 1
-    property real spr: clean ? (6.4 / Math.max(0.55, k)) : (3.6 / Math.max(0.45, k))
-    property real dmp: clean ? 0.86 : Math.max(0.11, (0.115 - 0.045 * (k - 1)) * Math.sqrt(spr))
-    property real closeDmp: clean ? 0.90 : (0.25 * Math.sqrt(spr))
+    property real spr: clean ? (6.4 / Math.max(0.55, k)) : (3.4 / Math.max(0.45, k))
+    property real dmp: clean ? 0.86 : Math.max(0.24, 0.36 - 0.12 * (k - 1))
+    property real closeDmp: clean ? 0.90 : 0.48
     property bool live: false            // its surface is ready and the strips leave its area to it
     property bool mapped: false          // the surface has its full size
     property rect rect: Qt.rect(0, 0, 1, 1)

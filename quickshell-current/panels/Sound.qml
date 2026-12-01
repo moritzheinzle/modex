@@ -14,12 +14,7 @@ Item {
     Component.onCompleted: { Bus.wantBrightness = true; Bus.wantNetwork = true; Bus.wantBluetooth = true; }
     Component.onDestruction: { Bus.wantBrightness = false; Bus.wantNetwork = false; Bus.wantBluetooth = false; }
 
-    component Card: Rectangle {
-        radius: 14
-        color: Pal.card
-        border.width: 1
-        border.color: Pal.cardBorder
-    }
+    component Card: Item {}
 
     component QuickTile: Item {
         id: tile
@@ -34,42 +29,19 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: 10
-            color: tile.active ? Pal.accent : (qma.containsMouse ? Pal.chipHover : Pal.chip)
-            border.width: 1
-            border.color: tile.active ? Pal.accent : (qma.containsMouse ? Pal.cardBorder : Pal.hair)
-            Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
+            radius: height / 2
+            color: qma.containsMouse ? Pal.chip : "transparent"
         }
-
-        Icon {
-            x: 10
+        Rectangle {
+            x: 4; width: 34; height: 34; radius: 17
             anchors.verticalCenter: parent.verticalCenter
-            size: 16
-            name: tile.icon
-            color: tile.active ? Pal.accentText : (tile.dim ? Pal.muted : Pal.text)
+            color: tile.active ? Pal.accent : Pal.chip
+            Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 140 } }
+            Icon { anchors.centerIn: parent; size: 16; name: tile.icon; color: tile.active ? Pal.accentText : (tile.dim ? Pal.muted : Pal.text) }
         }
 
-        CText {
-            x: 33
-            y: 6
-            boxH: 16
-            text: tile.label
-            px: 12
-            bold: true
-            color: tile.active ? Pal.accentText : (tile.dim ? Pal.muted : Pal.text)
-            maxW: Math.max(24, tile.width - 40)
-        }
-
-        CText {
-            x: 33
-            y: 23
-            boxH: 14
-            text: tile.sub
-            px: 10
-            color: tile.active ? Pal.accentText : Pal.muted
-            opacity: tile.active ? 0.85 : 1
-            maxW: Math.max(24, tile.width - 40)
-        }
+        CText { x: 48; y: 3; boxH: 20; text: tile.label; px: 14; color: tile.dim ? Pal.muted : Pal.text; maxW: Math.max(24, tile.width - 52) }
+        CText { x: 48; y: 22; boxH: 18; text: tile.sub; px: 12; color: Pal.muted; maxW: Math.max(24, tile.width - 52) }
 
         MouseArea {
             id: qma
@@ -103,7 +75,7 @@ Item {
                 Head {
                     x: 4
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "CONTROL"
+                    text: "Control"
                 }
 
                 Item {
@@ -116,11 +88,10 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: 13
-                        color: sysMa.containsMouse ? Pal.chipHover : Pal.card
-                        border.width: 1
-                        border.color: sysMa.containsMouse ? Pal.accent : Pal.cardBorder
+                        color: sysMa.containsMouse ? Pal.chipHover : "transparent"
+                        
+                        
                         Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
-                        Behavior on border.color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
                     }
 
                     Row {
@@ -137,7 +108,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             boxH: 18
                             text: "System & Power"
-                            px: 11
+                            px: 12
                             bold: true
                             color: sysMa.containsMouse ? Pal.accent : Pal.text
                             maxW: 130
@@ -176,7 +147,7 @@ Item {
                     Item {
                         width: sliderCol.width
                         height: 20
-                        Head { anchors.verticalCenter: parent.verticalCenter; text: "SOUND" }
+                        Head { anchors.verticalCenter: parent.verticalCenter; text: "Sound" }
                         Item {
                             visible: Audio.ready
                             anchors.right: parent.right
@@ -192,7 +163,7 @@ Item {
                                 id: volPct
                                 anchors.centerIn: parent
                                 text: Audio.muted ? "Muted" : Math.round(Audio.volume * 100) + "%"
-                                px: 11
+                                px: 12
                                 bold: true
                                 color: Audio.muted ? Pal.muted : Pal.accent
                                 boxH: 18
@@ -231,28 +202,24 @@ Item {
                     CText {
                         visible: Audio.ready && Audio.name !== ""
                         text: Audio.name
-                        px: 11
+                        px: 12
                         color: Pal.muted
                         maxW: sliderCol.width
-                        boxH: 16
+                        boxH: 18
                     }
 
-                    Rectangle {
-                        width: sliderCol.width
-                        height: 1
-                        color: Pal.hair
-                    }
+                    Item { width: 1; height: 4 }
 
                     Item {
                         width: sliderCol.width
                         height: 20
-                        Head { anchors.verticalCenter: parent.verticalCenter; text: "BRIGHTNESS" }
+                        Head { anchors.verticalCenter: parent.verticalCenter; text: "Brightness" }
                         CText {
                             visible: Bright.ready
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             text: Math.round(Bright.value * 100) + "%"
-                            px: 11
+                            px: 12
                             bold: true
                             color: Pal.text
                             boxH: 18
@@ -338,12 +305,7 @@ Item {
                         }
                     }
 
-                    Rectangle {
-                        visible: Power.ready
-                        width: quickCol.width
-                        height: 1
-                        color: Pal.hair
-                    }
+                    Item { width: 1; height: 4 }
 
                     Item {
                         visible: Power.ready
@@ -353,7 +315,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 9
-                            color: batMa.containsMouse ? Pal.chipHover : Pal.chip
+                            color: batMa.containsMouse ? Pal.chipHover : "transparent"
                             Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
                         }
 
@@ -372,18 +334,7 @@ Item {
                             text: Power.text()
                             px: 12
                             color: Power.pct <= 15 && !Power.charging ? Pal.bad : Pal.text
-                            maxW: Math.max(40, parent.width - 82)
-                        }
-
-                        CText {
-                            anchors.right: parent.right
-                            anchors.rightMargin: 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            boxH: 18
-                            text: Power.pct + "%"
-                            px: 11
-                            bold: true
-                            color: Power.charging ? Pal.good : (Power.pct <= 15 ? Pal.bad : Pal.muted)
+                            maxW: Math.max(40, parent.width - 44)
                         }
 
                         MouseArea {
@@ -415,7 +366,7 @@ Item {
                         height: 20
                         Head {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: Net.up && Net.name !== "" ? "WI-FI  ·  " + Net.name.toUpperCase() : "WI-FI"
+                            text: Net.up && Net.name !== "" ? "Wi-Fi  ·  " + Net.name : "Wi-Fi"
                             maxW: Math.max(40, wifiCol.width - 72)
                         }
                         Item {
@@ -433,7 +384,7 @@ Item {
                                 id: scanLbl
                                 anchors.centerIn: parent
                                 text: Net.scanning ? "Scanning" : "Scan"
-                                px: 11
+                                px: 12
                                 color: Net.scanning ? Pal.accent : Pal.muted
                                 boxH: 18
                             }
@@ -493,13 +444,13 @@ Item {
                     Item {
                         width: btCol.width
                         height: 20
-                        Head { anchors.verticalCenter: parent.verticalCenter; text: "BLUETOOTH" }
+                        Head { anchors.verticalCenter: parent.verticalCenter; text: "Bluetooth" }
                         CText {
                             visible: Bt.on && Bt.connected > 0
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             text: Bt.connected + " connected"
-                            px: 11
+                            px: 12
                             color: Pal.accent
                             boxH: 18
                         }

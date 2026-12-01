@@ -3,8 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../core"
 
-// One edge strip of an output: draws the continuous frame line and stays 100% click-through at rest.
-// Input is accepted only on the inner drag handle while `field.editing` is active.
+// One edge strip of an output: draws what travels along that edge (the top line, gauges) and is click-through.
 PanelWindow {
     id: w
     required property var scr
@@ -35,71 +34,21 @@ PanelWindow {
     Connections { target: w.contentItem ? w.contentItem.Window.window : null; ignoreUnknownSignals: true; function onFrameSwapped() { Cur.tick('strip' + w.edge); } }
 
     Region { id: emptyMask }
-    Region {
-        id: editMask
-        Region { item: editHandle }
-    }
-    Region {
-        id: dropMask
-        Region { item: dropTrack }
-    }
-    mask: w.field.editing ? editMask : (!w.field.clean ? dropMask : emptyMask)
+    Region { id: dropMask; Region { item: dropTrack } }
+    mask: dropTrack.visible ? dropMask : emptyMask
 
     LineFx { anchors.fill: parent; field: w.field; origin: w.origin }
 
-    // liquid mode only: slim 10 px track directly on the border so the liquid drop glides with the cursor without touching windows
+    // line rest, liquid mode: a slim track on the top line so the droplet glides with the pointer without touching windows
     Item {
         id: dropTrack
-        readonly property real hz: Math.max(10, Cfg.thickness + 2)
-        visible: !w.field.editing && !w.field.clean
-        x: w.horiz ? 0 : (w.edge === 3 ? 0 : w.width - hz)
-        y: !w.horiz ? 0 : (w.edge === 0 ? 0 : w.height - hz)
-        width: w.horiz ? Math.max(0, w.width) : hz
-        height: w.horiz ? hz : Math.max(0, w.height)
+        visible: w.edge === 0 && w.field.lineRest && !w.field.clean
+        width: parent.width
+        height: visible ? Math.max(8, Cfg.thickness + 2) : 0
         HoverHandler {
-            id: dropHv
             enabled: dropTrack.visible
-            onHoveredChanged: {
-                if (hovered) {
-                    const p = point.position;
-                    w.field.moveDrop(w.edge, w.horiz ? p.x : (w.origin.y + p.y));
-                } else {
-                    w.field.leaveDrop(w.edge);
-                }
-            }
-            onPointChanged: {
-                if (!hovered) return;
-                const p = point.position;
-                w.field.moveDrop(w.edge, w.horiz ? p.x : (w.origin.y + p.y));
-            }
-        }
-    }
-
-    // edit mode only: pull the line inwards or push it out to set its thickness, live
-    Item {
-        id: editHandle
-        readonly property real hz: 28
-        visible: w.field.editing
-        x: w.horiz ? 0 : (w.edge === 3 ? 0 : w.width - hz)
-        y: !w.horiz ? 0 : (w.edge === 0 ? 0 : w.height - hz)
-        width: w.horiz ? Math.max(0, w.width) : hz
-        height: w.horiz ? hz : Math.max(0, w.height)
-        DragHandler {
-            id: dh
-            target: null
-            enabled: w.field.editing
-            property real t0: 5
-            property bool held: false
-            onActiveChanged: {
-                if (active && !held) { held = true; w.field.dragging++; Cfg.begin(); t0 = Cfg.thickness; }
-                else if (!active && held) { held = false; w.field.dragging = Math.max(0, w.field.dragging - 1); }
-            }
-            onEnabledChanged: if (!enabled && held) { held = false; w.field.dragging = Math.max(0, w.field.dragging - 1); }
-            onTranslationChanged: {
-                if (!active) return;
-                const inward = w.edge === 0 ? translation.y : w.edge === 2 ? -translation.y : w.edge === 3 ? translation.x : -translation.x;
-                Cfg.live("thickness", Math.max(3, Math.min(10, Math.round(t0 + inward / 4))));
-            }
+            onHoveredChanged: if (hovered) w.field.moveDrop(0, point.position.x); else w.field.leaveDrop(0)
+            onPointChanged: if (hovered) w.field.moveDrop(0, point.position.x)
         }
     }
 }

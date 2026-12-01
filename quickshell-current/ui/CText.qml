@@ -8,7 +8,7 @@ Item {
     id: t
     property string text: ""
     property color color: Pal.text
-    property int px: 13
+    property int px: 14
     property bool bold: false
     property int boxH: 20
     property int maxW: 100000

@@ -20,12 +20,7 @@ Item {
     Component.onCompleted: Bus.wantPosition = true
     Component.onDestruction: Bus.wantPosition = false
 
-    component Card: Rectangle {
-        radius: 14
-        color: Pal.card
-        border.width: 1
-        border.color: Pal.cardBorder
-    }
+    component Card: Item {}
 
     // Left: hero clock & date header on top, rounded calendar card below
     Item {
@@ -55,7 +50,7 @@ Item {
             CText {
                 y: 50
                 text: Clock.dateLong
-                px: 13
+                px: 14
                 color: Pal.muted
                 boxH: 20
                 maxW: heroHdr.width
@@ -90,7 +85,7 @@ Item {
                         CText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Qt.formatDate(p.base, "MMMM yyyy")
-                            px: 13
+                            px: 14
                             bold: true
                             boxH: 22
                             color: p.monthOffset === 0 ? Pal.text : Pal.accent
@@ -110,16 +105,16 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 9
-                                color: todayMa.containsMouse ? Pal.chipHover : Pal.chip
+                                color: todayMa.containsMouse ? Pal.chipHover : "transparent"
                             }
                             CText {
                                 id: todayLbl
                                 anchors.centerIn: parent
                                 text: "Today"
-                                px: 10
+                                px: 12
                                 bold: true
                                 color: Pal.accent
-                                boxH: 16
+                                boxH: 18
                             }
                             MouseArea {
                                 id: todayMa
@@ -142,7 +137,7 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 12
-                                color: prevCalMa.containsMouse ? Pal.chipHover : Pal.chip
+                                color: prevCalMa.containsMouse ? Pal.chipHover : "transparent"
                             }
                             Icon { anchors.centerIn: parent; size: 13; name: "chevron"; color: Pal.text; rotation: 180 }
                             MouseArea {
@@ -160,7 +155,7 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 12
-                                color: nextCalMa.containsMouse ? Pal.chipHover : Pal.chip
+                                color: nextCalMa.containsMouse ? Pal.chipHover : "transparent"
                             }
                             Icon { anchors.centerIn: parent; size: 13; name: "chevron"; color: Pal.text }
                             MouseArea {
@@ -195,7 +190,7 @@ Item {
                                 hAlign: Text.AlignHCenter
                                 maxW: calCol.cellW
                                 text: dow.modelData
-                                px: 11
+                                px: 12
                                 bold: true
                                 color: Pal.muted
                             }
@@ -273,13 +268,13 @@ Item {
                     Item {
                         width: timerCol.width
                         height: 18
-                        Head { anchors.verticalCenter: parent.verticalCenter; text: "TIMERS" }
+                        Head { anchors.verticalCenter: parent.verticalCenter; text: "Timers" }
                         CText {
                             visible: AiService.runningTimers.length > 0
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             text: AiService.runningTimers.length + " active"
-                            px: 11
+                            px: 12
                             bold: true
                             color: Pal.accent
                             boxH: 18
@@ -297,7 +292,7 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 9
-                                color: tMa.containsMouse ? Pal.chipHover : Pal.chip
+                                color: tMa.containsMouse ? Pal.chipHover : "transparent"
                             }
 
                             Icon {
@@ -380,13 +375,13 @@ Item {
                     Item {
                         width: mediaCol.width
                         height: 18
-                        Head { anchors.verticalCenter: parent.verticalCenter; text: Media.ready ? "NOW PLAYING" : "MEDIA" }
+                        Head { anchors.verticalCenter: parent.verticalCenter; text: Media.ready ? "Now playing" : "Media" }
                         CText {
                             visible: Media.ready
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             text: Media.playing ? "Playing" : "Paused"
-                            px: 11
+                            px: 12
                             bold: true
                             color: Media.playing ? Pal.accent : Pal.muted
                             boxH: 18
@@ -413,9 +408,9 @@ Item {
                             width: 40
                             height: 40
                             radius: 9
-                            color: Pal.chip
-                            border.width: 1
-                            border.color: Pal.hair
+                            color: "transparent"
+                            
+                            
                             clip: true
 
                             Image {
@@ -463,7 +458,7 @@ Item {
                             text: Media.title || "Playing"
                             maxW: Math.max(40, mediaCol.width - 50 - 94)
                             bold: true
-                            px: 13
+                            px: 14
                             boxH: 18
                         }
 
@@ -472,10 +467,10 @@ Item {
                             y: 21
                             visible: Media.artist !== ""
                             text: Media.artist
-                            px: 11
+                            px: 12
                             color: Pal.muted
                             maxW: Math.max(40, mediaCol.width - 50 - 94)
-                            boxH: 16
+                            boxH: 18
                         }
 
                         Row {
@@ -550,7 +545,7 @@ Item {
                     width: Math.max(40, parent.width - 24)
                     spacing: 6
 
-                    Head { text: "WEATHER" }
+                    Head { text: "Weather" }
 
                     Item {
                         visible: p.weather !== null
@@ -578,14 +573,14 @@ Item {
                                 px: 12
                                 bold: true
                                 maxW: parent.width
-                                boxH: 16
+                                boxH: 18
                             }
                             CText {
                                 text: p.weather ? (p.weather.condition || "") : ""
-                                px: 11
+                                px: 12
                                 color: Pal.muted
                                 maxW: parent.width
-                                boxH: 16
+                                boxH: 18
                             }
                         }
 

@@ -31,13 +31,13 @@ Item {
             else if (f.field.kbdSlot !== f.idx && f.input.activeFocus) f.input.focus = false;
         }
     }
-    Rectangle { anchors.fill: parent; radius: height / 2; color: Pal.chip; border.width: 1; border.color: input.activeFocus ? Pal.accent : Pal.hair }
+    Rectangle { anchors.fill: parent; radius: height / 2; color: Pal.chip; }
     TextInput {
         id: input
         x: f.big ? 20 : 14; width: Math.max(20, parent.width - x - 14); height: parent.height
         verticalAlignment: TextInput.AlignVCenter
         color: Pal.text; selectionColor: Pal.accent; selectedTextColor: Pal.accentText
-        font.family: "Inter"; font.pixelSize: f.big ? 18 : 13
+        font.family: "Inter"; font.pixelSize: f.big ? 16 : 14
         clip: true; selectByMouse: true
         Keys.onEscapePressed: e => { f.releaseEntry(); e.accepted = true; f.escaped(); }
         Keys.onTabPressed: e => { f.tabbed(); e.accepted = true; }

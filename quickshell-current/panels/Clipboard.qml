@@ -14,7 +14,7 @@ Item {
     Rectangle {
         anchors.fill: parent; anchors.margins: 6; radius: 12
         color: da.containsDrag ? Pal.chipHover : "transparent"
-        border.width: da.containsDrag ? 1 : 0; border.color: Pal.accent
+        
     }
 
     Flickable {
@@ -34,11 +34,11 @@ Item {
             // ---- Clipboard history
             Item {
                 width: col.width; height: 18
-                Head { x: 8; text: Clip.items.length > 0 ? "CLIPBOARD  (" + Clip.items.length + ")" : "CLIPBOARD" }
+                Head { x: 8; text: Clip.items.length > 0 ? "Clipboard  (" + Clip.items.length + ")" : "Clipboard" }
                 CText {
                     visible: Clip.items.length > 0
                     x: col.width - width - 8
-                    text: "Clear"; px: 11; color: clearClipMa.containsMouse ? Pal.text : Pal.muted; boxH: 18
+                    text: "Clear"; px: 12; color: clearClipMa.containsMouse ? Pal.text : Pal.muted; boxH: 18
                     MouseArea {
                         id: clearClipMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -65,7 +65,7 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent; radius: 8
-                        color: clipRow.hot ? Pal.chipHover : (clipRow.index === 0 ? Pal.chip : "transparent")
+                        color: clipRow.hot ? Pal.chipHover : "transparent"
                         Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 110 } }
                     }
                     Icon {
@@ -110,11 +110,11 @@ Item {
             // ---- Pocket held files
             Item {
                 width: col.width; height: 18
-                Head { x: 8; text: Pocket.items.length > 0 ? "POCKET  (" + Pocket.items.length + ")" : "POCKET" }
+                Head { x: 8; text: Pocket.items.length > 0 ? "Pocket  (" + Pocket.items.length + ")" : "Pocket" }
                 CText {
                     visible: Pocket.items.length > 0
                     x: col.width - width - 8
-                    text: "Clear"; px: 11; color: clearPktMa.containsMouse ? Pal.text : Pal.muted; boxH: 18
+                    text: "Clear"; px: 12; color: clearPktMa.containsMouse ? Pal.text : Pal.muted; boxH: 18
                     MouseArea {
                         id: clearPktMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor

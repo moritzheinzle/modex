@@ -66,7 +66,7 @@ Column {
         Text { id: quote; x: 14; width: parent.width - x
             text: a.att !== null && a.att.kind === "selection" ? a.att.text.slice(0, 600) + (a.att.clipped ? " …" : "") : ""
             color: Pal.muted; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; lineHeight: 1.35; textFormat: Text.PlainText
-            font.family: "Inter"; font.pixelSize: 13; renderType: Text.NativeRendering }
+            font.family: "Inter"; font.pixelSize: 14; renderType: Text.NativeRendering }
     }
     // ---- the picked region
     Item {
@@ -86,7 +86,7 @@ Column {
         Repeater {
             model: AiInput.chips
             Rectangle { id: chip; required property var modelData; height: 30; width: t.width + 24; radius: height / 2
-                color: ma.containsMouse ? Pal.accent : Pal.chip; border.width: 1; border.color: Pal.cardBorder
+                color: ma.containsMouse ? Pal.accent : Pal.chip; 
                 CText { id: t; anchors.centerIn: parent; boxH: 20; bold: true; text: chip.modelData.label; color: ma.containsMouse ? Pal.accentText : Pal.text }
                 MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: AiInput.chip(chip.modelData.id) } }
         }

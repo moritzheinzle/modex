@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import "../core"
 import "../services"
-import "rim.js" as Rim
+import "../shared/rim.js" as Rim
 
 // The one light source of the assistant: the rim of the island and the thread share this clock and these colours.
 // The clock only runs while `speed` (set by the visible content) or a running request asks for it; at rest nothing ticks.

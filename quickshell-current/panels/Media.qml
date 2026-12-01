@@ -51,12 +51,7 @@ Item {
         return Math.max(0, Math.min(1, Media.position / Media.length));
     }
 
-    component Card: Rectangle {
-        radius: 14
-        color: Pal.card
-        border.width: 1
-        border.color: Pal.cardBorder
-    }
+    component Card: Item {}
 
     Flickable {
         id: fl
@@ -91,8 +86,8 @@ Item {
                         height: 46
                         radius: 13
                         color: Pal.chip
-                        border.width: 1
-                        border.color: Pal.hair
+                        
+                        
 
                         Icon { id: emptyMusicIc; anchors.centerIn: parent; size: 22; name: "music"; color: Pal.muted }
                         Item {
@@ -127,12 +122,12 @@ Item {
                         CText {
                             text: Media.reason || "Nothing is playing"
                             bold: true
-                            px: 13
+                            px: 14
                             maxW: parent.width
                         }
                         CText {
                             text: "Start a media player to control playback"
-                            px: 11
+                            px: 12
                             color: Pal.muted
                             maxW: parent.width
                         }
@@ -167,8 +162,8 @@ Item {
                             height: 56
                             radius: 11
                             color: Pal.chip
-                            border.width: 1
-                            border.color: Pal.hair
+                            
+                            
                             clip: true
 
                             Image {
@@ -229,9 +224,9 @@ Item {
                                 }
                                 CText {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    boxH: 14
-                                    text: Media.playing ? "PLAYING" : "PAUSED"
-                                    px: 10
+                                    boxH: 18
+                                    text: Media.playing ? "Playing" : "Paused"
+                                    px: 12
                                     bold: true
                                     color: Media.playing ? Pal.accent : Pal.muted
                                 }
@@ -255,7 +250,7 @@ Item {
                                 text: Media.artist !== "" ? Media.artist : "Unknown artist"
                                 px: 12
                                 color: Pal.muted
-                                boxH: 16
+                                boxH: 18
                             }
                         }
 
@@ -273,8 +268,8 @@ Item {
                                     anchors.fill: parent
                                     radius: 16
                                     color: prevMa.containsMouse ? Pal.chipHover : Pal.chip
-                                    border.width: 1
-                                    border.color: Pal.hair
+                                    
+                                    
                                 }
                                 Icon { anchors.centerIn: parent; size: 15; name: "prev"; color: Pal.text }
                                 MouseArea {
@@ -316,8 +311,8 @@ Item {
                                     anchors.fill: parent
                                     radius: 16
                                     color: nextMa.containsMouse ? Pal.chipHover : Pal.chip
-                                    border.width: 1
-                                    border.color: Pal.hair
+                                    
+                                    
                                 }
                                 Icon { anchors.centerIn: parent; size: 15; name: "next"; color: Pal.text }
                                 MouseArea {
@@ -401,15 +396,15 @@ Item {
                             height: 14
                             CText {
                                 x: 0
-                                boxH: 14
-                                px: 11
+                                boxH: 18
+                                px: 12
                                 color: Pal.muted
                                 text: p.fmtTime(p._scrubbing ? p._scrubFrac * Media.length : Media.position)
                             }
                             CText {
                                 x: parent.width - width
-                                boxH: 14
-                                px: 11
+                                boxH: 18
+                                px: 12
                                 color: Pal.muted
                                 text: p.fmtTime(Media.length)
                             }

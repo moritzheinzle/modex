@@ -70,7 +70,6 @@ Singleton {
         f.pinEdge(e, purpose);
         return purpose + "=open";
     }
-    function setEditing(on) { for (const f of fields) f.editing = on; }
     function describe() {
         const f = focusField(); if (!f) return "none||0";
         const st = f.userKind !== "" ? f.userKind : (AiService.attention ? "confirm" : f.sNoteWant ? "notification" : f.sEdge.want ? f.sEdge.kind : "idle");

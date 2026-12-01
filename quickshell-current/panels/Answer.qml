@@ -18,7 +18,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     onContentHeightChanged: if (AiService.busy && contentHeight > height) contentY = contentHeight - height
     Column {
-        id: col; x: 6; width: Math.max(40, a.width - 12); spacing: 8
+        id: col; x: 6; width: Math.max(40, a.width - 12); spacing: 14
 
         // Prompt header
         Item {
@@ -26,7 +26,7 @@ Flickable {
             width: col.width; height: Math.max(20, pq.implicitHeight)
             Text { id: pq; width: col.width - (pm.visible ? pm.width + 10 : 0); text: AiService.prompt; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                 color: Pal.text; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.DemiBold; textFormat: Text.PlainText; renderType: Text.NativeRendering }
-            CText { id: pm; visible: AiService.model !== ""; x: col.width - width; y: 0; text: AiService.model; px: 11; color: Pal.muted; maxW: 160 }
+            CText { id: pm; visible: AiService.model !== ""; x: col.width - width; y: 0; text: AiService.model; px: 12; color: Pal.muted; maxW: 160 }
         }
 
         // Tool pills
@@ -36,8 +36,8 @@ Flickable {
                 model: AiService.tools
                 Rectangle {
                     required property var modelData
-                    height: 22; width: Math.min(col.width, tl.width + 18); radius: 11; color: Pal.chip; border.width: 1; border.color: Pal.hair
-                    CText { id: tl; x: 9; y: 1; boxH: 20; text: (modelData.icon ? modelData.icon + " " : "") + (modelData.label || ""); px: 11; color: Pal.muted; maxW: Math.max(40, col.width - 18) }
+                    height: 22; width: Math.min(col.width, tl.width + 18); radius: 11; color: Pal.chip; 
+                    CText { id: tl; x: 9; y: 1; boxH: 20; text: (modelData.icon ? modelData.icon + " " : "") + (modelData.label || ""); px: 12; color: Pal.muted; maxW: Math.max(40, col.width - 18) }
                 }
             }
         }
@@ -48,19 +48,18 @@ Flickable {
             Item {
                 id: wi
                 required property var modelData
-                width: col.width; height: wc.implicitHeight + 18
+                width: col.width; height: wc.implicitHeight + 6
                 readonly property var d: modelData.data || ({})
                 readonly property string k: modelData.kind || ""
-                Rectangle { anchors.fill: parent; radius: 12; color: Pal.chip; border.width: 1; border.color: Pal.hair }
                 Column {
-                    id: wc; x: 12; y: 9; width: Math.max(40, parent.width - 24); spacing: 5
+                    id: wc; x: 0; y: 2; width: parent.width; spacing: 6
 
                     // Header line
                     Item {
                         width: wc.width; height: Math.max(20, hdrTitle.implicitHeight)
                         Row {
                             spacing: 6; width: wc.width
-                            CText { visible: wi.k === "card" && (wi.d.icon || "") !== ""; text: wi.d.icon || ""; px: 13; color: Pal.accent; maxW: 24 }
+                            CText { visible: wi.k === "card" && (wi.d.icon || "") !== ""; text: wi.d.icon || ""; px: 14; color: Pal.accent; maxW: 24 }
                             Text {
                                 id: hdrTitle
                                 width: wc.width - (wi.k === "card" && (wi.d.icon || "") !== "" ? 26 : 0) - (subPill.visible ? subPill.width + 8 : 0)
@@ -69,12 +68,13 @@ Flickable {
                                     : wi.k === "math" ? (wi.d.input || "Result")
                                     : wi.k === "system" ? "System"
                                     : wi.k === "files" ? ("Files" + (wi.d.count > 0 ? " (" + wi.d.count + (wi.d.truncated ? "+" : "") + ")" : ""))
+                                    : wi.k === "sources" ? "Sources"
                                     : (wi.d.title || wi.k)
-                                color: Pal.text; font.family: "Inter"; font.pixelSize: 13; font.weight: Font.DemiBold
+                                color: Pal.text; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.DemiBold
                                 wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; textFormat: Text.PlainText; renderType: Text.NativeRendering
                             }
                         }
-                        CText { id: subPill; visible: wi.k === "card" && (wi.d.subtitle || "") !== ""; x: wc.width - width; y: 0; text: wi.d.subtitle || ""; px: 11; color: Pal.muted; maxW: wc.width * 0.48 }
+                        CText { id: subPill; visible: wi.k === "card" && (wi.d.subtitle || "") !== ""; x: wc.width - width; y: 0; text: wi.d.subtitle || ""; px: 12; color: Pal.muted; maxW: wc.width * 0.48 }
                     }
 
                     // Weather body
@@ -100,7 +100,7 @@ Flickable {
                     // Math body
                     Item {
                         visible: wi.k === "math"; width: wc.width; height: 26
-                        CText { text: "= " + (wi.d.result || "") + (wi.d.numeric && wi.d.numeric !== wi.d.result ? "  (≈ " + wi.d.numeric + ")" : ""); px: 15; bold: true; maxW: wc.width - 30; boxH: 26 }
+                        CText { text: "= " + (wi.d.result || "") + (wi.d.numeric && wi.d.numeric !== wi.d.result ? "  (≈ " + wi.d.numeric + ")" : ""); px: 14; bold: true; maxW: wc.width - 30; boxH: 26 }
                         Item { x: wc.width - 24; y: 1; width: 24; height: 24
                             Icon { anchors.centerIn: parent; size: 14; name: "copy"; color: Pal.muted }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Pocket.copyText(wi.d.result || "") } }
@@ -112,7 +112,6 @@ Flickable {
                         px: 12; color: Pal.muted; maxW: wc.width }
 
                     // Card key-value items (WhatsApp, email, calendar, conversions, world clock)
-                    Rectangle { visible: wi.k === "card" && Array.isArray(wi.d.items) && wi.d.items.length > 0; width: wc.width; height: 1; color: Pal.hair }
                     Repeater {
                         model: wi.k === "card" ? (wi.d.items || []).slice(0, 12) : []
                         Item {
@@ -128,7 +127,7 @@ Flickable {
                                 y: 2
                                 width: Math.max(40, wc.width - x)
                                 text: ci.val
-                                color: Pal.text; font.family: "Inter"; font.pixelSize: 13
+                                color: Pal.text; font.family: "Inter"; font.pixelSize: 14
                                 wrapMode: Text.Wrap; textFormat: Text.PlainText; renderType: Text.NativeRendering
                             }
                         }
@@ -140,12 +139,12 @@ Flickable {
                         Item {
                             id: li; required property var modelData
                             width: wc.width; height: Math.max(22, lt.implicitHeight + 4)
-                            Icon { x: 0; y: 3; size: 15; name: li.modelData.done ? "check" : "chevron"; color: li.modelData.done ? Pal.good : Pal.muted }
+                            Icon { x: 0; y: 3; size: 15; name: li.modelData.done ? "check" : "circle"; color: li.modelData.done ? Pal.good : Pal.muted }
                             Text {
                                 id: lt; x: 22; y: 2; width: Math.max(40, wc.width - 22)
                                 text: (li.modelData.text || "") + (li.modelData.sub ? " — " + li.modelData.sub : "")
                                 color: li.modelData.done ? Pal.muted : Pal.text
-                                font.family: "Inter"; font.pixelSize: 13; font.strikeout: li.modelData.done === true
+                                font.family: "Inter"; font.pixelSize: 14; font.strikeout: li.modelData.done === true
                                 wrapMode: Text.Wrap; textFormat: Text.PlainText; renderType: Text.NativeRendering
                             }
                         }
@@ -159,8 +158,8 @@ Flickable {
                             width: wc.width; height: 26
                             Rectangle { anchors.fill: parent; radius: 6; color: Pal.chipHover; opacity: fm.containsMouse ? 1 : 0 }
                             Icon { x: 4; y: 5; size: 16; name: (fi.modelData.kind === "dir" || fi.modelData.kind === "folder") ? "folder" : "file"; color: Pal.muted }
-                            CText { x: 26; y: 3; boxH: 20; text: fi.modelData.name || ""; maxW: Math.max(40, wc.width * 0.48); px: 13 }
-                            CText { x: wc.width - width - 4; y: 3; boxH: 20; text: fi.modelData.dir || fi.modelData.path || ""; px: 11; color: Pal.muted; maxW: Math.max(40, wc.width * 0.42); elide: Text.ElideMiddle }
+                            CText { x: 26; y: 3; boxH: 20; text: fi.modelData.name || ""; maxW: Math.max(40, wc.width * 0.48); px: 14 }
+                            CText { x: wc.width - width - 4; y: 3; boxH: 20; text: fi.modelData.dir || fi.modelData.path || ""; px: 12; color: Pal.muted; maxW: Math.max(40, wc.width * 0.42); elide: Text.ElideMiddle }
                             MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; enabled: !!fi.modelData.path; cursorShape: Qt.PointingHandCursor; onClicked: AiService.openFile(fi.modelData.path) }
                         }
                     }
@@ -172,14 +171,14 @@ Flickable {
                             id: so; required property var modelData
                             width: wc.width; height: 26
                             Rectangle { anchors.fill: parent; radius: 6; color: Pal.chipHover; opacity: sm.containsMouse ? 1 : 0 }
-                            CText { x: 4; y: 3; boxH: 20; text: so.modelData.title || so.modelData.host || ""; maxW: Math.max(40, wc.width * 0.55); px: 13 }
-                            CText { x: wc.width - width - 4; y: 3; boxH: 20; text: so.modelData.host || ""; px: 11; color: Pal.muted; maxW: Math.max(40, wc.width * 0.4) }
+                            CText { x: 4; y: 3; boxH: 20; text: so.modelData.title || so.modelData.host || ""; maxW: Math.max(40, wc.width * 0.55); px: 14 }
+                            CText { x: wc.width - width - 4; y: 3; boxH: 20; text: so.modelData.host || ""; px: 12; color: Pal.muted; maxW: Math.max(40, wc.width * 0.4) }
                             MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: AiService.openUrl(so.modelData.url) }
                         }
                     }
 
                     // Card / List footer
-                    CText { visible: (wi.k === "card" || wi.k === "list") && (wi.d.footer || "") !== ""; text: wi.d.footer || ""; px: 11; color: Pal.muted; maxW: wc.width }
+                    CText { visible: (wi.k === "card" || wi.k === "list") && (wi.d.footer || "") !== ""; text: wi.d.footer || ""; px: 12; color: Pal.muted; maxW: wc.width }
                 }
             }
         }
@@ -191,7 +190,7 @@ Flickable {
         Text {
             visible: AiService.response !== ""
             width: col.width; text: AiService.response
-            wrapMode: Text.Wrap; color: Pal.text; font.pixelSize: 15; font.family: "Inter"; lineHeight: 1.25
+            wrapMode: Text.Wrap; color: Pal.text; font.pixelSize: 14; font.family: "Inter"; lineHeight: 1.25
             textFormat: Text.PlainText; renderType: Text.NativeRendering
         }
 
@@ -207,7 +206,7 @@ Flickable {
         Item {
             visible: AiService.error !== ""
             width: col.width; height: Math.max(24, errTx.implicitHeight)
-            Text { id: errTx; width: col.width - (retBtn.visible ? 64 : 0); text: AiService.error; color: Pal.bad; font.family: "Inter"; font.pixelSize: 13; wrapMode: Text.Wrap; textFormat: Text.PlainText; renderType: Text.NativeRendering }
+            Text { id: errTx; width: col.width - (retBtn.visible ? 64 : 0); text: AiService.error; color: Pal.bad; font.family: "Inter"; font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText; renderType: Text.NativeRendering }
             Item { id: retBtn; visible: !AiService.busy && AiService.lastPrompt !== ""; x: col.width - width; y: 0; width: 54; height: 24
                 Rectangle { anchors.fill: parent; radius: 12; color: Pal.chip }
                 CText { anchors.centerIn: parent; width: 54; hAlign: Text.AlignHCenter; maxW: 54; text: "Retry"; color: Pal.accent; px: 12; boxH: 24 }
@@ -222,7 +221,6 @@ Flickable {
             onCmdChanged: { armed = false; if (cmd !== "") armT.restart(); }
             Component.onCompleted: if (cmd !== "") armT.restart()
             Timer { id: armT; interval: 700; onTriggered: cc.armed = true }
-            Rectangle { anchors.fill: parent; radius: 12; color: Pal.chip; border.width: 1; border.color: Pal.warn }
             Column {
                 id: cb; x: 12; y: 10; width: Math.max(40, parent.width - 24); spacing: 6
                 CText { text: AiService.confirmTool ? "Allow this action?" : "Run this command?"; color: Pal.warn; bold: true }
@@ -241,7 +239,7 @@ Flickable {
                     }
                     Item {
                         width: 74; height: 30
-                        Rectangle { anchors.fill: parent; radius: 15; color: Pal.chip; border.width: 1; border.color: Pal.hair }
+                        Rectangle { anchors.fill: parent; radius: 15; color: Pal.chip; }
                         CText { anchors.centerIn: parent; width: 74; hAlign: Text.AlignHCenter; maxW: 74; boxH: 30; text: "Cancel" }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AiService.declineConfirm() }
                     }

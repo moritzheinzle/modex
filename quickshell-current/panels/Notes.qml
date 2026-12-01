@@ -153,11 +153,11 @@ Item {
         width: Math.max(40, p.width - 32)
         height: 20
 
-        Head { y: 1; text: p.openCount > 0 ? "TO-DO  (" + p.openCount + ")" : "TO-DO & NOTES" }
+        Head { y: 1; text: p.openCount > 0 ? "To-do  (" + p.openCount + ")" : "To-do and notes" }
         CText {
             visible: p.hasDone
             x: parent.width - width; y: 1; boxH: 18
-            text: "Clear done"; px: 11
+            text: "Clear done"; px: 12
             color: clrMa.containsMouse ? Pal.text : Pal.muted
             MouseArea {
                 id: clrMa; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true
@@ -192,7 +192,7 @@ Item {
             Rectangle {
                 anchors.fill: parent; radius: 17
                 color: parent.canAdd ? Pal.accent : (addBtnMa.containsMouse ? Pal.chipHover : Pal.chip)
-                border.width: 1; border.color: parent.canAdd ? Pal.accent : Pal.hair
+                
                 Behavior on color { enabled: Cfg.motion; ColorAnimation { duration: 120 } }
             }
             Icon {
@@ -241,8 +241,8 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent; radius: 8
-                        color: todoRow.hot ? Pal.chipHover : Pal.chip
-                        opacity: todoRow.hot ? 1 : 0.45
+                        color: todoRow.hot ? Pal.chipHover : "transparent"
+                        opacity: 1
                         Behavior on opacity { enabled: Cfg.motion; NumberAnimation { duration: 110 } }
                     }
 
@@ -250,9 +250,8 @@ Item {
                     Rectangle {
                         x: 8; y: Math.round((todoRow.height - 16) / 2)
                         width: 16; height: 16; radius: 5
-                        color: todoRow.done ? Pal.good : "transparent"
-                        border.width: 1.5
-                        border.color: todoRow.done ? Pal.good : Pal.muted
+                        color: todoRow.done ? Pal.good : Pal.chipHover
+
                         Icon {
                             anchors.centerIn: parent; size: 11; name: "check"
                             color: Pal.accentText
@@ -266,7 +265,7 @@ Item {
                         width: Math.max(40, todoRow.width - 32 - 32)
                         text: todoRow.modelData ? (todoRow.modelData.text || "") : ""
                         color: todoRow.done ? Pal.muted : Pal.text
-                        font.family: "Inter"; font.pixelSize: 13
+                        font.family: "Inter"; font.pixelSize: 14
                         font.strikeout: todoRow.done
                         wrapMode: Text.Wrap
                         textFormat: Text.PlainText
@@ -298,7 +297,7 @@ Item {
             }
 
             Item { width: 1; height: 8 }
-            Head { x: 8; text: p.notes.length > 0 ? "NOTES  (" + p.notes.length + ")" : "NOTES" }
+            Head { x: 8; text: p.notes.length > 0 ? "Notes  (" + p.notes.length + ")" : "Notes" }
 
             CText {
                 x: 8; visible: p.notes.length === 0
@@ -316,8 +315,8 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent; radius: 8
-                        color: Pal.chip; opacity: noteMa.containsMouse ? 1 : 0.55
-                        border.width: 1; border.color: Pal.hair
+                        color: Pal.chip; opacity: noteMa.containsMouse ? 1 : 0
+                        
                     }
                     Rectangle {
                         x: 10; y: Math.round((noteRow.height - 5) / 2)

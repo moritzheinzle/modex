@@ -10,7 +10,7 @@ THEMES="glass glass-light obsidian midnight paper sand wallpaper slate retro-blu
 BARS="islands island-only connected notch tabs frame strip hairline dock"
 PRESETS="liquid-islands liquid-frame liquid-light black-island black-dock paper-islands paper-frame sand-round slate-rectangle outline-minimal connected-glass wallpaper-dock hairline-zen"
 MODES="clean liquid"
-STATUS_STYLES="notches bezel hidden"
+RESTS="hidden minimal line"
 
 usage() {
     cat <<USAGE >&2
@@ -20,7 +20,7 @@ Usage: modex-ctl <command> [args]
   preset <id|cycle>     ids: $PRESETS
   bar <layout|cycle>     styles: $BARS   (alias: layout)
   mode <clean|liquid>   animation feel (Current shell)
-  status-style <notches|bezel|hidden>   top bar style (Current shell)
+  rest <hidden|minimal|line>   what shows at rest (Current shell)
   calendar | launcher | media | clipboard | notes | power | themes | settings | hub | dismiss
   osd <volume|brightness|mic|power|network|bluetooth|workspace|theme|focus> [0..1]
   brightness <up|down|0-100>   backlight (works without the shell and without brightnessctl)
@@ -192,10 +192,10 @@ case "$CMD" in
         in_list "$1" "$MODES" || die "unknown mode '$1' (known: $MODES)"
         ipc_call setMode "$1"
         ;;
-    status-style)
-        [ $# -ge 1 ] || die "status-style needs <notches|bezel|hidden>"
-        in_list "$1" "$STATUS_STYLES" || die "unknown status-style '$1' (known: $STATUS_STYLES)"
-        ipc_call setStatusStyle "$1"
+    rest)
+        [ $# -ge 1 ] || die "rest needs <hidden|minimal|line>"
+        in_list "$1" "$RESTS" || die "unknown rest '$1' (known: $RESTS)"
+        ipc_call setRest "$1"
         ;;
     calendar)  ipc_call toggleCalendar ;;
     launcher)  ipc_call toggleLauncher ;;

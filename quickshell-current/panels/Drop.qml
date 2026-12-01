@@ -12,20 +12,20 @@ Item {
     Rectangle {
         anchors.fill: parent; anchors.margins: 6; radius: 12
         color: da.containsDrag ? Pal.chipHover : "transparent"
-        border.width: da.containsDrag ? 1 : 0; border.color: Pal.accent
+        
     }
     Item {
         x: 16; y: 12; width: parent.width - 32; height: 18
-        Head { text: Pocket.items.length > 0 ? "POCKET  (" + Pocket.items.length + ")" : "POCKET" }
+        Head { text: Pocket.items.length > 0 ? "Pocket  (" + Pocket.items.length + ")" : "Pocket" }
         CText {
-            visible: Pocket.items.length > 0; x: parent.width - width; text: "Clear"; px: 11; color: Pal.muted; boxH: 18
+            visible: Pocket.items.length > 0; x: parent.width - width; text: "Clear"; px: 12; color: Pal.muted; boxH: 18
             MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: Pocket.clear() }
         }
     }
     Row {
         visible: Pocket.items.length === 0; x: 16; y: 42; spacing: 10
         Icon { y: 1; size: 18; name: "file"; color: da.containsDrag ? Pal.accent : Pal.muted }
-        CText { text: da.containsDrag ? "Release to hold files" : "Drop files here to hold them"; color: da.containsDrag ? Pal.text : Pal.muted; px: 13; maxW: Math.max(40, p.width - 64) }
+        CText { text: da.containsDrag ? "Release to hold files" : "Drop files here to hold them"; color: da.containsDrag ? Pal.text : Pal.muted; px: 14; maxW: Math.max(40, p.width - 64) }
     }
     Flickable {
         visible: Pocket.items.length > 0
