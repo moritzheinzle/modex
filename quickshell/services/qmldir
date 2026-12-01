@@ -7,3 +7,4 @@ singleton Shelf Shelf.qml
 singleton Focus Focus.qml
 singleton Clock Clock.qml
 singleton Connect Connect.qml
+singleton Clipboard Clipboard.qml

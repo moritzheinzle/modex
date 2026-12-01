@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 # Common friendly aliases -> .desktop / binary candidates
 APP_ALIASES: dict[str, tuple[str, ...]] = {
-    "browser": ("firefox", "chromium", "google-chrome", "brave", "zen-browser", "librewolf"),
+    "browser": ("vivaldi", "firefox", "chromium", "google-chrome", "brave", "zen-browser", "librewolf"),
     "chrome": ("google-chrome", "google-chrome-stable", "chromium"),
     "code": ("code", "code-oss", "codium"),
     "vscode": ("code", "code-oss", "codium"),
@@ -27,12 +27,24 @@ APP_ALIASES: dict[str, tuple[str, ...]] = {
     "calc": ("gnome-calculator", "qalculate-gtk", "kcalc"),
     "calculator": ("gnome-calculator", "qalculate-gtk", "kcalc"),
     "music": ("spotify", "rhythmbox", "elisa"),
-    "chat": ("discord", "vesktop", "telegram-desktop", "signal-desktop"),
-    "mail": ("thunderbird", "geary"),
+    "chat": ("whatsapp-for-linux", "wasistlos", "zapzap", "discord", "vesktop", "telegram-desktop", "signal-desktop"),
+    "whatsapp": ("whatsapp-for-linux", "wasistlos", "zapzap", "whatsapp-desktop", "whatsapp"),
+    "telegram": ("telegram-desktop", "org.telegram.desktop"),
+    "signal": ("signal-desktop", "org.signal.Signal"),
+    "mail": ("thunderbird", "geary", "evolution", "betterbird"),
+    "email": ("thunderbird", "geary", "evolution", "betterbird"),
+    "calendar": ("thunderbird", "gnome-calendar", "korganizer", "evolution"),
+    "notes": ("obsidian", "logseq", "joplin-desktop"),
+    "slack": ("slack",),
 }
 
 
-def run_cmd(cmd: list[str], timeout: float = 5.0, stdin_text: str | None = None) -> tuple[bool, str]:
+def run_cmd(
+    cmd: list[str],
+    timeout: float = 5.0,
+    stdin_text: str | None = None,
+    env: dict[str, str] | None = None,
+) -> tuple[bool, str]:
     try:
         res = subprocess.run(
             cmd,
@@ -41,6 +53,7 @@ def run_cmd(cmd: list[str], timeout: float = 5.0, stdin_text: str | None = None)
             text=True,
             timeout=timeout,
             stdin=None if stdin_text is not None else subprocess.DEVNULL,
+            env=env,
         )
         return res.returncode == 0, (res.stdout or res.stderr).strip()
     except Exception as exc:
@@ -82,7 +95,7 @@ def get_extended_context(
     ctx: dict[str, Any] = {
         "now": time.strftime("%Y-%m-%d %H:%M %a %Z", now),
         "output": get_focused_output_geometry(),
-        "input_backend": detect_input_backend() or "none",
+        "input_backend": detect_input_backend() or detect_keyboard_backend() or "none",
     }
 
     wins_raw = niri_json("windows")
@@ -143,6 +156,13 @@ def get_extended_context(
                 ]
                 if active:
                     ctx["timers"] = active[:5]
+        except Exception:
+            pass
+        try:
+            import comm_tools
+            cal = comm_tools.upcoming_calendar_context(state_dir)
+            if cal:
+                ctx["calendar"] = cal
         except Exception:
             pass
     ai_cfg = cfg.get("ai") if isinstance(cfg, dict) and isinstance(cfg.get("ai"), dict) else {}
@@ -240,26 +260,86 @@ def capture_screenshot(target: str = "screen", max_width: int = 1280, quality: i
 
 SETUP_HINT = (
     "No Wayland input backend available. Install ydotool (sudo pacman -S ydotool && "
-    "sudo systemctl enable --now ydotool) or dotool with /dev/uinput access "
-    "(sudo usermod -aG input $USER)."
+    "sudo usermod -aG input $USER && systemctl --user enable --now ydotool) "
+    "or dotool with /dev/uinput access (sudo setfacl -m u:$USER:rw /dev/uinput)."
 )
+
+YDOTOOL_PERM_HINT = (
+    "ydotool is installed but lacks /dev/uinput permission. "
+    "Fix: run `modex-ctl fix-ydotool` (prompts via polkit GUI) OR "
+    "`sudo setfacl -m u:$USER:rw /dev/uinput && systemctl --user restart ydotool` "
+    "(persistent: sudo usermod -aG input $USER and re-login, or re-login if already in the input group)."
+)
+
+YDOTOOL_DAEMON_HINT = (
+    "ydotool is installed and /dev/uinput is writable, but ydotoold socket is unavailable. "
+    "Fix: run `modex-ctl fix-ydotool` (or `systemctl --user reset-failed ydotool && systemctl --user restart ydotool`)."
+)
+
+_ydotool_autostart_attempted = False
+
+
+def _find_ydotool_socket() -> str | None:
+    """Return the first readable & writable ydotoold socket path, or None."""
+    uid = os.getuid()
+    socks = (
+        os.environ.get("YDOTOOL_SOCKET", ""),
+        f"/run/user/{uid}/.ydotool_socket",
+        "/tmp/.ydotool_socket",
+    )
+    for s in socks:
+        if s and os.access(s, os.R_OK | os.W_OK) and not os.path.isdir(s):
+            return s
+    return None
+
+
+def _ydotool_error_hint() -> str:
+    """Return a clear permission or setup hint when no input backend is usable."""
+    if shutil.which("ydotool") and not _find_ydotool_socket():
+        if not os.access("/dev/uinput", os.W_OK):
+            return YDOTOOL_PERM_HINT
+        return YDOTOOL_DAEMON_HINT
+    return SETUP_HINT
+
+
+def _run_ydotool(cmd: list[str]) -> tuple[bool, str]:
+    """Run a ydotool command, forwarding YDOTOOL_SOCKET if a reachable socket was found."""
+    sock = _find_ydotool_socket()
+    if sock:
+        env = os.environ.copy()
+        env["YDOTOOL_SOCKET"] = sock
+        try:
+            return run_cmd(cmd, env=env)
+        except TypeError as exc:
+            if "unexpected keyword argument 'env'" not in str(exc):
+                raise
+    return run_cmd(cmd)
 
 
 def detect_input_backend() -> str | None:
     """Return 'ydotool', 'dotool', or None depending on installed & usable backends."""
+    global _ydotool_autostart_attempted
     if shutil.which("ydotool"):
-        # Check if ydotoold socket is reachable
-        uid = os.getuid()
-        socks = (
-            os.environ.get("YDOTOOL_SOCKET", ""),
-            f"/run/user/{uid}/.ydotool_socket",
-            "/tmp/.ydotool_socket",
-        )
-        if any(s and Path(s).exists() for s in socks) or os.access("/dev/uinput", os.W_OK):
+        if _find_ydotool_socket():
             return "ydotool"
+        if os.access("/dev/uinput", os.W_OK):
+            if not _ydotool_autostart_attempted:
+                _ydotool_autostart_attempted = True
+                ok, _ = run_cmd(["systemctl", "--user", "start", "ydotool"], timeout=2.0)
+                if ok:
+                    time.sleep(0.25)
+            if _find_ydotool_socket():
+                return "ydotool"
     if shutil.which("dotool") and os.access("/dev/uinput", os.W_OK):
         return "dotool"
     return None
+
+
+def detect_keyboard_backend() -> str | None:
+    """Return 'wtype', 'ydotool', 'dotool', or None depending on usable keyboard backends."""
+    if shutil.which("wtype"):
+        return "wtype"
+    return detect_input_backend()
 
 
 def _clamp_coords(x: int, y: int) -> tuple[int, int, int, int]:
@@ -273,10 +353,10 @@ def _clamp_coords(x: int, y: int) -> tuple[int, int, int, int]:
 def mouse_move(x: int, y: int) -> dict[str, Any]:
     backend = detect_input_backend()
     if not backend:
-        return {"ok": False, "error": SETUP_HINT}
+        return {"ok": False, "error": _ydotool_error_hint()}
     cx, cy, w, h = _clamp_coords(x, y)
     if backend == "ydotool":
-        ok, out = run_cmd(["ydotool", "mousemove", "--absolute", "-x", str(cx), "-y", str(cy)])
+        ok, out = _run_ydotool(["ydotool", "mousemove", "--absolute", "-x", str(cx), "-y", str(cy)])
     else:
         ok, out = run_cmd(["dotool"], stdin_text=f"mouseto {cx / w:.4f} {cy / h:.4f}\n")
     return {"ok": ok, "x": cx, "y": cy, "backend": backend, **({} if ok else {"error": out[:200]})}
@@ -292,7 +372,7 @@ def mouse_click(x: int | None = None, y: int | None = None, button: str = "left"
                 pre_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
     backend = detect_input_backend()
     if not backend:
-        return {"ok": False, "error": SETUP_HINT}
+        return {"ok": False, "error": _ydotool_error_hint()}
     if button not in ("left", "right", "middle"):
         return {"ok": False, "error": "button must be left, right, or middle"}
 
@@ -308,7 +388,7 @@ def mouse_click(x: int | None = None, y: int | None = None, button: str = "left"
     if backend == "ydotool":
         # ydotool click codes: 0xC0=left, 0xC1=right, 0xC2=middle
         code = {"left": "0xC0", "right": "0xC1", "middle": "0xC2"}[button]
-        ok, out = run_cmd(["ydotool", "click", "--repeat", str(clicks), code])
+        ok, out = _run_ydotool(["ydotool", "click", "--repeat", str(clicks), code])
     else:
         script = f"click {button}\n" * clicks
         ok, out = run_cmd(["dotool"], stdin_text=script)
@@ -318,13 +398,13 @@ def mouse_click(x: int | None = None, y: int | None = None, button: str = "left"
 def mouse_scroll(dy: int, x: int | None = None, y: int | None = None) -> dict[str, Any]:
     backend = detect_input_backend()
     if not backend:
-        return {"ok": False, "error": SETUP_HINT}
+        return {"ok": False, "error": _ydotool_error_hint()}
     if x is not None and y is not None:
         mv = mouse_move(x, y)
         if not mv.get("ok"):
             return mv
     if backend == "ydotool":
-        ok, out = run_cmd(["ydotool", "mousemove", "-w", "--", "0", str(int(dy))])
+        ok, out = _run_ydotool(["ydotool", "mousemove", "-w", "--", "0", str(int(dy))])
     else:
         ok, out = run_cmd(["dotool"], stdin_text=f"wheel {int(dy)}\n")
     return {"ok": ok, "dy": int(dy), "backend": backend, **({} if ok else {"error": out[:200]})}
@@ -334,7 +414,7 @@ def mouse_drag(x1: int, y1: int, x2: int, y2: int, button: str = "left",
                pre_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
     backend = detect_input_backend()
     if not backend:
-        return {"ok": False, "error": SETUP_HINT}
+        return {"ok": False, "error": _ydotool_error_hint()}
     blocked = _blocked(pre_check)
     if blocked:
         return blocked
@@ -349,7 +429,7 @@ def mouse_drag(x1: int, y1: int, x2: int, y2: int, button: str = "left",
             ["ydotool", "mousemove", "--absolute", "-x", str(cx2), "-y", str(cy2)],
             ["ydotool", "click", up],
         ):
-            ok, out = run_cmd(cmd)
+            ok, out = _run_ydotool(cmd)
             if not ok:
                 return {"ok": False, "error": out[:200]}
         return {"ok": True, "from": [cx1, cy1], "to": [cx2, cy2], "backend": backend}
@@ -363,36 +443,99 @@ def mouse_drag(x1: int, y1: int, x2: int, y2: int, button: str = "left",
     return {"ok": ok, "from": [cx1, cy1], "to": [cx2, cy2], "backend": backend, **({} if ok else {"error": out[:200]})}
 
 
-def type_text(text: str, pre_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
-    if shutil.which("wtype") or detect_input_backend():
+def type_text(
+    text: str,
+    pre_check: Callable[[], str | None] | None = None,
+    *,
+    paste: bool = False,
+    press_enter: bool = False,
+) -> dict[str, Any]:
+    """Type or paste text into the focused non-terminal window, optionally pressing Enter."""
+    has_kbd = bool(detect_keyboard_backend())
+    if has_kbd:
         blocked = _blocked(pre_check)
         if blocked:
             return blocked
+
+    # Paste mode (clipboard + Ctrl+V): best for Unicode, German umlauts, emojis and multi-line messages
+    if paste and shutil.which("wl-copy") and has_kbd:
+        ok_cp, out_cp = run_cmd(["wl-copy", "--"], stdin_text=text)
+        if ok_cp:
+            res = press_keys("ctrl+v", pre_check=pre_check)
+            if res.get("ok") and press_enter:
+                time.sleep(0.06)
+                ent = press_keys("Return", pre_check=pre_check)
+                if not ent.get("ok"):
+                    return ent
+            if res.get("ok"):
+                return {"ok": True, "backend": f"wl-copy+{res.get('backend')}", "pasted": True, "enter": press_enter}
+            return res
+        # Fall through to direct typing if wl-copy failed
+        _ = out_cp
+
     if shutil.which("wtype"):
         ok, out = run_cmd(["wtype", "--", text])
-        return {"ok": ok, "backend": "wtype", **({} if ok else {"error": out[:200]})}
+        if ok and press_enter:
+            ok, out = run_cmd(["wtype", "-k", "Return"])
+        return {"ok": ok, "backend": "wtype", "enter": press_enter, **({} if ok else {"error": out[:200]})}
     backend = detect_input_backend()
     if not backend:
-        return {"ok": False, "error": SETUP_HINT}
+        return {"ok": False, "error": _ydotool_error_hint()}
     if backend == "ydotool":
-        ok, out = run_cmd(["ydotool", "type", "--", text])
+        ok, out = _run_ydotool(["ydotool", "type", "--", text])
     else:
         safe_line = text.replace("\n", " ")
         ok, out = run_cmd(["dotool"], stdin_text=f"type {safe_line}\n")
-    return {"ok": ok, "backend": backend, **({} if ok else {"error": out[:200]})}
+    if ok and press_enter:
+        ent = press_keys("Return", pre_check=pre_check)
+        if not ent.get("ok"):
+            return ent
+    return {"ok": ok, "backend": backend, "enter": press_enter, **({} if ok else {"error": out[:200]})}
+
+
+def _wtype_press_keys(parts: list[str]) -> tuple[bool, str]:
+    """Send a key combination via wtype (Wayland virtual-keyboard, no daemon required)."""
+    mod_map = {"ctrl": "ctrl", "control": "ctrl", "shift": "shift", "alt": "alt", "super": "logo", "meta": "logo"}
+    key_map = {
+        "enter": "Return", "return": "Return", "esc": "Escape", "escape": "Escape",
+        "tab": "Tab", "space": "space", "backspace": "BackSpace", "delete": "Delete",
+        "up": "Up", "down": "Down", "left": "Left", "right": "Right",
+        "home": "Home", "end": "End", "pageup": "Prior", "pagedown": "Next",
+    }
+    mods: list[str] = []
+    keys: list[str] = []
+    for p in parts:
+        if p in mod_map:
+            mods.append(mod_map[p])
+        else:
+            keys.append(key_map.get(p, p))
+    if not keys and not mods:
+        return False, "empty key combo"
+    cmd = ["wtype"]
+    for m in mods:
+        cmd += ["-M", m]
+    for k in keys:
+        cmd += ["-k", k]
+    for m in reversed(mods):
+        cmd += ["-m", m]
+    return run_cmd(cmd)
 
 
 def press_keys(combo: str, pre_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
     """Press a key combination like 'ctrl+c', 'alt+tab', 'Return', 'super+1'."""
-    backend = detect_input_backend()
-    if not backend:
-        return {"ok": False, "error": SETUP_HINT}
     parts = [p.strip().lower() for p in re.split(r"[+\s]+", combo) if p.strip()]
     if not parts:
         return {"ok": False, "error": "empty key combo"}
+    has_wtype = bool(shutil.which("wtype"))
+    backend = detect_input_backend()
+    if not has_wtype and not backend:
+        return {"ok": False, "error": _ydotool_error_hint()}
     blocked = _blocked(pre_check)
     if blocked:
         return blocked
+    if has_wtype and not backend:
+        ok, out = _wtype_press_keys(parts)
+        return {"ok": ok, "combo": combo, "backend": "wtype", **({} if ok else {"error": out[:200]})}
     if backend == "dotool":
         ok, out = run_cmd(["dotool"], stdin_text=f"key {'+'.join(parts)}\n")
         return {"ok": ok, "combo": combo, "backend": backend, **({} if ok else {"error": out[:200]})}
@@ -401,6 +544,7 @@ def press_keys(combo: str, pre_check: Callable[[], str | None] | None = None) ->
         "ctrl": "29", "control": "29", "shift": "42", "alt": "56", "super": "125", "meta": "125",
         "enter": "28", "return": "28", "esc": "1", "escape": "1", "tab": "15", "space": "57",
         "backspace": "14", "delete": "111", "up": "103", "down": "108", "left": "105", "right": "106",
+        "home": "102", "end": "107", "pageup": "104", "pagedown": "109",
         "a": "30", "b": "48", "c": "46", "d": "32", "e": "18", "f": "33", "g": "34", "h": "35",
         "i": "23", "j": "36", "k": "37", "l": "38", "m": "50", "n": "49", "o": "24", "p": "25",
         "q": "16", "r": "19", "s": "31", "t": "20", "u": "22", "v": "47", "w": "17", "x": "45",
@@ -414,5 +558,5 @@ def press_keys(combo: str, pre_check: Callable[[], str | None] | None = None) ->
             return {"ok": False, "error": f"unsupported key '{p}' for ydotool"}
         codes.append(c)
     args = [f"{c}:1" for c in codes] + [f"{c}:0" for c in reversed(codes)]
-    ok, out = run_cmd(["ydotool", "key", *args])
+    ok, out = _run_ydotool(["ydotool", "key", *args])
     return {"ok": ok, "combo": combo, "backend": backend, **({} if ok else {"error": out[:200]})}

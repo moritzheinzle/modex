@@ -14,6 +14,20 @@ Item {
     implicitHeight: Island.restH
     implicitWidth: Math.max(Theme.sp(Settings.islandWidth), mid.implicitWidth + 2 * side + Theme.sp(40))
 
+    property bool _watchingMedia: false
+    function syncWatch() {
+        const want = c.playing && Media.length > 0 && c.visible;
+        if (want === _watchingMedia) return;
+        _watchingMedia = want;
+        if (want) { Media.watchers++; Media.sample(); }
+        else Media.watchers = Math.max(0, Media.watchers - 1);
+    }
+    onPlayingChanged: syncWatch()
+    onVisibleChanged: syncWatch()
+    Connections { target: Media; function onLengthChanged() { c.syncWatch(); } }
+    Component.onCompleted: syncWatch()
+    Component.onDestruction: if (_watchingMedia) { _watchingMedia = false; Media.watchers = Math.max(0, Media.watchers - 1); }
+
     ModuleRow { id: mid; anchors.centerIn: parent; ids: Settings.center; screenObj: c.screenObj; compact: true; plain: true }
 
     Row {
@@ -24,6 +38,9 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 48; visible: status === Image.Ready }
             Icon { anchors.centerIn: parent; name: "music"; size: Theme.sp(12); color: Theme.muted; visible: Media.art === "" }
+            Rectangle { visible: c.playing && Media.length > 0; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                height: Math.max(2, Theme.sp(2)); color: Theme.alpha("#000000", 0.35)
+                Rectangle { height: parent.height; width: parent.width * Math.max(0, Math.min(1, Media.position / Math.max(1, Media.length))); color: Theme.accent } }
             HoverHandler { enabled: Settings.mediaHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) } }
         // assistant timers: a small progress ring and the live countdown (the end date drives it, so it cannot drift)
         Row { id: tmr; visible: AiService.runningTimers.length > 0; spacing: Theme.sp(5); anchors.verticalCenter: parent.verticalCenter
@@ -63,6 +80,10 @@ Item {
                             YAnimator { target: bar; from: 0; to: bars.height - Theme.sp(4); duration: 420 + index * 70; easing.type: Easing.InOutSine } } } } } }
         AiThread { visible: AiService.busy; maxLen: Theme.sp(28); readyLen: Theme.sp(28); lenMin: Theme.sp(28); lenMax: Theme.sp(28); amp: Theme.sp(5); pluckOn: false
             state: AiService.attention ? "confirm" : "thinking"; anchors.verticalCenter: parent.verticalCenter }
+        Label { id: aiStatus; visible: AiService.busy && AiService.status !== ""; text: AiService.status; color: Theme.muted
+            font.pixelSize: Theme.fsSmall; opacity: 0.85; elide: Text.ElideRight
+            width: Math.min(Math.ceil(aiStatusMetrics.advanceWidth), Theme.sp(88)); anchors.verticalCenter: parent.verticalCenter
+            TextMetrics { id: aiStatusMetrics; font: aiStatus.font; text: aiStatus.text } }
         Rectangle { visible: Shelf.items.length > 0; width: Math.max(Theme.sp(20), dc.implicitWidth + Theme.sp(10)); height: Theme.sp(20); radius: height / 2; color: Theme.chipHover
             anchors.verticalCenter: parent.verticalCenter
             Row { anchors.centerIn: parent; spacing: Theme.sp(3)

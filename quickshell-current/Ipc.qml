@@ -1,0 +1,73 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "core"
+import "services"
+
+// The same IPC target and command names as the islands shell, so every modex-ctl command reaches whichever runs.
+Item {
+    id: root
+    readonly property bool test: Quickshell.env("MODEX_TEST") === "1"
+    property var probe: null
+    IpcHandler {
+        target: "modex"
+        function setTheme(id: string): string { return Cfg.setTheme(id) ? ("theme=" + Cfg.themeId) : ("unknown theme: " + id); }
+        function cycleTheme(): string { Cfg.cycleTheme(); return "theme=" + Cfg.themeId; }
+        function setMode(mode: string): string {
+            if (mode !== "clean" && mode !== "liquid") return "unknown mode: " + mode;
+            Cfg.set("mode", mode);
+            return "mode=" + Cfg.mode;
+        }
+        function setStatusStyle(style: string): string {
+            if (style !== "notches" && style !== "bezel" && style !== "hidden") return "unknown statusStyle: " + style;
+            Cfg.set("statusStyle", style);
+            return "statusStyle=" + Cfg.statusStyle;
+        }
+        function setBarStyle(id: string): string { return "barStyle=current"; }
+        function cycleBarStyle(): string { return "barStyle=current"; }
+        function setLayout(id: string): string { return "barStyle=current"; }
+        function cycleLayout(): string { return "barStyle=current"; }
+        function setPreset(id: string): string { return "preset: not in Current"; }
+        function cyclePreset(): string { return "preset: not in Current"; }
+        function toggleCalendar(): string { return Cur.toggleEdge("time"); }
+        function toggleHub(): string { return Cur.toggleEdge("workspaces"); }
+        function toggleMedia(): string { return Cur.toggleEdge("media"); }
+        function toggleClipboard(): string { return Cur.toggleEdge("clipboard"); }
+        function toggleNotes(): string { return Cur.toggleEdge("notes"); }
+        function togglePower(): string { return Cur.toggleEdge("system"); }
+        function toggleThemes(): string { return Cur.toggleEdge("themes"); }
+        function toggleControlCenter(page: string): string { return Cur.toggleEdge("sound"); }
+        function toggleSettings(): string { return Cur.toggleUser("settings", ""); }
+        function toggleLauncher(): string { return Cur.toggleUser("ai", ""); }
+        function toggleSpotlight(): string { return Cur.toggleUser("ai", ""); }
+        function toggleAssistant(prompt: string): string { return Cur.toggleUser("ai", prompt, prompt !== ""); }
+        function openAssistant(prompt: string): string { return Cur.toggleUser("ai", prompt, prompt !== ""); }
+        function toggleFocus(): string { return "focus: not in Current"; }
+        function dismiss(): string { Cur.dismiss(); return "dismissed"; }
+        function showCustom(title: string, subtitle: string, icon: string, ms: int): string { Bus.notice(title, subtitle); return "shown"; }
+        function showOsd(kind: string, value: real): string {
+            const k = kind.toLowerCase(); const v = isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+            if (k === "volume" || k === "brightness" || k === "battery" || k === "power") Bus.gauge(k === "power" ? "battery" : k, v);
+            return "osd=" + k;
+        }
+        function islandState(): string { return Cur.describe(); }
+        function layoutState(): string { const f = Cur.focusField(); return f ? "line:" + Math.round(f.ow) + "x" + Math.round(f.oh) : "none"; }
+        function layoutCheck(): string { return "ok current"; }
+        // test only
+        function testNotify(summary: string, body: string): string { if (!root.test) return "test mode off"; Notifs.queue = Notifs.queue.concat([{ id: ++Notifs.seq, app: "Test", summary: summary, body: body, urgent: false, time: "10:30", actions: [{ id: "ok", text: "Open" }], secs: 5 }]); Bus.notification({}); return "queued=" + Notifs.queue.length; }
+        function testEvent(json: string): string { if (!root.test) return "test mode off"; AiService.handle(json); return "widgets=" + AiService.widgets.length; }
+        function testClearWidgets(): string { if (!root.test) return "test mode off"; AiService.widgets = []; AiService.timers = []; return "cleared"; }
+        function hoverEdge(edge: string): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.hotMove(e, f.length(e) / 2, 1, true); return "hover=" + edge; }
+        function leaveEdge(): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); if (f) for (let e = 0; e < 4; e++) f.hotLeave(e, true); return "left"; }
+        function dbg(): string { const f = Cur.focusField(); if (!f) return 'none'; return f.slots.map(a => [a.kind, a.edge, a.want, a.live, a.mapped, a.dep.toFixed(1), a.hw.toFixed(1), a.depthWant, JSON.stringify(a.rect)].join(',')).join(' | ') + ' pv=' + f.pV0 + ' W=' + f.ow; }
+        function dbg2(): string { const f = Cur.focusField(); if (!f) return 'none'; return ['flow', f.flowA, f.flowPh, 'sw', f.swA, f.swS, 'wave', f.waveA, f.waveS, 'g', f.ga0, f.ga1, f.ga2, f.ga3, f.gf3, 'slots', f.slots.map(a => a.dep + '/' + a.hw).join(','), 'vis', f.vis, 'pal', Pal.line, Pal.accent, 'wall', !!Pal.wall, 'edit', f.editing, 'tm', Clock.time].join(' '); }
+        function pose(edge: string, kind: string, frac: real, o: real, det: real, len: real, dep: real): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.pose(e, kind, f.length(e) * frac, o, det, len, dep); return "pose"; }
+        function bead(edge: string, frac: real): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.bead(e, f.length(e) * frac); return "bead"; }
+        function clearNotes(): string { if (!root.test) return "test mode off"; Notifs.clearQueue(); return "cleared"; }
+        function swaps(): string { return root.test ? JSON.stringify(Cur.swapMap) : "test mode off"; }
+        function perfStart(): string { return root.test ? Cur.recStart() : "test mode off"; }
+        function perfStop(): string { return root.test ? Cur.recStop() : "test mode off"; }
+        function spotFill(text: string): string { if (!root.test) return "test mode off"; return Cur.toggleUser("ai", text); }
+        function kbdState(): string { return root.test ? Cur.describe() : "test mode off"; }
+    }
+}

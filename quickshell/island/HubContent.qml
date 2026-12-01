@@ -61,7 +61,7 @@ Item {
                     Rectangle {
                         id: card
                         required property string modelData; required property int index
-                        readonly property bool wide: modelData === "shelf" || modelData === "widget" || modelData === "notifications" || modelData === "calendar"
+                        readonly property bool wide: modelData === "shelf" || modelData === "widget" || modelData === "notifications" || modelData === "calendar" || modelData === "events" || modelData === "clipboard"
                         Layout.columnSpan: wide ? 2 : 1
                         Layout.fillWidth: true
                         Layout.fillHeight: !wide
@@ -69,7 +69,8 @@ Item {
                         implicitHeight: ld.implicitHeight + (modelData === "widget" ? 0 : Theme.sp(20))
                         radius: Theme.radius * 0.8; color: modelData === "widget" ? "transparent" : Theme.chip
                         Loader { id: ld; x: modelData === "widget" ? 0 : Theme.sp(10); y: modelData === "widget" ? 0 : Theme.sp(10); width: parent.width - (modelData === "widget" ? 0 : Theme.sp(20))
-                            source: ({ calendar: "../panels/CalendarView.qml", media: "../panels/MediaView.qml", system: "../panels/SystemView.qml",
+                            source: ({ calendar: "../panels/CalendarView.qml", events: "../panels/EventsView.qml", clipboard: "../panels/ClipboardView.qml",
+                                       media: "../panels/MediaView.qml", system: "../panels/SystemView.qml",
                                        notifications: "../panels/NotifView.qml", shelf: "../panels/ShelfView.qml", widget: "../panels/PinnedWidget.qml" })[card.modelData] }
                         RiseIn { order: 4 + card.index }
                     }

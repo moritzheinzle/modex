@@ -23,12 +23,10 @@ PanelWindow {
     WlrLayershell.namespace: "modex-bar"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    mask: Region { item: bg }
+    mask: Region {}
     BackgroundEffect.blurRegion: Theme.blur && frame ? blurShape : null
     Region { id: blurShape; item: bg }
-    Item { id: bg; width: win.frame ? win.width : 0; height: win.frame ? Theme.bar : 0
-        Rectangle { visible: win.frame; anchors.fill: parent; color: Theme.surface } }
+    Item { id: bg; width: win.frame ? win.width : 0; height: win.frame ? Theme.bar : 0 }
     Rectangle { visible: win.strip; width: win.width; height: Theme.bar + Theme.sp(6)
         gradient: Gradient { GradientStop { position: 0; color: Theme.surface } GradientStop { position: 1; color: "transparent" } } }
-    Rectangle { visible: win.frame && Theme.rim.a > 0; y: Theme.bar - 1; width: win.width; height: 1; color: Theme.rim }
 }

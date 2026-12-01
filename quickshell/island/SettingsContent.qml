@@ -31,7 +31,7 @@ Item {
     function pgKeys() { for (const p of pages) if (p.id === pg) return p.keys; return []; }
 
     // ---- rail
-    Rectangle { id: rail; x: 0; y: 0; width: Theme.sp(196); height: parent.height; color: Theme.chip; topLeftRadius: Theme.corner(c.height); bottomLeftRadius: Theme.corner(c.height); opacity: 0.55 }
+    Rectangle { id: rail; x: 0; y: 0; width: Theme.sp(196); height: parent.height; color: Theme.chip; topLeftRadius: Island.attached ? 0 : Theme.corner(c.height); bottomLeftRadius: Theme.corner(c.height); opacity: 0.55 }
     ColumnLayout { x: Theme.s3; y: Theme.s4; width: rail.width - Theme.s3 * 2; height: parent.height - Theme.s4 * 2; spacing: Theme.s3
         Label { text: "Settings"; font.pixelSize: Theme.fsL; font.weight: Font.DemiBold; elide: Text.ElideNone }
         NavRail { Layout.fillWidth: true; items: c.pages; current: c.searching ? "" : c.pg; onPicked: id => { c.q = ""; search.text = ""; Island.settingsPage = id; flick.contentY = 0; } }
@@ -93,9 +93,9 @@ Item {
                         RowLayout { width: pagesCol.width - Theme.s4 * 3; Slider { Layout.fillWidth: true; from: -1; to: 6; step: 0.07; value: Settings.borderWidth; onMoved: x => Settings.set("borderWidth", Math.round(x)) }
                             Label { text: Settings.borderWidth < 0 ? "Auto" : Settings.borderWidth + " px"; Layout.preferredWidth: Theme.sp(52); horizontalAlignment: Text.AlignRight; elide: Text.ElideNone } } } }
                 Section { title: "Liquid glass"; desc: "Lens refraction at the rim, dispersion and how clear or frosted the glass looks. Liquid material only."; visible: c.m("glass refraction lens dispersion tint blur frosted clear")
-                    SettingRow { label: "Refraction"; desc: "Windows mode may crash the shell. Off is plain glass. Wallpaper bends the shell's own wallpaper at the rim. Windows takes one snapshot when an island opens, keeps it in memory only while open and falls back to wallpaper if the capture is refused."; stacked: true
+                    SettingRow { label: "Refraction"; desc: "Off is plain glass. Wallpaper bends the shell's own wallpaper at the rim."; stacked: true
                         resettable: Settings.refraction !== "wallpaper"; onReset: Settings.set("refraction", "wallpaper")
-                        Segmented { options: Settings.refractions.map(x => ({ id: x, label: x === "windows" ? "windows (experimental)" : x })); current: Settings.refraction; onPicked: id => Settings.set("refraction", id) } }
+                        Segmented { options: Settings.refractions.map(x => ({ id: x, label: x })); current: Settings.refraction; onPicked: id => Settings.set("refraction", id) } }
                     SettingRow { stacked: true; label: "Refraction strength"; desc: "How far the rim bends what is behind it."; resettable: Settings.refractStrength !== 0.6; onReset: Settings.set("refractStrength", 0.6)
                         RowLayout { width: pagesCol.width - Theme.s4 * 3; Slider { Layout.fillWidth: true; from: 0; to: 1; step: 0.05; value: Settings.refractStrength; onMoved: x => Settings.set("refractStrength", Math.round(x * 100) / 100) }
                             Label { text: Math.round(Settings.refractStrength * 100) + "%"; Layout.preferredWidth: Theme.sp(52); horizontalAlignment: Text.AlignRight; elide: Text.ElideNone } } }

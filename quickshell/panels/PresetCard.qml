@@ -33,7 +33,12 @@ Item {
         Pill { visible: c.p.layout === "notch"; x: 0; y: 0; width: 34; height: 12; rr: 0 }
         Pill { visible: c.p.layout === "notch"; x: 44; y: 0; width: 36; height: 12; rr: 0 }
         Pill { visible: c.p.layout === "notch"; x: 90; y: 0; width: 34; height: 12; rr: 0 }
-        Rectangle { visible: c.p.layout === "frame"; anchors.fill: parent; color: "transparent"; border.width: 4; border.color: c.c3[0] }
+        Item { visible: c.p.layout === "frame"; anchors.fill: parent
+            Rectangle { anchors.fill: parent; color: "transparent"; border.width: 4; border.color: c.fill }
+            Rectangle { width: parent.width; height: 11; color: c.fill }
+            Rectangle { x: 42; y: 8; width: 40; height: 10; bottomLeftRadius: 5; bottomRightRadius: 5; color: c.fill }
+            Rectangle { x: 4; y: 11; width: parent.width - 8; height: parent.height - 15; radius: 6; color: "transparent"; border.width: 1; border.color: c.c3[1]; opacity: 0.28 }
+        }
         Rectangle { visible: c.p.layout === "strip"; width: parent.width; height: 12; color: c.c3[0]; opacity: 0.6 }
         Rectangle { visible: c.p.layout === "hairline"; width: 30; height: 2; color: c.c3[2] }
         Pill { visible: c.p.dock || c.p.layout === "dock"; x: 30; y: parent.height - 22; width: 64; height: 14 }
