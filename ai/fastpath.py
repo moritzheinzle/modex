@@ -56,6 +56,13 @@ def _clean_label(s: str) -> str:
     return s.strip(" -:,.").strip()
 
 
+_ORDINALS = {word: i for i, words in enumerate((
+    "first 1st erste ersten erster erstes", "second 2nd zweite zweiten zweiter zweites", "third 3rd dritte dritten dritter drittes",
+    "fourth 4th vierte vierten vierter viertes", "fifth 5th fünfte fünften fünfter fünftes", "sixth 6th sechste sechsten sechster sechstes",
+    "seventh 7th siebte siebten siebter siebtes", "eighth 8th achte achten achter achtes", "ninth 9th neunte neunten neunter neuntes"), 1)
+    for word in words.split()}
+
+
 _MEDIA = {
     "play": "play", "pause": "pause", "play pause": "play-pause", "play/pause": "play-pause", "wiedergabe": "play-pause",
     "next track": "next", "next song": "next", "next": "next", "skip": "next",
@@ -74,6 +81,19 @@ _NOT_APP_WORDS = {
 _CALC_PREFIX = re.compile(r"^(?:rechne|berechne|rechnen|calc(?:ulate)?|compute|was ist|wieviel ist|wie viel ist|what is|what's|whats)\s+", re.I)
 _PLACE_STOP = {"today", "heute", "now", "jetzt", "tomorrow", "morgen", "currently", "gerade", "aktuell"}
 _ALLOWED_PLACE = re.compile(r"[A-Za-zÀ-ÿ0-9 ,.'-]{2,60}")
+# words that show the rest of a weather question is more than a place name: such questions go to a model
+_NOT_PLACE = frozenset("""today tomorrow tonight now currently weekend week next this later like and or should will would can do i we it is be the
+a rain jacket umbrella morning evening night noon monday tuesday wednesday thursday friday saturday sunday please
+heute morgen übermorgen uebermorgen gestern jetzt gerade aktuell abend nacht früh mittag nachmittag vormittag wochenende woche
+nächste nächsten naechste kommende kommenden diese diesem und oder soll sollte muss kann ich wir du mir mich es ob wenn weil wie was wann
+bitte denn eigentlich noch auch so regen regnet jacke schirm brauche brauchen wird werden ist montag dienstag mittwoch donnerstag freitag
+samstag sonntag draußen draussen dort hier""".split())
+
+
+def _clean_place(place: str) -> bool:
+    words = [w.strip(".,'-").lower() for w in place.split()]
+    return bool(_ALLOWED_PLACE.fullmatch(place)) and len(words) <= 4 and not _NOT_PLACE.intersection(words) \
+        and words[0] not in ("am", "an", "im", "in", "on", "at") and words[-1] not in ("am", "an", "im", "in", "on", "at")
 
 
 def _decimal_comma(expr: str) -> str:
@@ -114,6 +134,11 @@ def match(raw: str, vocab: dict[str, tuple[str, ...]], is_app: Callable[[str], b
     m = re.fullmatch(r"(?:(?:go|gehe|geh|wechsle|wechsel|switch)\s+(?:to|zu|auf|zum)\s+)?(?:workspace|ws|arbeitsbereich|arbeitsfläche|desktop)\s*(?:auf|to|nr\.?|nummer|number)?\s*(\d{1,2})", low_np)
     if m and 1 <= int(m.group(1)) <= 32:
         return Plan("focus_workspace", {"idx": int(m.group(1))}, _fixed("workspace", m.group(1)))
+    m = re.fullmatch(r"(?:(?:go|gehe|geh|wechsle|wechsel|switch|focus)\s+(?:to|zu|auf|zum|in)?\s*)?(?:(?:the|den|die|das|der)\s+)?"
+                     r"(\w+)\s+(?:workspace|arbeitsbereich|arbeitsfläche|desktop)", low_np)
+    if m and m.group(1) in _ORDINALS:
+        n = _ORDINALS[m.group(1)]
+        return Plan("focus_workspace", {"idx": n}, _fixed("workspace", str(n)))
     if low_np in ("overview", "niri overview", "übersicht", "uebersicht", "übersicht öffnen", "show overview"):
         return Plan("toggle_overview", {}, _fixed("overview"))
     if low_np in ("focus mode", "focus", "fokusmodus", "fokus modus", "fokus", "focus mode toggle"):
@@ -149,7 +174,7 @@ def match(raw: str, vocab: dict[str, tuple[str, ...]], is_app: Callable[[str], b
         place = re.sub(r"^(?:in|for|für|fuer|bei|von|at)\s+", "", place, flags=re.I)
         if place.lower() in _PLACE_STOP:
             place = ""
-        if not place or _ALLOWED_PLACE.fullmatch(place):
+        if not place or _clean_place(place):
             return Plan("get_weather", {"location": place} if place else {}, _weather_reply)
 
     if low_np in ("system", "system status", "systemstatus", "sysinfo", "battery", "akku", "batterie", "akkustand", "ram",

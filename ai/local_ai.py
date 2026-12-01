@@ -221,9 +221,9 @@ def system_prompt(lang: str, forced: bool) -> str:
         f"Now: {now:%A %Y-%m-%d %H:%M} ({now.tzname()}). User language: {'German' if lang == 'de' else 'English'}.",
         "Answer in the language of the user's message, in 1-3 short sentences, plain text without markdown.",
         "Answer yourself: greetings, small talk, basic general knowledge that does not change (capital cities, school science, "
-        "famous history), word definitions, short translations and short rewrites of text given in the message.",
+        "famous history), word definitions (\"what does ephemeral mean\", \"define serendipity\": always answer these yourself), short translations and short rewrites of text given in the message.",
         "When the user asks for an action your tools cover (theme, look, brightness, volume, mute, media playback, opening an app, "
-        "focusing a window or workspace, overview, timers and reminders, to-do list, unit conversion, time and date), call the tool. "
+        "focusing a window or workspace (\"third workspace\" is focus_workspace with idx 3), overview, timers and reminders, to-do list, unit conversion, time and date), call the tool. "
         "Call all needed tools at once through the tool interface, never as text. Only say something was done if the tool result has ok:true.",
     ]
     if forced:

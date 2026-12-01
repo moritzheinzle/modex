@@ -52,7 +52,7 @@ class Inspect(unittest.TestCase):
             emit.assert_not_called()
 
     def test_changes_ask_at_once(self):
-        for c in ("sudo pacman -Syu", "rm x", "ls; rm x", "pacman -S x", "systemctl restart x", "echo a > b", "git push", "mkdir x"):
+        for c in ("sudo pacman -Syu", "rm x", "ls; rm x", "pacman -S x", "systemctl restart x", "echo a > b", "git push", "chmod +x x"):
             with mock.patch.dict(ai._soft_refusals, {}, clear=True):
                 self.assertTrue(ai.tool_run_shell_command({"command": c, "reason": "x"}).get("_halt"), c)
 
