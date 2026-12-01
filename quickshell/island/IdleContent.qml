@@ -5,9 +5,9 @@ import "../components"
 import "../shared/ui"
 import "../bar"
 
-// Resting island: compact live activity on both sides; in the middle the clock (or whatever the user placed here), with the
-// glance (the most useful thing right now) beside it when there is no activity. Without a module in the middle it shows the
-// track title or the glance there. Both sides are equally wide, so the middle is exactly centred.
+// Resting island: compact live activity on both sides; in the middle the clock (or whatever the user placed here), exactly
+// centred (both sides are equally wide). Without activity the glance (the most useful thing right now) joins it, and the two
+// are centred as one group. Without a module in the middle it shows the track title or the glance there.
 Item {
     id: c
     property string scrName: ""
@@ -16,8 +16,9 @@ Item {
     property real maxW: 100000
     readonly property real side: Math.max(left.implicitWidth, right.implicitWidth)
     readonly property bool clockHovered: midHh.hovered && midIds.indexOf("clock") >= 0
-    // room for a glance on one side, mirrored on the other
-    readonly property real glanceRoom: Math.min(Theme.sp(230), (maxW - midW - Theme.sp(40)) / 2)
+    property real surfW: 100000          // the island's width right now, while it springs to implicitWidth
+    readonly property real glanceGap: Theme.sp(16)
+    readonly property real glanceRoom: Math.min(Theme.sp(230), maxW - midW - glanceGap - Theme.sp(40))
     readonly property bool beside: midIds.length > 0 && !Island.hasActivity && Glance.now_.kind !== "" && glanceRoom >= Theme.sp(60)
     implicitHeight: Island.restH
     // without side islands the clock has nowhere else to be
@@ -30,7 +31,13 @@ Item {
     // with no music, timer or running work in the middle's place, it shows the glance
     readonly property bool glancing: midIds.length === 0 && !titled && !AiService.busy && AiService.runningTimers.length === 0 && !Focus.running
     readonly property real midW: titled ? trk.width : glancing ? glance.implicitWidth : mid.implicitWidth
-    implicitWidth: Math.max(Theme.sp(Settings.islandWidth * 0.75), midW + 2 * side + Theme.sp(40))
+    // what the glance adds to the group; "grown" is how much of it the island has room for in this frame
+    readonly property real extra: beside && side2.implicitWidth > 0 ? glanceGap + side2.width : 0
+    property real extraEased: extra
+    Behavior on extraEased { enabled: Theme.motion; NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic } }
+    // with activity the side rows need the room at once, so the clock does not travel through them
+    readonly property real grown: Island.hasActivity ? 0 : Math.max(0, Math.min(extraEased, surfW - midW - Theme.sp(40)))
+    implicitWidth: Math.max(Theme.sp(Settings.islandWidth * 0.75), midW + 2 * side + extra + Theme.sp(40))
 
     property bool _watchingMedia: false
     function syncWatch() {
@@ -46,12 +53,16 @@ Item {
     Component.onCompleted: syncWatch()
     Component.onDestruction: if (_watchingMedia) { _watchingMedia = false; Media.watchers = Math.max(0, Media.watchers - 1); }
 
-    ModuleRow { id: mid; anchors.centerIn: parent; ids: c.midIds; screenObj: c.screenObj; compact: true; plain: true
+    ModuleRow { id: mid; anchors.centerIn: parent; anchors.horizontalCenterOffset: -c.grown / 2; ids: c.midIds; screenObj: c.screenObj; compact: true; plain: true
         HoverHandler { id: midHh } }
     Label { id: trk; visible: c.titled; anchors.centerIn: parent; text: Media.title; font.weight: Font.Medium; elide: Text.ElideRight
         width: Math.min(Theme.sp(150), Math.ceil(trkM.advanceWidth) + 1)
         TextMetrics { id: trkM; font: trk.font; text: trk.text } }
     GlanceView { id: glance; visible: c.glancing; anchors.centerIn: parent; width: implicitWidth }
+    // fades in only once it lies wholly inside the island, so no frame shows it cut off
+    GlanceView { id: side2; visible: c.beside && opacity > 0; width: Math.max(0, Math.min(implicitWidth, c.glanceRoom))
+        x: mid.x + mid.width + c.glanceGap; anchors.verticalCenter: parent.verticalCenter
+        opacity: c.extra > 0 ? Math.max(0, Math.min(1, (c.grown - c.extra) / Theme.sp(16) + 1)) : 0 }
     Row {
         id: left
         anchors.left: parent.left; anchors.leftMargin: Theme.sp(10); anchors.verticalCenter: parent.verticalCenter
@@ -83,7 +94,6 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: Theme.sp(10); anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.sp(7)
         layoutDirection: Qt.RightToLeft
-        GlanceView { visible: c.beside; width: Math.min(implicitWidth, c.glanceRoom); anchors.verticalCenter: parent.verticalCenter }
         Item { id: bars; visible: c.playing; width: Theme.sp(18); height: Theme.sp(16); anchors.verticalCenter: parent.verticalCenter
             // The equaliser only moves for a few seconds after the track or play state changes and while the pointer is on it.
             // A permanently running animation keeps the render thread at 60 fps for as long as music plays.

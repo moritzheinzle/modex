@@ -247,7 +247,7 @@ PanelWindow {
         Behavior on rimAmt { enabled: Theme.motion; NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
         Binding { target: isC.surf; property: "rimSpeed"; value: win.curItem && win.curItem.rimSpeedWant !== undefined ? win.curItem.rimSpeedWant : 0 }
 
-        Slot { id: sIdle; st: win.st; sw: isC.surf.width; names: ["idle", "activity", "split"]; sourceComponent: Component { IdleContent { scrName: win.name; screenObj: win.scr; maxW: win.cMax } } }
+        Slot { id: sIdle; st: win.st; sw: isC.surf.width; names: ["idle", "activity", "split"]; sourceComponent: Component { IdleContent { scrName: win.name; screenObj: win.scr; maxW: win.cMax; surfW: isC.surf.width } } }
         Slot { id: sOsd; st: win.st; sw: isC.surf.width; names: ["osd"]; sourceComponent: Component { OsdContent {} } }
         Slot { id: sNotif; preload: true; st: win.st; sw: isC.surf.width; names: ["notification"]; sourceComponent: Component { NotifContent {} } }
         Slot { id: sMedia; st: win.st; sw: isC.surf.width; names: ["media"]; sourceComponent: Component { MediaContent {} } }

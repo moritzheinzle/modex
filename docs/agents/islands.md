@@ -55,9 +55,9 @@ both shells (`tests/test_shared.py`).
   anything else the hub.
 - `Sys` reads CPU, memory and temperature slowly for the bar; `scripts/modex-stats` (reads /proc only) runs just while
   the stats panel is open.
-- Resting centre: activities, else `core/Glance.qml` beside the clock (event within the hour, weather under 90 min old,
-  to-do with `due` today, notifications, a timed-out screenshot/download offer; `centerRest`: `glance` or `line`, shown
-  as "Clock only").
+- Resting centre: activities, else `core/Glance.qml` beside the clock, both centred as one group (event within the hour,
+  weather under 90 min old, to-do with `due` today, notifications, a timed-out screenshot/download offer; `centerRest`:
+  `glance` or `line`, shown as "Clock only").
 - `Settings.migrate` moves old layouts once per `shell.json` version (2: clock and stats left; 3: clock back to the
   centre, title off the left island); unknown keys are kept.
 
