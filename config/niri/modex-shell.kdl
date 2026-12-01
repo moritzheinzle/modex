@@ -5,6 +5,9 @@
 //   Mod+Shift+C    calendar         Mod+S          settings
 //   Mod+Shift+T    cycle theme      Mod+Backspace  dismiss any overlay
 //   Mod+Shift+S    switch between the islands shell and Current (modex-ctl shell toggle)
+//   Mod+Alt+V      clipboard        Mod+Alt+M      media
+//   Mod+Ctrl+N     notes            Mod+Alt+P      power
+//   Mod+Alt+T      themes           Mod+Alt+Comma  settings
 // Never bind bare Escape: niri would take it away from every application.
 //
 
@@ -18,5 +21,11 @@ binds {
     Mod+S hotkey-overlay-title="Modex: Settings" { spawn "/home/mo/modex/scripts/modex-ctl" "settings"; }
     Mod+Shift+T hotkey-overlay-title="Modex: Cycle theme" { spawn "/home/mo/modex/scripts/modex-ctl" "theme" "cycle"; }
     Mod+Shift+S hotkey-overlay-title="Modex: Switch shell" { spawn "/home/mo/modex/scripts/modex-ctl" "shell" "toggle"; }
+    Mod+Alt+V hotkey-overlay-title="Modex: Clipboard" { spawn "/home/mo/modex/scripts/modex-ctl" "clipboard"; }
+    Mod+Alt+M hotkey-overlay-title="Modex: Media" { spawn "/home/mo/modex/scripts/modex-ctl" "media"; }
+    Mod+Ctrl+N hotkey-overlay-title="Modex: Notes" { spawn "/home/mo/modex/scripts/modex-ctl" "notes"; }
+    Mod+Alt+P hotkey-overlay-title="Modex: Power" { spawn "/home/mo/modex/scripts/modex-ctl" "power"; }
+    Mod+Alt+T hotkey-overlay-title="Modex: Themes" { spawn "/home/mo/modex/scripts/modex-ctl" "themes"; }
+    Mod+Alt+Comma hotkey-overlay-title="Modex: Settings" { spawn "/home/mo/modex/scripts/modex-ctl" "settings"; }
     Mod+Backspace hotkey-overlay-title="Modex: Dismiss" { spawn "/home/mo/modex/scripts/modex-ctl" "dismiss"; }
 }

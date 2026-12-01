@@ -31,6 +31,7 @@ Singleton {
     readonly property var densities: ["compact", "normal", "roomy"]
     readonly property var builtinPresets: [
         { id: "liquid-islands", name: "Liquid Islands", layout: "islands", theme: "glass", material: "liquid", shape: "pill", density: "normal", dock: false, status: "rings" },
+        { id: "liquid-frame", name: "Liquid Frame", layout: "frame", theme: "glass", material: "liquid", shape: "round", density: "normal", dock: false, status: "rings" },
         { id: "liquid-light", name: "Liquid Light", layout: "islands", theme: "glass-light", material: "liquid", shape: "pill", density: "normal", dock: false },
         { id: "black-island", name: "Black Island", layout: "island-only", theme: "midnight", material: "black", shape: "pill", density: "normal", dock: false },
         { id: "black-dock", name: "Black Dock", layout: "dock", theme: "midnight", material: "black", shape: "round", density: "normal", dock: true },
@@ -51,20 +52,20 @@ Singleton {
     readonly property var eventKeys: ["volume", "brightness", "mic", "power", "network", "bluetooth", "workspace", "theme", "focus", "notifications"]
     readonly property var eventNames: ({ volume: "Volume and mute", brightness: "Brightness", mic: "Microphone mute", power: "Charging and low battery",
         network: "Wi-Fi", bluetooth: "Bluetooth", workspace: "Workspace change", theme: "Theme change", focus: "Focus timer", notifications: "Notifications" })
-    readonly property var allHub: ["calendar", "media", "system", "notifications", "shelf", "ask", "widget"]
+    readonly property var allHub: ["calendar", "events", "clipboard", "media", "system", "notifications", "shelf", "ask", "widget"]
     readonly property var moduleNames: ({
         workspaces: "Workspaces", title: "Window title", clock: "Clock", media: "Media", volume: "Volume",
         brightness: "Brightness", network: "Network", bluetooth: "Bluetooth", battery: "Battery", cpu: "CPU",
         ram: "Memory", disk: "Disk", temp: "Temperature", tray: "Tray", notifications: "Notifications", focus: "Focus timer", ai: "AI status"
     })
-    readonly property var hubNames: ({ calendar: "Calendar", media: "Media", system: "System", notifications: "Notifications", shelf: "Drop shelf", ask: "Ask", widget: "Pinned widget" })
+    readonly property var hubNames: ({ calendar: "Calendar", events: "Events & To-do", clipboard: "Clipboard", media: "Media", system: "System", notifications: "Notifications", shelf: "Drop shelf", ask: "Ask", widget: "Pinned widget" })
 
     readonly property var defaults: ({
         theme: "glass", layout: "islands", material: "liquid", shape: "pill", density: "normal", dock: false, dockAutohide: false, dockPinned: [], userPresets: [], borderWidth: -1, motionStyle: "liquid", topGap: 10, islandWidth: 150, islandScale: 1, spring: 1, notifSeconds: 5, accent: "", scale: 1, radius: -1, animation: 1,
         clock24: true, showSeconds: false,
         left: ["workspaces", "title"], center: ["clock"],
         right: ["tray", "volume", "network", "battery", "notifications"],
-        hub: ["ask", "calendar", "notifications", "system", "media", "shelf"],
+        hub: ["calendar", "events", "clipboard", "notifications", "system", "media", "shelf", "ask"],
         refraction: "wallpaper", refractStrength: 0.6, dispersion: 0.35, glassTint: 0.5, blurLook: 0.35,
         statusStyle: "rings", spotlightMerge: true, mediaHover: true, splitOn: true, splitKinds: ["music", "timer", "focus", "ai", "charging", "files"], hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
         barOpacity: 1, wallpaper: "", ai: { perMinute: 10, perDay: 200 }, osd: true, focusMinutes: 25

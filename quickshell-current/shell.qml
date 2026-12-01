@@ -26,6 +26,7 @@ ShellRoot {
             Surface { visible: !root.fullTest; scr: sc.modelData; field: fld; slot: fld.sUser; idx: 1 }
             Surface { visible: !root.fullTest; scr: sc.modelData; field: fld; slot: fld.sNote; idx: 2 }
             Surface { visible: !root.fullTest; scr: sc.modelData; field: fld; slot: fld.sDrop; idx: 3 }
+            StatusBar { scr: sc.modelData; field: fld }
             Reserve { scr: sc.modelData; edge: 0 }
             Reserve { scr: sc.modelData; edge: 1 }
             Reserve { scr: sc.modelData; edge: 2 }

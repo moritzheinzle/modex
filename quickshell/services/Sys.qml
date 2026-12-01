@@ -64,9 +64,9 @@ Singleton {
     readonly property bool hasBattery: bat !== null && bat.ready && bat.isPresent && bat.isLaptopBattery
     readonly property int batteryPct: hasBattery ? Math.round(bat.percentage * 100) : 0
     readonly property bool charging: hasBattery && (bat.state === UPowerDeviceState.Charging || bat.state === UPowerDeviceState.FullyCharged)
-    readonly property real batteryRaw: hasBattery ? (charging ? bat.timeToFull : bat.timeToEmpty) : 0
+    readonly property real batteryRaw: hasBattery ? ((charging ? bat.timeToFull : bat.timeToEmpty) || 0) : 0
     readonly property real batterySecs: batteryRaw > 0 && batteryRaw < 172800 ? batteryRaw : 0   // estimates over two days are noise
-    readonly property real batteryWatts: hasBattery ? bat.changeRate : 0
+    readonly property real batteryWatts: hasBattery ? (bat.changeRate || 0) : 0
 
     // --- audio
     readonly property var sink: Pipewire.defaultAudioSink

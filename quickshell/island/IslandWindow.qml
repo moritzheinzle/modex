@@ -20,11 +20,13 @@ PanelWindow {
     readonly property real topY: Island.topY
     readonly property real rowH: Island.restH
     readonly property bool sidesOn: Island.sidesShown
+    readonly property bool frame: Island.frame
     readonly property bool conn: Settings.layout === "connected"
     readonly property bool hair: Settings.layout === "hairline"
-    readonly property bool plateSides: Settings.layout !== "frame" && Settings.layout !== "strip"
+    readonly property bool plateSides: !frame && Settings.layout !== "strip"
+    readonly property bool cRest: st === "idle" || st === "activity"
     readonly property real padS: Theme.sp(10)
-    readonly property real maxIslandH: scr.height - topY - Theme.glassMargin - Theme.sp(8)
+    readonly property real maxIslandH: scr.height - (frame ? Theme.bar + Island.frameW : topY) - Theme.glassMargin - Theme.sp(8)
     property bool dock: false
 
     anchors { top: true; left: true; right: true }
@@ -38,9 +40,9 @@ PanelWindow {
     // ---- buffer: small while all islands are small, big while one is large; never resized mid-morph
     readonly property real compactLimit: Theme.sp(84)
     readonly property real compactH: topY + compactLimit + Theme.glassMargin
-    readonly property real tallNeed: Math.min(scr.height, Math.max(isL.th, isC.th, isR.th) + topY + Theme.glassMargin * 2)
-    readonly property bool needTall: Math.max(isL.th, isC.th, isR.th) > compactLimit
-    readonly property bool settledSmall: Math.max(isL.surf.height, isC.surf.height, isR.surf.height) <= compactLimit + 1
+    readonly property real tallNeed: Math.min(scr.height, Math.max(isL.ty + isL.th, isC.ty + isC.th, isR.ty + isR.th) + Theme.glassMargin * 2)
+    readonly property bool needTall: Math.max(isL.ty + isL.th, isC.ty + isC.th, isR.ty + isR.th) > topY + compactLimit
+    readonly property bool settledSmall: Math.max(isL.surf.y + isL.surf.height, isC.surf.y + isC.surf.height, isR.surf.y + isR.surf.height) <= topY + compactLimit + 1
     property real bufH: compactH
     onTallNeedChanged: if (needTall) bufH = Math.max(bufH, Math.min(scr.height, Math.ceil(tallNeed / 80) * 80))
     onNeedTallChanged: { if (needTall) bufH = Math.max(bufH, Math.min(scr.height, Math.ceil(tallNeed / 80) * 80)); else if (settledSmall) bufH = compactH; }
@@ -58,7 +60,7 @@ PanelWindow {
     BackgroundEffect.blurRegion: Theme.blur ? blurReg : null
     Region { id: blurReg
         Region { item: isL.plate && isL.tw > 1 ? isL.surf : null; radius: isL.surf.blurRadius }
-        Region { item: isC.surf; radius: isC.surf.blurRadius }
+        Region { item: isC.plate && isC.tw > 1 ? isC.surf : null; radius: isC.surf.blurRadius }
         Region { item: isR.plate && isR.tw > 1 ? isR.surf : null; radius: isR.surf.blurRadius } }
 
     // ---- centre content size
@@ -78,7 +80,7 @@ PanelWindow {
     readonly property var wL: sidesOn ? padded(rowL.widths, padS) : [0, 0, 0, 0, 0]
     readonly property var wR: sidesOn ? padded(rowR.widths, padR) : [0, 0, 0, 0, 0]
     readonly property real gapX: conn ? 0 : Theme.sp(8)
-    readonly property real marginX: (Island.islandLike) ? Theme.islandSide : 0
+    readonly property real marginX: Island.islandLike ? Theme.islandSide : (frame ? Island.frameW : 0)
     readonly property var base: ({ W: width, m: marginX, gap: gapX, connected: conn, L: wL, R: wR, C: cWant, cmin: Theme.sp(112), expand: "", ew: 0, lockL: -1, lockR: -1 })
     readonly property var restLay: Island.layoutFor(base)
     readonly property var lay: Island.layoutFor(Object.assign({}, base, { expand: openSide, ew: detW,
@@ -95,8 +97,13 @@ PanelWindow {
         edge: "left"; backdrop: bd; ty: win.topY; gate: win.gate
         tx: win.lay.lx; tw: win.sidesOn ? win.lay.lw : 0
         th: Math.min(win.maxIslandH, win.openSide === "left" ? win.rowH + win.padS + win.detH + win.padS : (win.hair && !revealL ? Theme.sp(5) : win.rowH))
-        plate: win.plateSides || win.openSide === "left"
-        flatTL: Island.attached; flatTR: Island.attached && (win.conn || win.hair || Settings.layout === "notch"); flatBL: Island.attached; flatBR: win.conn
+        readonly property bool emerged: win.frame && surf.height > Theme.bar + 1
+        plate: win.plateSides || win.openSide === "left" || emerged
+        cutTop: win.frame ? Theme.bar : 0
+        flatTL: Island.attached; flatTR: Island.attached && (win.conn || win.hair || Settings.layout === "notch" || win.frame); flatBL: Island.attached; flatBR: win.conn
+        attachTL: win.frame ? false : flatTL
+        attachTR: win.frame ? emerged : flatTR
+        tint: Theme.surface
         dim: win.dimSides && win.openSide !== "left" ? 0.97 : 1
         visible: win.sidesOn
         readonly property bool revealL: hovered || win.openSide === "left"
@@ -108,8 +115,13 @@ PanelWindow {
         edge: "right"; backdrop: bd; ty: win.topY; gate: win.gate
         tx: win.lay.rx; tw: win.sidesOn ? win.lay.rw : 0
         th: Math.min(win.maxIslandH, win.openSide === "right" ? win.rowH + win.padS + win.detH + win.padS : (win.hair && !revealR ? Theme.sp(5) : win.rowH))
-        plate: win.plateSides || win.openSide === "right"
-        flatTL: Island.attached && (win.conn || win.hair || Settings.layout === "notch"); flatTR: Island.attached; flatBR: Island.attached; flatBL: win.conn
+        readonly property bool emerged: win.frame && surf.height > Theme.bar + 1
+        plate: win.plateSides || win.openSide === "right" || emerged
+        cutTop: win.frame ? Theme.bar : 0
+        flatTL: Island.attached && (win.conn || win.hair || Settings.layout === "notch" || win.frame); flatTR: Island.attached; flatBR: Island.attached; flatBL: win.conn
+        attachTL: win.frame ? emerged : flatTL
+        attachTR: win.frame ? false : flatTR
+        tint: Theme.surface
         dim: win.dimSides && win.openSide !== "right" ? 0.97 : 1
         visible: win.sidesOn
         readonly property bool revealR: hovered || win.openSide === "right"
@@ -150,11 +162,14 @@ PanelWindow {
 
     MorphIsland {
         id: isC
-        edge: "centre"; backdrop: bd; ty: win.topY; gate: win.gate
+        edge: "centre"; backdrop: bd; ty: win.frame && !win.cRest ? Theme.bar : win.topY; gate: win.gate
         tx: win.lay.cx; tw: win.lay.cw; th: win.cHWant
+        plate: !win.frame || !win.cRest
         flatTL: Island.attached; flatTR: Island.attached
+        attachTL: win.frame ? !win.cRest : flatTL
+        attachTR: win.frame ? !win.cRest : flatTR
         // at rest the only hover feedback is a faint brightening (and the glass glow that follows the pointer)
-        tint: win.restHover ? Qt.tint(Theme.surface, "#1CFFFFFF") : (win.st === "idle" || win.st === "activity" || win.st === "osd" ? Theme.surface : Theme.panel)
+        tint: win.frame ? Theme.surface : (win.restHover ? Qt.tint(Theme.surface, "#1CFFFFFF") : (win.cRest || win.st === "osd" ? Theme.surface : Theme.panel))
         // the coloured rim belongs to the assistant states; each content says how bright and how fast (see Light.qml)
         rimAmt: win.curItem && win.curItem.rimAmtWant !== undefined ? win.curItem.rimAmtWant : 0
         Behavior on rimAmt { enabled: Theme.motion; NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
@@ -212,4 +227,24 @@ PanelWindow {
     // the pointer is over the island that hosts the open detail: keep it; leaving starts the 250 ms close timer.
     // (Hovering the OTHER side island does not keep a detail open, so it can never get stuck.)
     onOverOpenChanged: { if (overOpen) { Ui.overScreen = name; Ui.keep(); } else if (Ui.overScreen === name) { Ui.overScreen = ""; if (openSide !== "") Ui.leave(); } }
+
+    // report live emerging spans to FrameEdges so the inner frame rim/shadow parts seamlessly
+    readonly property string frameSpanKeyL: win.frame ? (Math.round(isL.surf.x) + "|" + Math.round(isL.surf.width) + "|" + Math.round(isL.surf.height)) : ""
+    readonly property string frameSpanKeyC: win.frame ? (Math.round(isC.surf.x) + "|" + Math.round(isC.surf.width) + "|" + Math.round(isC.surf.height) + "|" + (win.cRest ? 0 : 1)) : ""
+    readonly property string frameSpanKeyR: win.frame ? (Math.round(isR.surf.x) + "|" + Math.round(isR.surf.width) + "|" + Math.round(isR.surf.height)) : ""
+    onFrameSpanKeyLChanged: {
+        if (!win.frame) { Island.setFrameSpan(name, "l", 0, 0, 0, 0); return; }
+        const amt = Math.max(0, Math.min(1, (isL.surf.height - Theme.bar) / 14));
+        Island.setFrameSpan(name, "l", isL.surf.x, isL.surf.x + isL.surf.width, amt, isL.surf.y + isL.surf.height);
+    }
+    onFrameSpanKeyCChanged: {
+        if (!win.frame || win.cRest) { Island.setFrameSpan(name, "c", 0, 0, 0, 0); return; }
+        const amt = Math.max(0, Math.min(1, isC.surf.height / 14));
+        Island.setFrameSpan(name, "c", isC.surf.x, isC.surf.x + isC.surf.width, amt, isC.surf.filletPx);
+    }
+    onFrameSpanKeyRChanged: {
+        if (!win.frame) { Island.setFrameSpan(name, "r", 0, 0, 0, 0); return; }
+        const amt = Math.max(0, Math.min(1, (isR.surf.height - Theme.bar) / 14));
+        Island.setFrameSpan(name, "r", isR.surf.x, isR.surf.x + isR.surf.width, amt, isR.surf.y + isR.surf.height);
+    }
 }

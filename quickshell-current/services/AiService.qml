@@ -73,7 +73,7 @@ Singleton {
                 date: str(x.date, 10), highC: num(x.highC, -90, 70, 0), lowC: num(x.lowC, -90, 70, 0), condition: str(x.condition, 40), icon: icon(x.icon), rainPct: num(x.rainPct, 0, 100, 0) })) : [];
             return { kind: kind, data: { location: str(d.location, 60), tempC: num(d.tempC, -90, 70, 0), feelsLikeC: num(d.feelsLikeC, -90, 70, num(d.tempC, -90, 70, 0)),
                 humidityPct: num(d.humidityPct, 0, 100, 0), windKmh: num(d.windKmh, 0, 500, 0), condition: str(d.condition, 40), icon: icon(d.icon),
-                highC: num(d.highC, -90, 70, num(d.tempC, -90, 70, 0)), lowC: num(d.lowC, -90, 70, num(d.tempC, -90, 70, 0)), forecast: f } };
+                highC: num(d.highC, -90, 70, num(d.tempC, -90, 70, 0)), lowC: num(d.lowC, -90, 70, num(d.tempC, -90, 70, 0)), assumed: d.assumed === true, forecast: f } };
         }
         case "timer": {
             if (d.status === "list" || Array.isArray(d.timers)) {
@@ -85,11 +85,13 @@ Singleton {
         }
         case "list": {
             const items = Array.isArray(d.items) ? d.items.slice(0, 30).filter(x => x && typeof x === "object").map(x => ({ text: str(x.text, 160), sub: str(x.sub, 120), done: x.done === true })) : [];
-            return { kind: kind, data: { title: str(d.title, 60), items: items } };
+            return { kind: kind, data: { title: str(d.title, 80), icon: str(d.icon, 8), footer: str(d.footer, 80), items: items } };
         }
         case "files": {
-            const items = Array.isArray(d.items) ? d.items.slice(0, 30).filter(x => x && typeof x === "object" && okPath(x.path)).map(x => ({ name: str(x.name, 120) || baseName(x.path), path: x.path, kind: str(x.kind, 16) })) : [];
-            return { kind: kind, data: { items: items } };
+            const raw = Array.isArray(d.files) ? d.files : (Array.isArray(d.items) ? d.items : []);
+            const items = raw.slice(0, 30).filter(x => x && typeof x === "object" && okPath(x.path)).map(x => ({
+                name: str(x.name, 120) || baseName(x.path), path: x.path, dir: str(x.dir, 240), kind: str(x.kind, 16) }));
+            return { kind: kind, data: { query: str(d.query, 80), count: num(d.count, 0, 10000, items.length), truncated: d.truncated === true, items: items } };
         }
         case "math": {
             const num_ = d.numeric === null || d.numeric === undefined ? "" : str(String(d.numeric), 60);
@@ -104,8 +106,8 @@ Singleton {
                 hasBattery: hasBat, batteryPct: hasBat ? num(d.batteryPct, 0, 100, 0) : 0, batteryStatus: str(d.batteryStatus, 24) } };
         }
         case "card": {
-            const items = Array.isArray(d.items) ? d.items.slice(0, 12).filter(x => x && typeof x === "object").map(x => ({ label: str(x.label, 40), value: str(String(x.value === undefined ? "" : x.value), 80) })) : [];
-            return { kind: kind, data: { title: str(d.title, 60), subtitle: str(d.subtitle, 80), icon: str(d.icon, 4), items: items, footer: str(d.footer, 80) } };
+            const items = Array.isArray(d.items) ? d.items.slice(0, 12).filter(x => x && typeof x === "object").map(x => ({ label: str(x.label, 80), value: str(String(x.value === undefined ? "" : x.value), 200) })) : [];
+            return { kind: kind, data: { title: str(d.title, 120), subtitle: str(d.subtitle, 160), icon: str(d.icon, 8), items: items, footer: str(d.footer, 160) } };
         }
         }
         return null;
@@ -179,7 +181,7 @@ Singleton {
         const h = history[i]; if (!h || busy) return;
         prompt = h.prompt; response = h.response; widgets = h.widgets; tools = h.tools; model = h.model; error = h.error; confirmCmd = "";
     }
-    function newChat() { cancel(); prompt = ""; response = ""; error = ""; tools = []; widgets = []; confirmCmd = ""; runOutput = ""; nextFresh = true; }
+    function newChat() { cancel(); prompt = ""; response = ""; error = ""; status = ""; pendingDelta = ""; model = ""; tools = []; widgets = []; confirmCmd = ""; confirmReason = ""; confirmId = ""; runOutput = ""; nextFresh = true; }
     // how the assistant is started: the venv python when it exists (fast), else uv
     property bool hasVenv: false
     Process { running: !root.test; command: ["test", "-x", Cfg.aiDir + "/.venv/bin/python"]; onExited: code => root.hasVenv = code === 0 }

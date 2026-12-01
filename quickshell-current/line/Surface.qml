@@ -37,34 +37,61 @@ PanelWindow {
         default: return Qt.rect(field.ow - B0 - fd, c - fl / 2, fd, fl);
         }
     }
+    property bool warming: true
+    Timer { interval: 1000; running: true; onTriggered: w.warming = false }
+    property bool revealed: false
     readonly property real o: Math.max(0, Math.min(1, slot.o))
-    readonly property real show: Cfg.motion ? Math.max(0, Math.min(1, (o - 0.55) / 0.4)) : (slot.want ? 1 : 0)
+    onOChanged: if (slot.want && o >= 0.95) revealed = true
+    Connections {
+        target: w.slot
+        function onWantChanged() { if (!w.slot.want) w.revealed = false; }
+    }
+    readonly property real show: Cfg.motion
+        ? (slot.want && revealed ? 1 : Math.max(0, Math.min(1, (o - 0.55) / 0.4)))
+        : (slot.want ? 1 : 0)
 
-    Connections { target: w.contentItem.Window.window; ignoreUnknownSignals: true; function onFrameSwapped() { Cur.tick('surf' + w.idx); } }
+    Connections { target: w.contentItem ? w.contentItem.Window.window : null; ignoreUnknownSignals: true; function onFrameSwapped() { Cur.tick('surf' + w.idx); } }
     mask: Region { item: inputArea }
-    LineFx { anchors.fill: parent; field: w.field; selfIdx: w.idx; origin: Qt.point(slot.rect.x, slot.rect.y) }   // always created: the shader compiles once at start, not at the first open
-    // input only on the panel face while it is shown (a zero-size item is an empty region)
-    Item { id: inputArea; visible: false; x: hit.x; y: hit.y; width: slot.want && w.show > 0.5 ? hit.width : 0; height: slot.want && w.show > 0.5 ? hit.height : 0 }
-    Item { id: hit
-        x: w.face.x - slot.rect.x; y: w.face.y - slot.rect.y; width: w.face.width; height: w.face.height }
-    HoverHandler { id: hv; target: hit; enabled: slot.want; onHoveredChanged: w.field.panelHover(hovered, w.idx) }
-
-    // warm-up: compile the panels this surface can host while the shell is idle, so the first open does not hitch
-    readonly property var kinds: idx === 0 ? ["workspaces", "sound", "time", "apps"] : idx === 1 ? ["ai", "settings"] : idx === 2 ? ["note"] : ["drop"]
-    property var warm: []
-    Timer { interval: 1500 + 400 * w.idx; running: true
-        onTriggered: { const l = []; for (const k of w.kinds) l.push(Qt.createComponent(Qt.resolvedUrl("../panels/" + Cfg.panelFile(k)), Component.Asynchronous)); w.warm = l; } }
+    LineFx { anchors.fill: parent; visible: slot.mapped || w.warming; field: w.field; selfIdx: w.idx; origin: Qt.point(slot.rect.x, slot.rect.y) }   // always created: the shader compiles once at start, not at the first open
     // content: clipped to the bump as it grows, anchored to the screen edge, so it is revealed out of the line
     readonly property real vis: Math.max(0, Math.min(slot.dep, fd))
     // content follows the curved outline: inset from the rounded bottom corners, and carried inward while the body floats free
     readonly property real hhE: Math.min(fd * 0.5, slot.floating ? 1e4 : 130)
     readonly property real inset: 10 + 0.15 * hhE
     readonly property real floatOff: Math.max(0, Math.min(1, slot.detach)) * 9
+    // input only on the visible panel face while it is shown (a zero-size item is an empty region)
+    Item {
+        id: hit
+        x: (w.face.x - slot.rect.x) + (slot.edge === 3 ? w.floatOff : slot.edge === 1 ? -w.floatOff : 0)
+        y: (w.face.y - slot.rect.y) + (slot.edge === 0 ? w.floatOff : slot.edge === 2 ? -w.floatOff : 0)
+        width: w.face.width
+        height: w.face.height
+        HoverHandler {
+            id: hv
+            enabled: slot.want
+            onHoveredChanged: w.field.panelHover(hovered, w.idx)
+            onEnabledChanged: if (!enabled) w.field.panelHover(false, w.idx)
+        }
+    }
+    Item {
+        id: inputArea
+        visible: false
+        x: w.horiz ? hit.x : (slot.edge === 3 ? hit.x : hit.x + hit.width - w.vis)
+        y: !w.horiz ? hit.y : (slot.edge === 0 ? hit.y : hit.y + hit.height - w.vis)
+        width: slot.want && w.show > 0.5 ? (w.horiz ? hit.width : w.vis) : 0
+        height: slot.want && w.show > 0.5 ? (w.horiz ? w.vis : hit.height) : 0
+    }
+
+    // warm-up: compile the panels this surface can host while the shell is idle, so the first open does not hitch
+    readonly property var kinds: idx === 0 ? ["workspaces", "sound", "time", "apps"] : idx === 1 ? ["ai", "settings"] : idx === 2 ? ["note"] : ["drop"]
+    property var warm: []
+    Timer { interval: 1500 + 400 * w.idx; running: true
+        onTriggered: { const l = []; for (const k of w.kinds) l.push(Qt.createComponent(Qt.resolvedUrl("../panels/" + Cfg.panelFile(k)), Component.Asynchronous)); w.warm = l; } }
     Item {
         id: holder
         readonly property bool hz: w.horiz
-        x: (hz ? hit.x + w.inset : (slot.edge === 3 ? hit.x : hit.x + hit.width - w.vis + w.inset)) + (slot.edge === 3 ? w.floatOff : slot.edge === 1 ? -w.floatOff : 0)
-        y: (hz ? (slot.edge === 0 ? hit.y : hit.y + hit.height - w.vis + w.inset) : hit.y + w.inset) + (slot.edge === 0 ? w.floatOff : slot.edge === 2 ? -w.floatOff : 0)
+        x: hz ? hit.x + w.inset : (slot.edge === 3 ? hit.x : hit.x + hit.width - w.vis + w.inset)
+        y: hz ? (slot.edge === 0 ? hit.y : hit.y + hit.height - w.vis + w.inset) : hit.y + w.inset
         width: hz ? hit.width - 2 * w.inset : Math.max(0, w.vis - w.inset)
         height: hz ? Math.max(0, w.vis - w.inset) : hit.height - 2 * w.inset
         clip: true

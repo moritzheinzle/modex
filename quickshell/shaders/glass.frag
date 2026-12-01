@@ -39,14 +39,15 @@ layout(std140, binding = 0) uniform buf {
     float topClamp;   // never sample the backdrop above this screen y (resting island)
     float enforce;    // 1: raise tint so text keeps 4.5:1
     float rimPlain;   // 1: plain accent line instead of the colour gradient
-    vec2 attach;      // 1: the left / right top corner is flat on the screen edge: join it with a concave meniscus
+    vec4 attach;      // x: top-left, y: top-right, z: bottom-left, w: bottom-right concave meniscus into edge/frame
     float filletK;    // meniscus blend size in px
+    float cutTop;     // local y above which the frame already draws the surface (0 = off)
 } u;
 layout(binding = 1) uniform sampler2D backdrop;
 layout(binding = 2) uniform sampler2D capture;
 
 // Rounded box with superellipse corners (curvature continuous into the straight sides), plus a liquid meniscus that joins
-// a corner lying on the screen edge: a smooth union with the edge slab, tangent to the edge and to the (near vertical) side.
+// a corner lying on the screen edge or inner frame: a smooth union with the edge slab, tangent to the edge and to the side.
 float sdBoxSE(vec2 p, vec2 b, vec4 rr) {
     float r = p.x < 0.0 ? (p.y < 0.0 ? rr.x : rr.w) : (p.y < 0.0 ? rr.y : rr.z);
     r = min(r, min(b.x, b.y));
@@ -57,12 +58,20 @@ float sdBoxSE(vec2 p, vec2 b, vec4 rr) {
 }
 float sdBox(vec2 p, vec2 b, vec4 rr) {
     float d = sdBoxSE(p, b, rr);
+    float k = u.filletK;
+    float ex = k * 0.9;
     if (u.attach.x + u.attach.y > 0.5) {
-        float k = u.filletK;
-        float ex = k * 0.9;
         float x0 = -b.x - u.attach.x * ex, x1 = b.x + u.attach.y * ex;
         vec2 hs = vec2((x1 - x0) * 0.5, 200.0);
-        vec2 qq = abs(p - vec2((x0 + x1) * 0.5, -b.y - 200.0)) - hs;
+        vec2 qq = abs(p - vec2((x0 + x1) * 0.5, -b.y + u.cutTop - 200.0)) - hs;
+        float dp = length(max(qq, vec2(0.0))) + min(max(qq.x, qq.y), 0.0);
+        float h = max(k - abs(d - dp), 0.0) / k;
+        d = min(d, dp) - h * h * k * 0.25;
+    }
+    if (u.attach.z + u.attach.w > 0.5) {
+        float x0 = -b.x - u.attach.z * ex, x1 = b.x + u.attach.w * ex;
+        vec2 hs = vec2((x1 - x0) * 0.5, 200.0);
+        vec2 qq = abs(p - vec2((x0 + x1) * 0.5, b.y + 200.0)) - hs;
         float dp = length(max(qq, vec2(0.0))) + min(max(qq.x, qq.y), 0.0);
         float h = max(k - abs(d - dp), 0.0) / k;
         d = min(d, dp) - h * h * k * 0.25;
@@ -233,5 +242,10 @@ void main() {
         float ra = clamp((core * 0.92 + glowIn + glowOut) * u.rimAmt, 0.0, 1.0);
         col = over(vec4(rc * ra, ra), col);
     }
-    fragColor = col * u.qt_Opacity;
+    float clipY = 1.0;
+    if (u.attach.x + u.attach.y > 0.5 || u.cutTop > 0.5)
+        clipY *= smoothstep(-b.y + u.cutTop - 0.5, -b.y + u.cutTop + 0.5, p.y);
+    if (u.attach.z + u.attach.w > 0.5)
+        clipY *= 1.0 - smoothstep(b.y - 0.5, b.y + 0.5, p.y);
+    fragColor = col * clipY * u.qt_Opacity;
 }

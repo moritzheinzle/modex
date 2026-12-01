@@ -24,10 +24,10 @@ Singleton {
             const id = ++root.seq;
             const m = root.live; m[id] = n; root.live = m;
             n.closed.connect(() => { const l = root.live; delete l[id]; root.live = l; root.queue = root.queue.filter(t => t.id !== id); });
-            const acts = n.actions.map(a => ({ id: a.identifier, text: a.text })).filter(a => a.id !== "default");
+            const acts = (n.actions || []).map(a => ({ id: a.identifier, text: a.text || a.identifier || "Open" })).filter(a => a.id !== "default");
             const item = { id: id, app: n.appName || "", summary: String(n.summary || "").slice(0, 160), body: String(n.body || "").slice(0, 500),
                            urgent: n.urgency === NotificationUrgency.Critical, time: Qt.formatTime(new Date(), "HH:mm"), actions: acts.slice(0, 3),
-                           secs: Math.max(Cfg.notifSeconds, n.expireTimeout > 0 ? n.expireTimeout / 1000 : 0) };
+                           secs: Math.max(Cfg.notifSeconds, n.expireTimeout > 0 ? Math.min(60, n.expireTimeout / 1000) : 0) };
             root.history = [item].concat(root.history).slice(0, 30);
             root.unread++;
             if (!root.dnd || item.urgent) {

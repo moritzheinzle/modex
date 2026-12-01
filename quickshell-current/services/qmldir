@@ -9,3 +9,5 @@ singleton Notifs Notifs.qml
 singleton Pocket Pocket.qml
 singleton Clock Clock.qml
 singleton AiService AiService.qml
+singleton Clip Clip.qml
+singleton SysStats SysStats.qml

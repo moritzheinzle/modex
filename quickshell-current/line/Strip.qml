@@ -2,9 +2,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../core"
-import "../services"
 
-// One edge strip of an output: draws the line and owns the thin hot zone (input only there). Windows stay clickable.
+// One edge strip of an output: draws the continuous frame line and stays 100% click-through at rest.
+// Input is accepted only on the inner drag handle while `field.editing` is active.
 PanelWindow {
     id: w
     required property var scr
@@ -32,43 +32,74 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     readonly property point origin: edge === 0 ? Qt.point(0, 0) : edge === 2 ? Qt.point(0, field.oh - tk) : edge === 3 ? Qt.point(0, tk) : Qt.point(field.ow - tk, tk)
-    Connections { target: w.contentItem.Window.window; ignoreUnknownSignals: true; function onFrameSwapped() { Cur.tick('strip' + w.edge); } }
-    mask: Region { item: hot }
+    Connections { target: w.contentItem ? w.contentItem.Window.window : null; ignoreUnknownSignals: true; function onFrameSwapped() { Cur.tick('strip' + w.edge); } }
+
+    Region { id: emptyMask }
+    Region {
+        id: editMask
+        Region { item: editHandle }
+    }
+    Region {
+        id: dropMask
+        Region { item: dropTrack }
+    }
+    mask: w.field.editing ? editMask : (!w.field.clean ? dropMask : emptyMask)
+
     LineFx { anchors.fill: parent; field: w.field; origin: w.origin }
 
+    // liquid mode only: slim 10 px track directly on the border so the liquid drop glides with the cursor without touching windows
     Item {
-        id: hot
-        readonly property real hz: w.field.editing ? 28 : field.hot
-        x: w.horiz ? field.corner : (w.edge === 3 ? 0 : w.width - hz)
+        id: dropTrack
+        readonly property real hz: Math.max(10, Cfg.thickness + 2)
+        visible: !w.field.editing && !w.field.clean
+        x: w.horiz ? 0 : (w.edge === 3 ? 0 : w.width - hz)
         y: !w.horiz ? 0 : (w.edge === 0 ? 0 : w.height - hz)
-        width: w.horiz ? w.width - 2 * field.corner : hz
-        height: w.horiz ? hz : w.height
+        width: w.horiz ? Math.max(0, w.width) : hz
+        height: w.horiz ? hz : Math.max(0, w.height)
         HoverHandler {
-            id: hh
-            onHoveredChanged: if (!hovered) w.field.hotLeave(w.edge)
+            id: dropHv
+            enabled: dropTrack.visible
+            onHoveredChanged: {
+                if (hovered) {
+                    const p = point.position;
+                    w.field.moveDrop(w.edge, w.horiz ? p.x : (w.origin.y + p.y));
+                } else {
+                    w.field.leaveDrop(w.edge);
+                }
+            }
             onPointChanged: {
                 if (!hovered) return;
                 const p = point.position;
-                if (w.horiz) w.field.hotMove(w.edge, w.origin.x + hot.x + p.x, w.edge === 0 ? p.y : hot.height - p.y);
-                else w.field.hotMove(w.edge, w.origin.y + hot.y + p.y, w.edge === 3 ? p.x : hot.width - p.x);
+                w.field.moveDrop(w.edge, w.horiz ? p.x : (w.origin.y + p.y));
             }
         }
-        // edit mode: pull the line inwards or push it out to set its thickness, live
+    }
+
+    // edit mode only: pull the line inwards or push it out to set its thickness, live
+    Item {
+        id: editHandle
+        readonly property real hz: 28
+        visible: w.field.editing
+        x: w.horiz ? 0 : (w.edge === 3 ? 0 : w.width - hz)
+        y: !w.horiz ? 0 : (w.edge === 0 ? 0 : w.height - hz)
+        width: w.horiz ? Math.max(0, w.width) : hz
+        height: w.horiz ? hz : Math.max(0, w.height)
         DragHandler {
             id: dh
             target: null
             enabled: w.field.editing
             property real t0: 5
-            onActiveChanged: if (active) { Cfg.begin(); t0 = Cfg.thickness; }
+            property bool held: false
+            onActiveChanged: {
+                if (active && !held) { held = true; w.field.dragging++; Cfg.begin(); t0 = Cfg.thickness; }
+                else if (!active && held) { held = false; w.field.dragging = Math.max(0, w.field.dragging - 1); }
+            }
+            onEnabledChanged: if (!enabled && held) { held = false; w.field.dragging = Math.max(0, w.field.dragging - 1); }
             onTranslationChanged: {
                 if (!active) return;
                 const inward = w.edge === 0 ? translation.y : w.edge === 2 ? -translation.y : w.edge === 3 ? translation.x : -translation.x;
                 Cfg.live("thickness", Math.max(3, Math.min(10, Math.round(t0 + inward / 4))));
             }
-        }
-        WheelHandler {
-            enabled: w.edge === 3 || w.edge === 1
-            onWheel: e => { if (w.field.purposeOf(w.edge) === "workspaces") Niri.step(e.angleDelta.y < 0 ? 1 : -1); }
         }
     }
 }

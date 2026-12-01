@@ -20,17 +20,28 @@ Item {
     signal tabbed()
     implicitHeight: big ? 46 : 34
     function focusEntry() { if (field) field.grab(idx); input.forceActiveFocus(); }
-    Rectangle { anchors.fill: parent; radius: height / 2; color: Pal.chip; border.width: input.activeFocus ? 1 : 0; border.color: Pal.accent }
+    function releaseEntry() { input.focus = false; if (f.field && f.field.kbdSlot === f.idx) f.field.release(); }
+    onVisibleChanged: if (!visible) releaseEntry()
+    Component.onDestruction: releaseEntry()
+    Connections {
+        target: f.field
+        function onKbdSlotChanged() {
+            if (!f.field) return;
+            if (f.grabOnShow && f.field.kbdSlot === f.idx) Qt.callLater(() => f.input.forceActiveFocus());
+            else if (f.field.kbdSlot !== f.idx && f.input.activeFocus) f.input.focus = false;
+        }
+    }
+    Rectangle { anchors.fill: parent; radius: height / 2; color: Pal.chip; border.width: 1; border.color: input.activeFocus ? Pal.accent : Pal.hair }
     TextInput {
         id: input
-        x: f.big ? 20 : 14; width: parent.width - x - 14; height: parent.height
+        x: f.big ? 20 : 14; width: Math.max(20, parent.width - x - 14); height: parent.height
         verticalAlignment: TextInput.AlignVCenter
         color: Pal.text; selectionColor: Pal.accent; selectedTextColor: Pal.accentText
         font.family: "Inter"; font.pixelSize: f.big ? 18 : 13
         clip: true; selectByMouse: true
-        Keys.onEscapePressed: f.escaped()
-        Keys.onTabPressed: f.tabbed()
-        onAccepted: { f.accepted(text); if (f.releaseOnAccept) { if (f.field) f.field.release(); focus = false; } }
+        Keys.onEscapePressed: e => { f.releaseEntry(); e.accepted = true; f.escaped(); }
+        Keys.onTabPressed: e => { f.tabbed(); e.accepted = true; }
+        onAccepted: { f.accepted(text); if (f.releaseOnAccept) f.releaseEntry(); }
         onTextChanged: f.edited(text)
         onActiveFocusChanged: if (!activeFocus && f.field && f.field.kbdSlot === f.idx && !f.grabOnShow) f.field.release()
         Text { visible: input.text === "" && !input.preeditText; x: 0; width: parent.width; height: parent.height; verticalAlignment: Text.AlignVCenter

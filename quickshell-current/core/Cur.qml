@@ -50,7 +50,10 @@ Singleton {
         const f = focusField(); if (!f) return "no output";
         const names = Cfg.edgeNames;
         let e = names.findIndex(n => Cfg.edges[n] === purpose);
-        if (e < 0) e = purpose === "workspaces" ? 3 : purpose === "sound" ? 1 : purpose === "time" ? 0 : 2;
+        if (e < 0) {
+            const defEdges = { workspaces: 3, sound: 1, system: 1, time: 0, media: 0, themes: 0, apps: 2, clipboard: 2, notes: 2 };
+            e = Object.prototype.hasOwnProperty.call(defEdges, purpose) ? defEdges[purpose] : 2;
+        }
         if (f.sEdge.want && f.sEdge.kind === purpose && f.pinned) { f.dismiss(); return purpose + "=closed"; }
         f.dismiss();
         f.pinEdge(e, purpose);

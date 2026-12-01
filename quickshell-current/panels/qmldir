@@ -1,10 +1,15 @@
 Ai Ai.qml
 Answer Answer.qml
 Apps Apps.qml
+Clipboard Clipboard.qml
 Drop Drop.qml
 Empty Empty.qml
+Media Media.qml
 Note Note.qml
+Notes Notes.qml
 Settings Settings.qml
 Sound Sound.qml
+System System.qml
+ThemeQuick ThemeQuick.qml
 Time Time.qml
 Workspaces Workspaces.qml

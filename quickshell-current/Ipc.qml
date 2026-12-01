@@ -11,8 +11,18 @@ Item {
     property var probe: null
     IpcHandler {
         target: "modex"
-        function setTheme(id: string): string { return "theme: use modex-theme apply " + id; }
-        function cycleTheme(): string { return "theme: use modex-theme"; }
+        function setTheme(id: string): string { return Cfg.setTheme(id) ? ("theme=" + Cfg.themeId) : ("unknown theme: " + id); }
+        function cycleTheme(): string { Cfg.cycleTheme(); return "theme=" + Cfg.themeId; }
+        function setMode(mode: string): string {
+            if (mode !== "clean" && mode !== "liquid") return "unknown mode: " + mode;
+            Cfg.set("mode", mode);
+            return "mode=" + Cfg.mode;
+        }
+        function setStatusStyle(style: string): string {
+            if (style !== "notches" && style !== "bezel" && style !== "hidden") return "unknown statusStyle: " + style;
+            Cfg.set("statusStyle", style);
+            return "statusStyle=" + Cfg.statusStyle;
+        }
         function setBarStyle(id: string): string { return "barStyle=current"; }
         function cycleBarStyle(): string { return "barStyle=current"; }
         function setLayout(id: string): string { return "barStyle=current"; }
@@ -21,7 +31,11 @@ Item {
         function cyclePreset(): string { return "preset: not in Current"; }
         function toggleCalendar(): string { return Cur.toggleEdge("time"); }
         function toggleHub(): string { return Cur.toggleEdge("workspaces"); }
-        function toggleMedia(): string { return Cur.toggleEdge("time"); }
+        function toggleMedia(): string { return Cur.toggleEdge("media"); }
+        function toggleClipboard(): string { return Cur.toggleEdge("clipboard"); }
+        function toggleNotes(): string { return Cur.toggleEdge("notes"); }
+        function togglePower(): string { return Cur.toggleEdge("system"); }
+        function toggleThemes(): string { return Cur.toggleEdge("themes"); }
         function toggleControlCenter(page: string): string { return Cur.toggleEdge("sound"); }
         function toggleSettings(): string { return Cur.toggleUser("settings", ""); }
         function toggleLauncher(): string { return Cur.toggleUser("ai", ""); }

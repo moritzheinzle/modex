@@ -16,6 +16,7 @@ PanelWindow {
     readonly property string name: scr.name
     visible: Settings.dock
     readonly property bool inDock: Settings.layout === "dock"
+    readonly property bool frame: Island.frame
     readonly property real iconS: Theme.sp(Math.round(40 * Theme.densK))
     readonly property real dockH: iconS + Theme.sp(14)
     readonly property real headroom: Theme.sp(46)
@@ -45,11 +46,12 @@ PanelWindow {
 
     anchors { bottom: true; left: true }
     margins.left: Math.round((scr.width - width) / 2)
-    implicitWidth: surf.width + Theme.glassMargin * 2
-    implicitHeight: dockH + headroom + Theme.glassMargin
+    margins.bottom: frame ? Island.frameW : 0
+    implicitWidth: surf.width + surf.padM * 2
+    implicitHeight: dockH + headroom + (frame ? 0 : Theme.glassMargin)
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: hide ? 0 : Math.round(dockH + Theme.sp(8))
+    exclusiveZone: hide ? 0 : Math.round(dockH + (frame ? 0 : Theme.sp(8)))
     WlrLayershell.namespace: "modex-dock"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -58,16 +60,20 @@ PanelWindow {
     Region { id: blurR; item: surf; radius: surf.blurRadius }
     Item { id: maskR; x: surf.x; y: surf.y - (win.hide && !win.shown ? 0 : Theme.sp(24)); width: surf.width; height: win.hide && !win.shown ? Theme.sp(6) : surf.height + Theme.sp(24) }
 
-    Backdrop { id: bd; scr: win.scr; originY: win.scr.height - win.height }
+    Backdrop { id: bd; scr: win.scr; originY: win.scr.height - win.height - margins.bottom }
     GlassSurface {
         id: surf
         backdrop: bd
         width: strip.implicitWidth + Theme.sp(24)
         height: win.dockH
-        x: Theme.glassMargin
-        y: win.implicitHeight - Theme.glassMargin - (win.shown ? height : Theme.sp(5)) - Theme.sp(8) * (win.hide ? 0 : 0)
+        x: surf.padM
+        y: win.implicitHeight - (win.frame ? 0 : Theme.glassMargin) - (win.shown ? height : Theme.sp(5))
         radius: Theme.corner(height)
-        tint: Theme.panel
+        bl: win.frame ? 0 : radius
+        br: win.frame ? 0 : radius
+        attachBL: win.frame && win.shown
+        attachBR: win.frame && win.shown
+        tint: win.frame ? Theme.surface : Theme.panel
         Behavior on y { enabled: Theme.motion; SpringAnimation { spring: Theme.springK * 1.2; damping: Theme.springDamp; epsilon: 0.3 } }
         HoverHandler { id: hh; onHoveredChanged: if (hovered) win.revealed = true }
         readonly property real px: hh.point.position.x
@@ -123,5 +129,11 @@ PanelWindow {
             visible: on; z: 20; width: win.iconS; height: width; radius: Theme.corner(height); color: "transparent"
             Drag.active: on; Drag.source: ghost; Drag.keys: ["modex-dock"]; Drag.hotSpot.x: width / 2; Drag.hotSpot.y: height / 2
             Image { anchors.fill: parent; source: ghost.src; sourceSize.width: 64; sourceSize.height: 64; opacity: 0.85 } }
+    }
+    readonly property string frameSpanKeyB: (win.frame && win.visible) ? (Math.round(win.margins.left + surf.x) + "|" + Math.round(surf.width) + "|" + Math.round(surf.y) + "|" + (win.shown ? 1 : 0)) : ""
+    onFrameSpanKeyBChanged: {
+        if (!win.frame || !win.visible) { Island.setFrameSpan(name, "b", 0, 0, 0, 0); return; }
+        const amt = Math.max(0, Math.min(1, (win.implicitHeight - surf.y) / 14));
+        Island.setFrameSpan(name, "b", win.margins.left + surf.x, win.margins.left + surf.x + surf.width, amt, surf.filletPx);
     }
 }

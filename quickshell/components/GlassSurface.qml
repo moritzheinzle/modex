@@ -19,7 +19,12 @@ Item {
     property bool shadowOn: true
     property bool plate: true         // draw the glass body at all
     property real rimAmt: 0          // moving colour rim strength (assistant)
-    property bool flatEdge: true          // flat top corners lie on the screen edge (set false for floating shapes with a flat corner)
+    property bool flatEdge: true          // flat corners lie on the screen edge or inner frame (set false for floating shapes with a flat corner)
+    property bool attachTL: tl < 0.5 && flatEdge
+    property bool attachTR: tr < 0.5 && flatEdge
+    property bool attachBL: false         // set true when merging upward out of the bottom frame
+    property bool attachBR: false
+    property real cutTop: 0               // local y above which the frame already draws the body
     property real rimSpeed: 0        // wanted clock speed of the shared light (0 still, 0.5 typing, 1.6 thinking)
     property real phase: Light.cycles
     readonly property bool rimPlain: !Theme.blur
@@ -45,13 +50,17 @@ Item {
     property real glowAmt: hh.hovered ? 1 : 0
     Behavior on glowAmt { enabled: Theme.motion; NumberAnimation { duration: 180 } }
 
+    readonly property bool hasAttach: attachTL || attachTR || attachBL || attachBR
+    readonly property real filletPx: Theme.sp(28)
+    readonly property real padM: hasAttach ? Math.max(Theme.glassMargin, Math.ceil(filletPx * 0.95)) : Theme.glassMargin
+
     ShaderEffect {
         id: fx
-        x: -Theme.glassMargin; y: -Theme.glassMargin
-        width: g.width + Theme.glassMargin * 2; height: g.height + Theme.glassMargin * 2
+        x: -g.padM; y: -g.padM
+        width: g.width + g.padM * 2; height: g.height + g.padM * 2
         visible: g.plate && g.width > 1 && g.height > 1
         property vector2d size: Qt.vector2d(g.width, g.height)
-        property real margin: Theme.glassMargin
+        property real margin: g.padM
         property vector4d radii: Qt.vector4d(g.tl, g.tr, g.br, g.bl)
         property vector4d tint: g.v4(g.tint)
         property vector4d rimColor: g.v4(g.rimColor)
@@ -73,8 +82,9 @@ Item {
         property vector4d colB: Light.colB
         property vector4d colC: Light.colC
         property real rimPlain: g.rimPlain ? 1 : 0
-        property vector2d attach: Qt.vector2d(g.tl < 0.5 && g.flatEdge ? 1 : 0, g.tr < 0.5 && g.flatEdge ? 1 : 0)
-        property real filletK: Theme.sp(28)
+        property vector4d attach: Qt.vector4d(g.attachTL ? 1 : 0, g.attachTR ? 1 : 0, g.attachBL ? 1 : 0, g.attachBR ? 1 : 0)
+        property real filletK: g.filletPx
+        property real cutTop: g.cutTop
         property vector4d bdRect: Qt.vector4d(g.x, g.y + (g.backdrop ? g.backdrop.originY : 0), g.backdrop ? g.backdrop.sw : 1, g.backdrop ? g.backdrop.sh : 1)
         property vector4d txtCol: g.v4(Theme.text)
         property real refr: g.lensOn ? Settings.refractStrength * Theme.sp(22) : 0

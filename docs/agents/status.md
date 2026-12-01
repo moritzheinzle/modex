@@ -1,0 +1,41 @@
+# Status on 2026-12-01 13:40 (snapshot: verify before relying on it)
+
+Last commit in both trees: `65c8a9c`. It has the islands shell with the clean AI view, the thread animation and
+liquid edge joins.
+
+## `~/modex` (main), uncommitted, some of it already running
+
+- Hub cards `events` and `clipboard` (`EventsView`, `ClipboardView`, `services/Clipboard.qml`, which polls
+  `wl-paste`), media progress and AI status text on the resting island, a `frame` layout with `FrameEdges`.
+- AI: `comm_tools.py` wired in with tests. `memory_store.py` and `cron_jobs.py` exist but no tool calls them
+  (`cron_jobs` is only imported). The `modex_ai.py` usage text lists `--voice` and `--cron-run`, which `main`
+  does not handle. `PROTOCOL.md` does not describe the new tools.
+- `quickshell-current/`, shell switching in `modex-ctl`, new binds, theme tool changes.
+- Files were last changed at 13:35; the work looks interrupted. Origin of each change was not established.
+
+## `~/modex-next` (rework), uncommitted, last Claude agent work
+
+Both agents stopped on a usage limit at about 12:30 and nothing shows they were resumed there.
+
+- Splitting centre island on hover, one small island per activity (`SplitContent.qml`, `SplitShape.qml`,
+  `shaders/group.frag`): unfinished, unreviewed.
+- Its own `quickshell-current/`, `modex-ctl`, `modex-theme` changes.
+
+The two trees have diverged in the same files (`Island.qml`, `Settings.qml`, `IdleContent.qml`, `modex-ctl`,
+`quickshell-current/` and more). Compare before copying anything either way.
+
+## Asked for, not confirmed done
+
+- Current: sleek, no border or frame line, resting content hideable, same themes and look settings as islands,
+  coloured rim only on the AI. `Cfg.qml` still defaults to an 8 px edge with a `bezel` status bar.
+- Hover split of the centre island (above).
+- Raised as an idea: a version in the manner of caelestia-shell.
+
+## Documentation drift
+
+- `docs/contract.md`: written for the rework phase. Its "work only in ~/modex-next, no commits" preamble is a
+  task instruction of that time; it uses `barStyle` (the key is now `layout`), lists 7 of the 10 themes and old
+  status modules, and describes only the islands shell.
+- `README.md`: no mention of Current, clipboard or notes binds; the link list differs from this machine
+  (see [system.md](system.md)).
+- `ai/PROTOCOL.md` examples use `/home/mo/modex` paths and omit the newest tools and files.

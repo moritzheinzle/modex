@@ -23,7 +23,7 @@ Item {
         id: tx
         x: 0
         y: Math.round(t.boxH / 2 - (fm.ascent - fm.tightBoundingRect("H").height / 2))
-        width: t.maxW < 100000 ? t.tw : implicitWidth
+        width: t.hAlign !== Text.AlignLeft ? t.width : (t.maxW < 100000 ? t.tw : implicitWidth)
         text: t.text; color: t.color
         textFormat: Text.PlainText
         font.pixelSize: t.px; font.weight: t.bold ? Font.DemiBold : Font.Normal

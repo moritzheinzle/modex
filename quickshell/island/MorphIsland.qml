@@ -16,6 +16,9 @@ Item {
     property bool flatTR: false
     property bool flatBL: false
     property bool flatBR: false
+    property bool attachTL: flatTL
+    property bool attachTR: flatTR
+    property real cutTop: 0
     property bool plate: true
     property real dim: 1                  // 1 normal; < 1 dimmed and slightly smaller (a centre state is open)
     property string edge: "centre"        // which edge the island is anchored to: left | right | centre
@@ -43,6 +46,7 @@ Item {
         moveTimer.restart();
     }
     onTxChanged: retarget()
+    onTyChanged: retarget()
     onTwChanged: retarget()
     onThChanged: { if (gate) ah = th; retarget(); }
     onGateChanged: if (gate) { ah = th; retarget(); }
@@ -62,6 +66,9 @@ Item {
         tr: mi.flatTR ? 0 : radius
         bl: mi.flatBL ? 0 : radius
         br: mi.flatBR ? 0 : radius
+        attachTL: mi.attachTL
+        attachTR: mi.attachTR
+        cutTop: mi.cutTop
         tint: mi.tint
         Behavior on tint { enabled: Theme.motion; ColorAnimation { duration: 160 } }
         rimAmt: mi.rimAmt

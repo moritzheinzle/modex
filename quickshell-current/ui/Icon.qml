@@ -42,8 +42,12 @@ Item {
         cloud: "M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1-.5 7z",
         timer: "M12 5a8 8 0 1 0 0 16 8 8 0 1 0 0-16z M12 9v4 M9 2h6",
         stop: "M6 6h12v12H6z",
-        copy: "M8 8h12v12H8z M4 16V4h12"
+        copy: "M8 8h12v12H8z M4 16V4h12",
+        layers: "M12 2L2 7l10 5 10-5-10-5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+        refresh: "M20 11a8 8 0 0 0-14.5-3.5 M4 4v4h4 M4 13a8 8 0 0 0 14.5 3.5 M20 20v-4h-4",
+        trash: "M4 7h16 M9 7V4h6v3 M7 7l1 13h8l1-13"
     })
+    visible: name !== "" && (paths[name] || "") !== ""
     Shape {
         width: 24; height: 24
         scale: ic.size / 24

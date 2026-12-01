@@ -46,12 +46,14 @@ Singleton {
     }
     readonly property string evScreen: userState !== "" && userScreen !== "" ? userScreen : focusScreen
     readonly property string layout: Settings.layout
+    readonly property bool frame: layout === "frame"
+    readonly property int frameW: Theme.sp(8)
     readonly property bool islandLike: layout === "islands" || layout === "island-only" || layout === "dock"
     readonly property int restH: islandLike ? Theme.islandH : Theme.bar
     readonly property bool attached: !islandLike                    // flat top, hangs from the screen edge
     readonly property bool sidesShown: layout !== "island-only" && layout !== "dock"
     readonly property int topY: islandLike ? Theme.islandTop : 0
-    readonly property int topReserve: topY + restH + Theme.sp(Settings.topGap)
+    readonly property int topReserve: frame ? Theme.bar : (topY + restH + Theme.sp(Settings.topGap))
 
     // ---- hover split: the resting pill separates into one sub-island per current activity (see island/SplitContent.qml)
     property string splitScreen: ""      // output whose pill is split by hover (set after 60 ms of intent; cleared 250 ms after leaving)
@@ -155,6 +157,23 @@ Singleton {
     function setBackdropState(name, t) { const m = Object.assign({}, bdStates); m[name] = t; bdStates = m; }
     property var layouts: ({})
     function setLayoutText(name, t) { const m = Object.assign({}, layouts); m[name] = t; layouts = m; }
+    // live merge spans per output for FrameEdges (key: "l" | "c" | "r" | "b" -> Qt.vector4d(x0, x1, amt, extra))
+    property var frameSpans: ({})
+    function setFrameSpan(name, key, x0, x1, amt, extra) {
+        const cur = frameSpans[name] || ({});
+        const v = Qt.vector4d(x0, x1, amt, extra);
+        const prev = cur[key];
+        if (prev && Math.abs(prev.x - v.x) < 0.25 && Math.abs(prev.y - v.y) < 0.25 && Math.abs(prev.z - v.z) < 0.005 && Math.abs(prev.w - v.w) < 0.25) return;
+        const nextScr = Object.assign({}, cur);
+        nextScr[key] = v;
+        const m = Object.assign({}, frameSpans);
+        m[name] = nextScr;
+        frameSpans = m;
+    }
+    function frameSpan(name, key) {
+        const s = frameSpans[name];
+        return (s && s[key]) ? s[key] : Qt.vector4d(0, 0, 0, 0);
+    }
 
     // ---- reactive layout --------------------------------------------------------------------------
     // Pure: plain numbers in, plain numbers out (also exercised by the test-only layoutCheck IPC).
