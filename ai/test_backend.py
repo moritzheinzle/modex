@@ -194,16 +194,15 @@ class VisionAndPointerTests(unittest.TestCase):
             st.mkdir()
             cf.mkdir()
             (cf / "ai-memory.md").write_text("Prefer Celsius and Firefox.")
-            (st / "ai-geo-cache.json").write_text(json.dumps({"city": "Berlin, Germany"}))
             with mock.patch.object(desktop_ctrl, "niri_json", return_value=[]):
                 ctx = desktop_ctrl.get_extended_context(
-                    cfg={"theme": "obsidian", "barStyle": "islands"},
+                    cfg={"theme": "obsidian", "barStyle": "islands", "ai": {"city": "Berlin"}},
                     state_dir=st,
                     config_dir=cf,
                 )
         self.assertIn("now", ctx)
         self.assertEqual(ctx["shell"], {"theme": "obsidian", "barStyle": "islands"})
-        self.assertEqual(ctx["city"], "Berlin, Germany")
+        self.assertEqual(ctx["city"], "Berlin")  # from shell.json ai.city, never from an IP lookup
         self.assertEqual(ctx["user_memory"], "Prefer Celsius and Firefox.")
         self.assertIn("input_backend", ctx)
 

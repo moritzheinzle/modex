@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 # Common friendly aliases -> .desktop / binary candidates
 APP_ALIASES: dict[str, tuple[str, ...]] = {
@@ -135,6 +135,7 @@ def get_extended_context(
             if t_path.exists():
                 now_ts = int(time.time())
                 items = json.loads(t_path.read_text(encoding="utf-8"))
+                items = items if isinstance(items, list) else []
                 active = [
                     {"label": t.get("label", "Timer"), "remainingSec": int(t["endsAt"]) - now_ts}
                     for t in items
@@ -144,14 +145,9 @@ def get_extended_context(
                     ctx["timers"] = active[:5]
         except Exception:
             pass
-        try:
-            geo_path = state_dir / "ai-geo-cache.json"
-            if geo_path.exists():
-                g = json.loads(geo_path.read_text(encoding="utf-8"))
-                if g.get("city"):
-                    ctx["city"] = str(g["city"])[:60]
-        except Exception:
-            pass
+    ai_cfg = cfg.get("ai") if isinstance(cfg, dict) and isinstance(cfg.get("ai"), dict) else {}
+    if isinstance(ai_cfg.get("city"), str) and ai_cfg["city"].strip():
+        ctx["city"] = ai_cfg["city"].strip()[:60]
 
     # Optional user memory/preferences file (~/.config/modex/ai-memory.md)
     if config_dir is not None:
@@ -286,7 +282,14 @@ def mouse_move(x: int, y: int) -> dict[str, Any]:
     return {"ok": ok, "x": cx, "y": cy, "backend": backend, **({} if ok else {"error": out[:200]})}
 
 
-def mouse_click(x: int | None = None, y: int | None = None, button: str = "left", double: bool = False) -> dict[str, Any]:
+def _blocked(pre_check: Callable[[], str | None] | None) -> dict[str, Any] | None:
+    """Last-moment safety check, run right before any synthetic input is sent."""
+    err = pre_check() if pre_check else None
+    return {"ok": False, "error": err} if err else None
+
+
+def mouse_click(x: int | None = None, y: int | None = None, button: str = "left", double: bool = False,
+                pre_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
     backend = detect_input_backend()
     if not backend:
         return {"ok": False, "error": SETUP_HINT}
@@ -298,6 +301,9 @@ def mouse_click(x: int | None = None, y: int | None = None, button: str = "left"
         if not mv.get("ok"):
             return mv
 
+    blocked = _blocked(pre_check)  # after the move: the pointer may have changed the focused window
+    if blocked:
+        return blocked
     clicks = 2 if double else 1
     if backend == "ydotool":
         # ydotool click codes: 0xC0=left, 0xC1=right, 0xC2=middle
@@ -324,10 +330,14 @@ def mouse_scroll(dy: int, x: int | None = None, y: int | None = None) -> dict[st
     return {"ok": ok, "dy": int(dy), "backend": backend, **({} if ok else {"error": out[:200]})}
 
 
-def mouse_drag(x1: int, y1: int, x2: int, y2: int, button: str = "left") -> dict[str, Any]:
+def mouse_drag(x1: int, y1: int, x2: int, y2: int, button: str = "left",
+               pre_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
     backend = detect_input_backend()
     if not backend:
         return {"ok": False, "error": SETUP_HINT}
+    blocked = _blocked(pre_check)
+    if blocked:
+        return blocked
     cx1, cy1, w, h = _clamp_coords(x1, y1)
     cx2, cy2, _, _ = _clamp_coords(x2, y2)
     if backend == "ydotool":
@@ -353,7 +363,11 @@ def mouse_drag(x1: int, y1: int, x2: int, y2: int, button: str = "left") -> dict
     return {"ok": ok, "from": [cx1, cy1], "to": [cx2, cy2], "backend": backend, **({} if ok else {"error": out[:200]})}
 
 
-def type_text(text: str) -> dict[str, Any]:
+def type_text(text: str, pre_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
+    if shutil.which("wtype") or detect_input_backend():
+        blocked = _blocked(pre_check)
+        if blocked:
+            return blocked
     if shutil.which("wtype"):
         ok, out = run_cmd(["wtype", "--", text])
         return {"ok": ok, "backend": "wtype", **({} if ok else {"error": out[:200]})}
@@ -368,7 +382,7 @@ def type_text(text: str) -> dict[str, Any]:
     return {"ok": ok, "backend": backend, **({} if ok else {"error": out[:200]})}
 
 
-def press_keys(combo: str) -> dict[str, Any]:
+def press_keys(combo: str, pre_check: Callable[[], str | None] | None = None) -> dict[str, Any]:
     """Press a key combination like 'ctrl+c', 'alt+tab', 'Return', 'super+1'."""
     backend = detect_input_backend()
     if not backend:
@@ -376,6 +390,9 @@ def press_keys(combo: str) -> dict[str, Any]:
     parts = [p.strip().lower() for p in re.split(r"[+\s]+", combo) if p.strip()]
     if not parts:
         return {"ok": False, "error": "empty key combo"}
+    blocked = _blocked(pre_check)
+    if blocked:
+        return blocked
     if backend == "dotool":
         ok, out = run_cmd(["dotool"], stdin_text=f"key {'+'.join(parts)}\n")
         return {"ok": ok, "combo": combo, "backend": backend, **({} if ok else {"error": out[:200]})}

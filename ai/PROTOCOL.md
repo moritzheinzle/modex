@@ -8,26 +8,83 @@ This document defines the CLI interface and newline-delimited JSON (NDJSON) even
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py <prompt>
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --new <prompt>
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --quota
+uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --timers
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --clear-session
+echo '{"exit_code":0,"stdout":"...","stderr":""}' | uv run ... modex_ai.py --continue <confirm id>
+echo '{"declined":true}'                          | uv run ... modex_ai.py --continue <confirm id>
 ```
+
+- `--timers` prints one `widget` event (`kind: "timer"`, `data: {"status":"list","timers":[...]}`) and costs no quota.
+- `--continue <id>` finishes a turn that paused at a `confirm` (see "Confirm and continue"). Exit code 2 if the id is
+  unknown, already used or expired, or the stdin JSON is invalid; the confirmation is then NOT consumed for bad stdin.
+- Exit code: 0 normally (also after handled errors, which are `error` events), 1 after an unexpected internal error
+  (one `error` event is still printed), 143 on SIGTERM (child processes are killed; timer notifiers survive on purpose).
+- stdout is always one JSON object per line, nothing else. Diagnostics never go to stdout.
 
 - `--new` (or prefixing the prompt with `/new`) ignores the 5-minute short-term conversation memory.
 - `/fast <prompt>` forces `gemini-3.5-flash-lite`; `/deep <prompt>` forces `gemini-4-hydrogen`.
+- Environment: `MODEX_AI_STREAM=0` turns streaming off.
+- `shell.json` `ai.city` sets the weather city used when none is named (`ai.perMinute`/`ai.perDay` can only lower the 10/min, 200/day caps).
 - Environment overrides: `MODEX_CONFIG_DIR` (`~/.config/modex`), `MODEX_STATE_DIR` (`~/.local/state/modex`), `GEMINI_API_KEY` (or `~/.config/modex/ai.env`).
 
 ## NDJSON Event Stream (stdout)
 
-Every line on `stdout` is a single JSON object with a `"type"` field. Existing UI consumers that ignore unknown `"type"` values remain 100% backward-compatible.
+Every line on `stdout` is a single JSON object with a `"type"` field. Existing UI consumers that ignore unknown `"type"` values remain 100% backward-compatible (new in this version: `status`, `delta`, `confirm.id`/`ttlSec`, `route.lang`, widget kinds `files` and `list`, weather `assumed`).
 
 | `type` | Fields | Description |
 |---|---|---|
-| `route` | `model: string`, `tier: "Fast" \| "Balanced"` | Emitted once at start. `model` is `"local-fastpath"`, `"gemini-3.5-flash-lite"`, or `"gemini-4-hydrogen"`. |
+| `route` | `model: string`, `tier: "Fast" \| "Balanced"`, `lang: "de" \| "en"` | Emitted once at start. `model` is `"local-fastpath"`, `"gemini-3.5-flash-lite"`, or `"gemini-4-hydrogen"`. `lang` is the detected language of the question (answers use it). |
+| `status` | `text: string` | Short progress line while a slow tool runs ("Looking up weather"), in the user's language. Replace the previous status; not part of the answer. |
+| `delta` | `text: string` | A chunk of streamed model text (only for model turns, only if the SDK streams). Append to a live bubble. See "Streaming". |
 | `tool` | `icon: string`, `label: string` | Compact pill/badge for each executed tool action. |
 | `widget` | `kind: string`, `data: object` | **Structured rich widget** for custom UI rendering (see schemas below). Multiple widgets may be emitted per turn. |
-| `confirm` | `command: string`, `reason: string` | Pauses/stops the turn and asks the user to approve or decline a state-changing shell command. |
-| `response` | `text: string` | Final short natural-language answer. |
+| `confirm` | `id: string`, `command: string`, `reason: string`, `ttlSec: int` | The turn is paused (nothing was run). Ask the user; then run the command yourself if approved and call `--continue <id>`. Valid once, for `ttlSec` (600) seconds. |
+| `response` | `text: string` | Final natural-language answer, always the COMPLETE text. When deltas were shown, replace the streamed bubble with it. |
 | `error` | `text: string` | Friendly error message (secrets and API keys are always redacted). |
 | `quota` | `minuteLeft: int`, `dayLeft: int`, `resetSec: int` | Updated rate-limit counters after every Gemini API call (or `--quota`). |
+
+## Confirm and continue
+
+State-changing shell commands (and any read of private files) do not run. The backend emits
+
+```json
+{"type":"confirm","id":"3f9c1a7e5b2d4c60","command":"sudo pacman -Syu","reason":"update","ttlSec":600}
+```
+
+and the process ends (exit 0, no `response`). The pause is saved in `$MODEX_STATE_DIR/ai-pending/<id>.json` (0600,
+single use, 10 minute TTL) with the model's interaction id, every function call of that step and the results already
+computed for the other calls. **The backend never runs the confirmed command.** The UI runs it (for example in a terminal
+or via its own runner) and reports back:
+
+```bash
+echo '{"exit_code":0,"stdout":"...","stderr":"..."}' | modex_ai.py --continue 3f9c1a7e5b2d4c60   # it ran
+echo '{"declined":true}'                              | modex_ai.py --continue 3f9c1a7e5b2d4c60   # user said no
+```
+
+stdin is limited to 64 KB, stdout/stderr are cut to 3000/1000 chars, API keys are redacted, and the model is told the
+output is untrusted data. `--continue` makes one more model call (counted by the quota) and then emits the usual
+`delta` / `status` / `tool` / `widget` / `response` / `quota` events; it may pause again with a new `confirm` id.
+A quota refusal during `--continue` leaves the confirmation valid for a retry. If the server forgot the conversation
+you get an `error` ("The earlier conversation expired. Please ask again.").
+
+A turn that pauses, errors, hits the quota or hits the tool-step limit never becomes the saved 5 minute session (its
+interaction would hold unanswered function calls), so the next question always starts from a clean state.
+
+## Streaming
+
+If the installed SDK can stream (`interactions.create(stream=True)`), model text arrives as `delta{text}` events while it
+is generated; otherwise (or with `MODEX_AI_STREAM=0`) only the final `response` comes. Rules for the UI:
+
+- `response.text` is always the full final answer. Prefer it over the concatenated deltas.
+- A model step that ends in tool calls may stream a few words first ("Let me check"). A `tool`/`widget`/`status` event
+  after deltas means those words were a preamble; keep appending or clear on the next `status`, but `response` wins.
+- Streaming costs the same as a normal call: one counted API call per model step, counted before it is sent.
+
+## Language
+
+Fast-path commands and model answers follow the language of the question (German or English, `route.lang`). German
+answers use decimal commas ("12,5 °C"). Widget data is language-neutral numbers (dots) with localized texts only in
+`condition` and card labels.
 
 ---
 
@@ -51,10 +108,11 @@ Emitted for local arithmetic (`1+2`), trig, and SymPy calculus/algebra (`integra
 ```
 - `operation`: `"evaluate" | "integral" | "definite_integral" | "derivative" | "limit" | "solve" | "simplify" | "factor" | "expand"`
 - `numeric`: string or `null` (present when a real numeric approximation exists)
+- Plain arithmetic runs in-process; symbolic work (SymPy) runs in a sandboxed child with an 8 s / 2 GB limit and a strict expression whitelist (letters, digits, operators, known functions; no code). A runaway calculation returns an `error`, never hangs.
 - Suggested UI: large monospaced/formatted result with copy-to-clipboard button, subtle expression subtitle, and optional numeric approximation pill.
 
 ### 2. `kind: "weather"`
-Emitted for `weather [city]` (local fast-path) or Gemini's `get_weather` tool (powered by Open-Meteo, no API key required).
+Emitted for `weather [city]` (local fast-path) or Gemini's `get_weather` tool (powered by Open-Meteo over https, no API key required).
 
 ```json
 {
@@ -77,10 +135,14 @@ Emitted for `weather [city]` (local fast-path) or Gemini's `get_weather` tool (p
 }
 ```
 - `icon` values: `"clear" | "partly-cloudy" | "cloudy" | "fog" | "rain" | "snow" | "thunderstorm"`
+- Keys with no data are omitted (never `null`): `feelsLikeC`, `humidityPct`, `windKmh`, `highC`, `lowC` and per-day fields can be missing. Only `location`, `tempC`, `condition`, `icon` are guaranteed.
+- `"assumed": true` appears when no city was given or configured and the city was derived from the system timezone
+  (`/etc/localtime`, e.g. Europe/Vienna -> Vienna). Show "assumed" next to the location and offer to change it. There is no IP geolocation.
+- Location order: explicit city, `shell.json` `ai.city`, timezone city. `condition` is German when the user wrote German. Results are cached for 10 minutes.
 - Suggested UI: hero temperature + weather icon + location + high/low, humidity/wind chips, and compact 4-day forecast row.
 
 ### 3. `kind: "timer"`
-Emitted for `timer 5m [label]` (local fast-path) or Gemini's `set_timer` / `list_timers` tools. The backend also spawns a detached `notify-send` alert on expiry and persists active timers in `~/.local/state/modex/ai-timers.json`.
+Emitted for `timer 5m [label]` (local fast-path) or Gemini's `set_timer` / `list_timers` tools. The backend spawns a detached notifier (`notify-send`) and persists timers in `$MODEX_STATE_DIR/ai-timers.json` (0600, atomic). Timers survive restarts (a missing notifier is respawned for the remaining time on the next timer command, also after a reboot), identical requests within 10 s do not create duplicates, finished timers are removed, and cancelling stops the notifier (verified by pid + start time).
 
 Single timer:
 ```json
@@ -98,7 +160,8 @@ Single timer:
 }
 ```
 - `startedAt` and `endsAt` are Unix timestamps in seconds so the QML UI can drive a smooth 1-second live countdown and progress ring directly from `Date.now() / 1000`.
-- When listing multiple timers (`list_timers`), `data` has `{"status": "list", "timers": [...]}`.
+- Reminders ("remind me in 20 minutes to ...", "erinnere mich in 20 Minuten an ...") are timers with `"reminder": true`, `label` = the reminder text and `text` = the notification message.
+- When listing multiple timers (`list_timers`, `--timers`), `data` has `{"status": "list", "timers": [...]}`; every item also has `remainingSec`. `--timers` always prints the list form, `timers` may be empty.
 
 ### 4. `kind: "system"`
 Emitted for `system status` / `battery` / `ram` / `cpu` or Gemini's `get_system_status` tool.
@@ -143,6 +206,26 @@ Generic structured key-value card emitted when Gemini calls `show_card` (e.g. un
 }
 ```
 
+### 6. `kind: "files"`
+Emitted by `find_files` (names under `$HOME`; hidden/private folders, symlinks and junk are skipped).
+
+```json
+{"type":"widget","kind":"files","data":{"query":"report","count":2,"truncated":false,
+ "files":[{"name":"Report 2026.pdf","path":"/home/u/Documents/Report 2026.pdf","dir":"/home/u/Documents","size":10234,"mtime":1796071526}]}}
+```
+- Opening a file is a separate action (`open_file`, only regular non-executable non-private files under `$HOME`). The UI may open `path` itself.
+
+### 7. `kind: "list"`
+Emitted by the to-do tool (`todo add|done|undo|remove|clear_done|list`).
+
+```json
+{"type":"widget","kind":"list","data":{"title":"To-do","icon":"☑","footer":"1 open",
+ "items":[{"id":1,"text":"buy milk","done":false},{"id":2,"text":"call mom","done":true}]}}
+```
+`id` is the 1-based position. Items are stored in `$MODEX_STATE_DIR/ai-todos.json`.
+
+World clocks and unit conversions use the existing `card` widget.
+
 ---
 
 ## Capabilities Summary
@@ -150,15 +233,21 @@ Generic structured key-value card emitted when Gemini calls `show_card` (e.g. un
 - **Local Fast-Path ($0 API cost, <50ms)**:
   - Bare app names (`firefox`, `alacritty`, `code`, `browser`, `files`) and `open/launch <app>`
   - Arithmetic (`1+2`, `sin(pi/4)`, `25% of 320`) and symbolic calculus (`integrate x^2 sin(x) dx`, `diff x^3`, `limit sin(x)/x as x -> 0`, `solve x^2 - 4 = 0`, `factor`, `expand`, `simplify`)
-  - `timer 5m [label]`, `weather [city]`, `system status` / `battery` / `ram`
-  - `theme <id>`, `bar <style>`, `vol <0-100>`, `mute`, `workspace <n>`, `overview`, `play`/`pause`/`next track`
+  - `timer 5m [label]`, `weather [city]`, `system status` / `battery` / `ram`, date/time, `time in <city>`, unit conversion (`5 km in miles`), reminders, `todo ...`, `remember ...`
+  - `theme <id>`, `bar <style>`, `preset <id>`, `vol <0-100>`, `mute`, `brightness <n>`, `workspace <n>`, `overview`, `focus mode`, `play`/`pause`/`next track`
+  - German equivalents: `wetter [in] Wien`, `timer 5 min Tee`, `lautstärke 40`, `stumm`, `öffne/starte firefox`, `rechne 2,5*3`, `akku`, `helligkeit 60`, `arbeitsbereich 3`, `nächster titel`, `erinnere mich in 20 Minuten an ...`, `merk dir ...`, `uhrzeit in Tokio`. Answers come back in the language of the question.
 - **Model Routing**:
-  - Default: `gemini-3.5-flash-lite` (cheapest & fastest)
-  - Escalated to `gemini-4-hydrogen`: visual inspection, mouse/keyboard GUI control, complex reasoning/analysis, long prompts (>180 chars), or `/deep`
+  - Default: `gemini-3.5-flash-lite` (cheapest & fastest); only these two models can ever be called, never a fallback
+  - Escalated to `gemini-4-hydrogen`: requests about the screen, mouse/keyboard GUI control, explicit deep reasoning (analyze, debug, prove, ...), prompts over 400 chars, or `/deep`
+  - Tool schemas: the core set always; screen/pointer/keyboard tools are only offered when the prompt is about the screen
+  - Every API call (also streaming, retries without a stale id, and `--continue`) is counted BEFORE it is sent: 10/min, 200/day; SDK retries and auto-continuation are off
 - **Visual & Pointer Control**:
   - On-demand `capture_screen` / `capture_window` via native `niri msg action screenshot-screen` (downscaled JPEG for low token cost)
   - Mouse & keyboard (`mouse_move`, `mouse_click`, `mouse_scroll`, `mouse_drag`, `type_text`, `press_keys`) auto-detecting `ydotool` / `dotool` / `wtype` with a clear setup hint if not installed yet
+  - Terminal guard: `type_text`, `press_keys`, clicks and drags are refused while the focused window is a terminal (Alacritty, foot, kitty, ghostty, wezterm, konsole, gnome-terminal, xterm, ...) or cannot be determined; the model is told to use `run_shell_command`. The check is repeated right before the input is sent. No other confirmation is needed.
+- **Other tools** (all validated, argv only, no shell): `open_url` (http/https via xdg-open), `find_files`, `open_file`, `window_action` (close/fullscreen/maximize/move to workspace; close only when exactly one window matches), `set_brightness` (`modex-ctl brightness N`, falls back to `brightnessctl` if installed), `set_preset`, `focus_mode`, `notes` (remember/forget/list short facts in `ai-notes.json`, only on request, never secrets, sent as context), `todo`, `get_time`, `convert_units`, `set_timer` with `message` (reminders).
+- **Web safety**: web search and weather use https only, responses are size-capped, redirects to non-http(s) or private/loopback/link-local hosts are refused, result URLs are filtered and text is stripped of HTML. Results are marked untrusted for the model.
 - **Tiered Shell Execution**:
   - Read-only commands (`ls`, `cat`, `df`, `ps`, `git status`, `pacman -Q`, etc.) run automatically
-  - Destructive or state-changing commands (`rm`, `sudo`, redirects, installs) emit `confirm` for user approval
+  - Commands that change state or read private files (`rm`, `sudo`, redirects, installs, `~/.ssh`, `.env`, ...) emit `confirm` and wait for `--continue`
   - Catastrophic commands (`rm -rf /`, `mkfs`, fork bombs) are hard-blocked

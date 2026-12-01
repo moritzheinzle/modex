@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import math
 import operator
+import os
 import re
 from typing import Any
 
@@ -180,6 +181,28 @@ def looks_like_math(prompt: str) -> bool:
     return False
 
 
+_SYMPY_NAMES = frozenset((
+    "sin cos tan sec csc cot asin acos atan sinh cosh tanh sqrt log exp abs pi oo inf infinity e E i I "
+    "gamma factorial floor ceiling sign").split())
+_SYMPY_CHARS = re.compile(r"[0-9A-Za-z \t+\-*/^().,!]*")
+
+
+def validate_expression(s: str) -> None:
+    """Reject anything but plain math before it gets near parse_expr (which evaluates Python text).
+
+    Only digits, letters, arithmetic punctuation and brackets pass; every word must be a known function or
+    constant or a single-letter variable; no underscores, quotes, attribute access, subscripts or keywords."""
+    if len(s) > 300:
+        raise ValueError("expression too long")
+    if not _SYMPY_CHARS.fullmatch(s):
+        raise ValueError("expression contains characters that are not allowed")
+    if re.search(r"\.(?!\d)", s):
+        raise ValueError("expression contains characters that are not allowed")
+    for w in re.findall(r"[A-Za-z]+", s):
+        if w not in _SYMPY_NAMES and len(w) != 1 and not re.fullmatch(r"[a-z]{2,3}", w):  # xy -> x*y
+            raise ValueError(f"unknown name: {w}")
+
+
 def _parse_sympy(expr_str: str) -> Any:
     import sympy as sp
     from sympy.parsing.sympy_parser import (
@@ -192,33 +215,20 @@ def _parse_sympy(expr_str: str) -> Any:
     s = expr_str.strip()
     s = s.replace("×", "*").replace("÷", "/").replace("−", "-").replace("π", "pi").replace("∞", "oo")
     s = re.sub(r"\bln\b", "log", s)
-    local_dict = {
-        "e": sp.E,
-        "E": sp.E,
-        "pi": sp.pi,
-        "oo": sp.oo,
-        "inf": sp.oo,
-        "infinity": sp.oo,
-        "i": sp.I,
-        "sin": sp.sin,
-        "cos": sp.cos,
-        "tan": sp.tan,
-        "sec": sp.sec,
-        "csc": sp.csc,
-        "cot": sp.cot,
-        "asin": sp.asin,
-        "acos": sp.acos,
-        "atan": sp.atan,
-        "sinh": sp.sinh,
-        "cosh": sp.cosh,
-        "tanh": sp.tanh,
-        "sqrt": sp.sqrt,
-        "log": sp.log,
-        "exp": sp.exp,
-        "abs": sp.Abs,
-    }
+    validate_expression(s)
+    local_dict: dict[str, Any] = {c: sp.Symbol(c) for c in "abcdfghjklmnopqrstuvwxyzABCDFGHJKLMNOPQRSTUVWXYZ"}
+    local_dict.update({
+        "e": sp.E, "E": sp.E, "I": sp.I, "pi": sp.pi, "oo": sp.oo, "inf": sp.oo, "infinity": sp.oo, "i": sp.I,
+        "sin": sp.sin, "cos": sp.cos, "tan": sp.tan, "sec": sp.sec, "csc": sp.csc, "cot": sp.cot,
+        "asin": sp.asin, "acos": sp.acos, "atan": sp.atan, "sinh": sp.sinh, "cosh": sp.cosh, "tanh": sp.tanh,
+        "sqrt": sp.sqrt, "log": sp.log, "exp": sp.exp, "abs": sp.Abs, "gamma": sp.gamma,
+        "factorial": sp.factorial, "floor": sp.floor, "ceiling": sp.ceiling, "sign": sp.sign,
+    })
     transformations = standard_transformations + (implicit_multiplication_application, convert_xor)
-    return parse_expr(s, local_dict=local_dict, transformations=transformations)
+    glob: dict[str, Any] = {}
+    exec("from sympy import *", glob)  # noqa: S102 - fixed text; names AND builtins below are restricted
+    glob["__builtins__"] = {}
+    return parse_expr(s, local_dict=local_dict, global_dict=glob, transformations=transformations)
 
 
 def _pick_var(expr: Any, var_name: str | None) -> Any:
@@ -272,7 +282,36 @@ def solve_symbolic(
         fast = try_fast_arithmetic(raw)
         if fast is not None:
             return fast
+    return _run_worker({"expression": raw, "operation": operation, "variable": variable,
+                        "lower": lower, "upper": upper, "point": point})
 
+
+WORKER_TIMEOUT = 8.0
+
+
+def _run_worker(payload: dict[str, Any]) -> dict[str, Any]:
+    """SymPy runs in a throw-away child with a time and memory limit: nothing can hang or eat the machine."""
+    import json
+    import subprocess
+    import sys
+    import proc
+    try:
+        rc, out, err = proc.run([sys.executable, "-I", "-B", os.path.abspath(__file__), "--worker"],
+                                input=json.dumps(payload).encode(), timeout=WORKER_TIMEOUT, limit_bytes=2 * 1024 ** 3)
+        res = json.loads(out.decode("utf-8", "replace") or "null")
+        return res if isinstance(res, dict) else {"ok": False, "error": "Math engine failed."}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "That calculation took too long and was stopped."}
+    except Exception:
+        return {"ok": False, "error": "Math engine failed."}
+
+
+def _solve_local(expression: str, operation: str = "auto", variable: str | None = None, lower: str | None = None,
+                 upper: str | None = None, point: str | None = None) -> dict[str, Any]:
+    """The actual SymPy work. Only called inside the worker process."""
+    raw = expression.strip()
+    if variable is not None and not re.fullmatch(r"[A-Za-z]", variable):
+        return {"ok": False, "error": "variable must be a single letter"}
     import sympy as sp
 
     op = operation.lower().strip()
@@ -438,4 +477,16 @@ def solve_symbolic(
             "latex": sp.latex(ans),
         }
     except Exception as exc:
-        return {"ok": False, "error": f"Could not solve expression: {exc}"}
+        return {"ok": False, "error": f"Could not solve expression: {str(exc)[:120]}"}
+
+
+if __name__ == "__main__" and "--worker" in __import__("sys").argv:
+    import json
+    import sys
+    try:
+        req = json.loads(sys.stdin.read(20000))
+        res = _solve_local(**{k: req.get(k) for k in ("expression", "operation", "variable", "lower", "upper", "point")
+                              if req.get(k) is not None})
+    except BaseException as exc:  # noqa: BLE001 - worker must always answer with JSON
+        res = {"ok": False, "error": f"Could not solve expression: {type(exc).__name__}"}
+    sys.stdout.write(json.dumps(res))
