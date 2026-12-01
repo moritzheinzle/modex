@@ -35,11 +35,11 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
         Btn { visible: AiService.busy; Layout.preferredWidth: sl.implicitWidth + Theme.s4 + Theme.sp(16); Layout.preferredHeight: Theme.sp(26); onClicked: AiService.cancel()
             Row { anchors.centerIn: parent; spacing: Theme.s1
-                Glyph { text: "\uf04d"; font.pixelSize: Theme.sp(9); color: Theme.bad; anchors.verticalCenter: parent.verticalCenter }
+                Icon { name: "stop"; size: Theme.sp(10); color: Theme.bad; anchors.verticalCenter: parent.verticalCenter }
                 Label { id: sl; text: "Stop"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter } } }
         Btn { visible: !AiService.busy && AiService.response !== ""; Layout.preferredWidth: cl.implicitWidth + Theme.s4 + Theme.sp(16); Layout.preferredHeight: Theme.sp(26); onClicked: Island.copy(AiService.response)
             Row { anchors.centerIn: parent; spacing: Theme.s1
-                Glyph { text: "\uf0c5"; font.pixelSize: Theme.sp(10); color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
+                Icon { name: "copy"; size: Theme.sp(12); color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
                 Label { id: cl; text: "Copy"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter } } } }
     ConfirmCard { visible: AiService.attention; Layout.fillWidth: true }
     Label { visible: AiService.runOutput !== ""; Layout.fillWidth: true; text: AiService.runOutput; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone; font.pixelSize: Theme.fsSmall; maximumLineCount: 8 }

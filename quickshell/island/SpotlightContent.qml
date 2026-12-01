@@ -56,13 +56,13 @@ Item {
         return String(+r.toPrecision(12));
     }
     function actions() {
-        const a = [{ name: "Open settings", sub: "Settings", icon: "", run: () => Ui.pin("settings", c.scrName, 0) },
-                   { name: "Next theme", sub: "Settings", icon: "", run: () => Settings.cycleTheme() },
-                   { name: "Next bar style", sub: "Settings", icon: "", run: () => Settings.cycleBarStyle() },
-                   { name: "Toggle quiet notifications", sub: "Settings", icon: "", run: () => { Notifs.dnd = !Notifs.dnd; } },
-                   { name: "Start or pause focus timer", sub: "Focus", icon: "", run: () => Focus.toggle() }];
-        for (const s of Settings.styles) a.push({ name: "Bar style: " + s, sub: "Settings", icon: "", run: () => Settings.setBarStyle(s) });
-        for (const t of Settings.themeIds) a.push({ name: "Theme: " + t, sub: "Settings", icon: "", run: () => Settings.setTheme(t) });
+        const a = [{ name: "Open settings", sub: "Settings", icon: "settings", run: () => Ui.pin("settings", c.scrName, 0) },
+                   { name: "Next theme", sub: "Settings", icon: "palette", run: () => Settings.cycleTheme() },
+                   { name: "Next bar style", sub: "Settings", icon: "palette", run: () => Settings.cycleBarStyle() },
+                   { name: "Toggle quiet notifications", sub: "Settings", icon: "bell-off", run: () => { Notifs.dnd = !Notifs.dnd; } },
+                   { name: "Start or pause focus timer", sub: "Focus", icon: "clock", run: () => Focus.toggle() }];
+        for (const s of Settings.styles) a.push({ name: "Bar style: " + s, sub: "Settings", icon: "palette", run: () => Settings.setBarStyle(s) });
+        for (const t of Settings.themeIds) a.push({ name: "Theme: " + t, sub: "Settings", icon: "palette", run: () => Settings.setTheme(t) });
         return a;
     }
     function score(name, q) {
@@ -80,16 +80,16 @@ Item {
         const q = query.toLowerCase();
         const out = [];
         const cv = q !== "" && !prefixAsk ? calc(query) : null;
-        if (cv !== null) out.push({ kind: "calc", name: "= " + cv, sub: "Enter copies the result", value: cv, glyph: "", s: 1000 });
+        if (cv !== null) out.push({ kind: "calc", name: "= " + cv, sub: "Enter copies the result", value: cv, glyph: "calculator", s: 1000 });
         const add = (list, kind) => { for (const e of list) { const s = q === "" ? 1 : score(e.name, q); if (s >= 0) out.push(Object.assign({}, e, { kind: kind, s: s })); } };
         if (!prefixAsk) {
             add(DesktopEntries.applications.values.filter(e => !e.noDisplay).map(e => ({ name: e.name, sub: e.genericName || e.comment || "App", entry: e, icon: e.icon })), "app");
-            if (q !== "") add(Niri.windows.map(w => ({ name: w.title || w.app_id || "Window", sub: "Window", win: w, iconPath: Niri.iconFor(w.app_id), glyph: "" })), "win");
+            if (q !== "") add(Niri.windows.map(w => ({ name: w.title || w.app_id || "Window", sub: "Window", win: w, iconPath: Niri.iconFor(w.app_id), glyph: "app" })), "win");
             if (q !== "") add(c.actions().map(a => Object.assign(a, { glyph: a.icon, icon: "" })), "act");
         }
         const rest = out.filter(o => o.kind !== "calc").sort((a, b) => b.s - a.s).slice(0, q === "" ? 6 : 40);
         const res = out.filter(o => o.kind === "calc").concat(rest);
-        if (q !== "") res.push({ kind: "ai", name: (merged ? "Ask: " : "Ask AI: ") + query, sub: merged ? "Tab" : "Assistant", glyph: "", s: 0 });
+        if (q !== "") res.push({ kind: "ai", name: (merged ? "Ask: " : "Ask AI: ") + query, sub: merged ? "Tab" : "Assistant", glyph: "sparkle", s: 0 });
         return res;
     }
     // the first non-ask result is a clear match when it starts with what was typed (or equals it) and the query is short
@@ -159,7 +159,7 @@ Item {
                     Item { width: Theme.sp(24); height: parent.height
                         Image { id: ic; anchors.centerIn: parent; width: Theme.sp(24); height: width; sourceSize.width: 48; sourceSize.height: 48; fillMode: Image.PreserveAspectFit; asynchronous: true
                             source: row.modelData.iconPath ? row.modelData.iconPath : (row.modelData.icon ? Quickshell.iconPath(row.modelData.icon, true) : ""); visible: status === Image.Ready }
-                        Glyph { anchors.centerIn: parent; visible: ic.status !== Image.Ready; text: row.modelData.glyph || ""; color: row.modelData.kind === "ai" ? Theme.accent : Theme.muted } }
+                        Icon { anchors.centerIn: parent; visible: ic.status !== Image.Ready; name: row.modelData.glyph || ""; color: row.modelData.kind === "ai" ? Theme.accent : Theme.muted; size: Theme.sp(20); check: "box" } }
                     Label { anchors.verticalCenter: parent.verticalCenter; width: parent.width - Theme.sp(24) - Theme.sp(150); text: row.modelData.name; font.weight: row.modelData.kind === "calc" ? Font.DemiBold : Font.Normal; font.pixelSize: Theme.fs + 1 }
                     Label { anchors.verticalCenter: parent.verticalCenter; width: Theme.sp(120); text: row.modelData.sub; color: Theme.muted; font.pixelSize: Theme.fsSmall; horizontalAlignment: Text.AlignRight } }
                 MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -201,7 +201,7 @@ Item {
             Btn { Layout.preferredWidth: nb.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(26); onClicked: { AiService.newChat(); Island.spotView = "search"; }
                 Label { id: nb; anchors.centerIn: parent; text: "New chat"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone } }
             Btn { visible: !AiService.busy; Layout.preferredWidth: Theme.sp(34); Layout.preferredHeight: Theme.sp(26); onClicked: Island.spotView = "search"
-                Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.fsSmall } } }
+                Icon { anchors.centerIn: parent; name: "search"; size: Theme.sp(16); check: "box" } } }
     }
     property bool showHist: false
     function takePrefill() { if (merged && visible && Island.spotPrefill !== "") { field.text = Island.spotPrefill; Island.spotPrefill = ""; field.input.cursorPosition = field.text.length; navigated = false; } }

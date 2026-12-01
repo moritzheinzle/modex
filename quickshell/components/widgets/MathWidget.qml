@@ -29,7 +29,7 @@ WidgetBase {
                 Label { id: np; anchors.centerIn: parent; text: "≈ " + wd.numeric; font.pixelSize: Theme.fsSmall; font.family: Theme.iconFont; elide: Text.ElideNone } }
             Btn { id: cp; height: Theme.sp(24); width: cl.implicitWidth + Theme.s3 * 2; radius: height / 2; onClicked: { Island.copy(wd.result || ""); Island.osd("custom", "", "Copied", -1, 1400, wd.result || ""); }
                 Row { id: cl; anchors.centerIn: parent; spacing: Theme.s1
-                    Glyph { text: ""; font.pixelSize: Theme.fsSmall; anchors.verticalCenter: parent.verticalCenter }
+                    Icon { name: "copy"; size: Theme.sp(14); anchors.verticalCenter: parent.verticalCenter }
                     Label { text: "Copy"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter } } } }
         Label { width: parent.width; visible: (wd.latex || "") !== ""; topPadding: Theme.s1; text: w.plain(wd.latex); color: Theme.muted; font.pixelSize: Theme.fsSmall; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight }
     }

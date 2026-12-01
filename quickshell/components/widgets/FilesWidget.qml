@@ -15,7 +15,7 @@ WidgetBase {
         Repeater { model: w.rows
             Rectangle { required property var modelData; width: col.width; height: Theme.sp(40); radius: Theme.corner(height); color: fm.containsMouse ? Theme.chipHover : "transparent"
                 Row { anchors.fill: parent; anchors.leftMargin: Theme.s2; spacing: Theme.s2
-                    Glyph { text: modelData.kind === "dir" || modelData.kind === "folder" ? "\uf07b" : "\uf15b"; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                    Icon { name: modelData.kind === "dir" || modelData.kind === "folder" ? "folder" : "file"; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter; size: Theme.sp(16) }
                     Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - Theme.sp(40)
                         Label { width: parent.width; text: modelData.name; font.weight: Font.Medium }
                         Label { width: parent.width; text: modelData.path; color: Theme.muted; font.pixelSize: Theme.fsXs; elide: Text.ElideMiddle } } }

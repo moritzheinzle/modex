@@ -30,7 +30,7 @@ Item {
     function widthAt(l) {
         if (!avail || hiddenByStyle) return 0;
         if (tight && l >= 3 && optional.indexOf(modId) >= 0) return 0;
-        const pad = tight ? Theme.sp(6) : Theme.sp(12), gw = Theme.sp(19), s5 = Theme.sp(8);
+        const pad = tight ? Theme.sp(6) : Theme.sp(12), gw = Theme.sp(16), s5 = Theme.sp(8);
         if (modId === "__gear") return l >= 4 ? 0 : Theme.sp(18);
         if (styled) return (l >= 4 && modId !== "battery") ? 0 : (tight ? Math.max(Theme.sp(22), glyphW() + Theme.sp(2)) : pad + glyphW());
         switch (modId) {
@@ -59,29 +59,25 @@ Item {
         default: return bars ? Theme.sp(18) : Theme.sp(20);
         }
     }
-    function batGlyph() {
-        if (Sys.charging) return "";
-        const p = Sys.batteryPct;
-        return p > 87 ? "" : p > 62 ? "" : p > 37 ? "" : p > 12 ? "" : "";
-    }
+    function batGlyph() { return "battery:" + (Math.max(0, Math.min(100, Sys.batteryPct)) / 100); }
     function short(s, n) { return s.length > n ? s.substring(0, n - 1) + "…" : s; }
     readonly property var info: {
         switch (modId) {
         case "clock": return { g: "", t: Clock.timeFull, c: Theme.text };
-        case "media": return { g: "", t: compact || !Media.has ? "" : short(Media.title, 26), c: Media.playing ? Theme.accent : Theme.muted };
+        case "media": return { g: "music", t: compact || !Media.has ? "" : short(Media.title, 26), c: Media.playing ? Theme.accent : Theme.muted };
         case "volume": return { g: Sys.volGlyph, t: Math.round(Sys.volume * 100) + "%", c: Sys.muted ? Theme.muted : Theme.text };
-        case "brightness": return { g: "", t: Math.round(Sys.brightness * 100) + "%", c: Theme.text };
-        case "network": return { g: Sys.netKind === "ethernet" ? "" : "", t: compact || !Sys.netUp ? "" : short(Sys.netName, 14), c: Sys.netUp ? Theme.text : Theme.muted };
-        case "bluetooth": return { g: "", t: Sys.btDevices.length > 0 ? String(Sys.btDevices.length) : "", c: Sys.btOn ? Theme.text : Theme.muted };
+        case "brightness": return { g: "sun", t: Math.round(Sys.brightness * 100) + "%", c: Theme.text };
+        case "network": return { g: Sys.netKind === "ethernet" ? "ethernet" : "wifi:" + (!Sys.netUp ? 0 : Sys.netKind !== "wifi" ? 3 : Sys.netSignal > 75 ? 3 : Sys.netSignal > 50 ? 2 : 1), t: compact || !Sys.netUp ? "" : short(Sys.netName, 14), c: Sys.netUp ? Theme.text : Theme.muted };
+        case "bluetooth": return { g: "bluetooth", t: Sys.btDevices.length > 0 ? String(Sys.btDevices.length) : "", c: Sys.btOn ? Theme.text : Theme.muted };
         case "battery": return { g: batGlyph(), t: Sys.batteryPct + "%", c: Sys.batteryPct < 15 && !Sys.charging ? Theme.bad : Sys.charging ? Theme.good : Theme.text };
-        case "cpu": return { g: "", t: Sys.cpu + "%", c: Sys.cpu > 85 ? Theme.warn : Theme.text };
-        case "ram": return { g: "", t: Sys.ram + "%", c: Sys.ram > 85 ? Theme.warn : Theme.text };
-        case "disk": return { g: "\uf0a0", t: Sys.disk + "%", c: Sys.disk > 90 ? Theme.warn : Theme.text };
-        case "temp": return { g: "\uf2c9", t: Sys.temp + "\u00b0", c: Sys.temp > 85 ? Theme.bad : Sys.temp > 70 ? Theme.warn : Theme.text };
-        case "notifications": return { g: Notifs.dnd ? "" : "", t: Notifs.unread > 0 ? String(Notifs.unread) : "", c: Notifs.unread > 0 ? Theme.accent : Theme.text };
-        case "focus": return { g: "", t: (Focus.running || Focus.done || Focus.remaining < Settings.focusMinutes * 60) ? Focus.text : "", c: Focus.running ? Theme.accent : Theme.text };
-        case "__gear": return { g: "\uf013", t: "", c: Theme.muted };
-        case "ai": return { g: "", t: "", c: AiService.attention ? Theme.warn : AiService.busy ? Theme.accent : Theme.muted };
+        case "cpu": return { g: "cpu", t: Sys.cpu + "%", c: Sys.cpu > 85 ? Theme.warn : Theme.text };
+        case "ram": return { g: "ram", t: Sys.ram + "%", c: Sys.ram > 85 ? Theme.warn : Theme.text };
+        case "disk": return { g: "disk", t: Sys.disk + "%", c: Sys.disk > 90 ? Theme.warn : Theme.text };
+        case "temp": return { g: "temp", t: Sys.temp + "\u00b0", c: Sys.temp > 85 ? Theme.bad : Sys.temp > 70 ? Theme.warn : Theme.text };
+        case "notifications": return { g: Notifs.dnd ? "bell-off" : "bell", t: Notifs.unread > 0 ? String(Notifs.unread) : "", c: Notifs.unread > 0 ? Theme.accent : Theme.text };
+        case "focus": return { g: "hourglass", t: (Focus.running || Focus.done || Focus.remaining < Settings.focusMinutes * 60) ? Focus.text : "", c: Focus.running ? Theme.accent : Theme.text };
+        case "__gear": return { g: "settings", t: "", c: Theme.muted };
+        case "ai": return { g: "sparkle", t: "", c: AiService.attention ? Theme.warn : AiService.busy ? Theme.accent : Theme.muted };
         }
         return { g: "", t: "", c: Theme.text };
     }
@@ -114,7 +110,7 @@ Item {
             Row {
                 id: row; visible: !m.styled; anchors.centerIn: parent; spacing: Theme.sp(8)
                 Pulse { visible: m.modId === "ai" && (AiService.busy || AiService.attention); running: visible; tone: AiService.attention ? Theme.warn : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-                Glyph { visible: m.info.g !== "" && !(m.modId === "ai" && AiService.busy); text: m.info.g; color: m.info.c; font.pixelSize: Theme.sp(m.modId === "__gear" ? 11 : 13); anchors.verticalCenter: parent.verticalCenter }
+                Icon { visible: m.info.g !== "" && !(m.modId === "ai" && AiService.busy); name: m.info.g; charging: m.modId === "battery" && Sys.charging; color: m.info.c; size: Theme.sp(16); anchors.verticalCenter: parent.verticalCenter }
                 Label { visible: m.info.t !== "" && (m.level < 3 || m.modId === "battery") && !(m.tight && m.styled); text: m.info.t; color: m.info.c; anchors.verticalCenter: parent.verticalCenter
                     font.weight: Font.Medium; font.pixelSize: Theme.fs; font.features: { "tnum": 1 } }
             }

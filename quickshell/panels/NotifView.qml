@@ -13,7 +13,7 @@ Column {
         Title { text: "Notifications"; Layout.fillWidth: true; Layout.minimumWidth: implicitWidth }
         Label { text: "Quiet"; color: Theme.muted; font.pixelSize: Theme.fsSmall }
         Toggle { checked: Notifs.dnd; onToggled: c => Notifs.dnd = c }
-        IconButton { icon: ""; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Notifs.clear() } }
+        IconButton { icon: "trash"; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Notifs.clear() } }
     Label { visible: Notifs.history.length === 0; text: "No notifications"; color: Theme.muted; width: parent.width }
     Flickable { id: fl; width: parent.width; height: Math.min(v.maxH, inner.implicitHeight); contentHeight: inner.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
         Column { id: inner; width: fl.width; spacing: Theme.sp(6)
@@ -25,7 +25,8 @@ Column {
                 RowLayout { Layout.fillWidth: true
                     Label { text: modelData.app; color: Theme.muted; font.pixelSize: Theme.fsSmall; Layout.fillWidth: true }
                     Label { text: modelData.time; color: Theme.muted; font.pixelSize: Theme.fsSmall }
-                    Label { text: "×"; font.pixelSize: Theme.fsBig; MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: Notifs.remove(modelData.id) } } }
+                    Item { Layout.preferredWidth: Theme.sp(16); Layout.preferredHeight: Theme.sp(16); Icon { anchors.centerIn: parent; name: "close"; size: Theme.sp(14); color: Theme.muted; check: "box" }
+                        MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: Notifs.remove(modelData.id) } } }
                 Label { Layout.fillWidth: true; text: modelData.summary; font.weight: Font.DemiBold; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
                 Label { Layout.fillWidth: true; visible: text !== ""; text: modelData.body; color: Theme.muted; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; font.pixelSize: Theme.fsSmall }
                 Flow { Layout.fillWidth: true; spacing: 6; visible: modelData.actions.length > 0

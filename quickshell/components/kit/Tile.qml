@@ -20,7 +20,7 @@ Rectangle {
     border.width: highlighted ? 2 : 0; border.color: Theme.text
     Behavior on color { enabled: Theme.motion; ColorAnimation { duration: Theme.dur / 2 } }
     readonly property color fg: active ? Theme.accentText : Theme.text
-    Glyph { id: g; x: wide ? Theme.s3 : (t.width - width) / 2; y: wide ? (t.height - height) / 2 : Theme.s3; text: t.icon; color: t.fg; font.pixelSize: Theme.icon }
+    Icon { id: g; x: wide ? Theme.s3 : (t.width - width) / 2; y: wide ? (t.height - height) / 2 : Theme.s3; name: t.icon; color: t.fg; size: Theme.sp(20) }
     Column { visible: t.wide; x: g.x + g.width + Theme.s2; width: t.width - x - (t.chevron ? Theme.s5 + Theme.s2 : Theme.s3); anchors.verticalCenter: parent.verticalCenter; spacing: 0
         Label { width: parent.width; text: t.label; color: t.fg; font.weight: Font.DemiBold }
         Label { width: parent.width; text: t.sub; color: t.fg; opacity: 0.8; font.pixelSize: Theme.fsSmall; visible: text !== "" } }
@@ -28,6 +28,6 @@ Rectangle {
         horizontalAlignment: Text.AlignHCenter; text: t.label; color: t.fg; font.pixelSize: Theme.fsSmall; elide: Text.ElideRight }
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: t.clicked() }
     Rectangle { visible: t.chevron; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; width: Theme.s5 + Theme.s3; radius: t.radius; color: cm.containsMouse ? Qt.rgba(0, 0, 0, 0.12) : "transparent"
-        Glyph { anchors.centerIn: parent; text: ""; color: t.fg; font.pixelSize: Theme.fsSmall }
+        Icon { anchors.centerIn: parent; name: "chevron-right"; color: t.fg; size: Theme.sp(16); check: "box" }
         MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: t.detail() } }
 }

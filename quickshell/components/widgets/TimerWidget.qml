@@ -20,14 +20,14 @@ WidgetBase {
                 readonly property bool done: modelData.status === "done" || left <= 0
                 Ring { id: ring; width: parent.height; height: width; thickness: Theme.sp(w.single ? 7 : 5); value: row.done ? 1 : row.secs / modelData.durationSec
                     color: row.done ? Theme.good : Theme.accent; animate: false
-                    Glyph { anchors.centerIn: parent; text: row.done ? "" : ""; color: row.done ? Theme.good : Theme.muted; font.pixelSize: w.single ? Theme.fsBig : Theme.fsSmall } }
+                    Icon { anchors.centerIn: parent; name: row.done ? "check" : "hourglass"; color: row.done ? Theme.good : Theme.muted; size: w.single ? Theme.sp(18) : Theme.sp(14); check: "box" } }
                 Column { x: ring.width + Theme.s3; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - Theme.sp(52); spacing: 0
                     Label { width: parent.width; text: AiService.fmtLeft(row.secs); font.pixelSize: Theme.sp(w.single ? 34 : 20); font.weight: Font.Light; font.features: { "tnum": 1 }; color: row.done ? Theme.good : Theme.text; elide: Text.ElideNone
                         visible: !row.done }
                     Label { width: parent.width; visible: row.done; text: "Time is up"; font.pixelSize: Theme.sp(w.single ? 24 : 16); color: Theme.good; font.weight: Font.DemiBold }
                     Label { width: parent.width; text: (modelData.label !== "" ? modelData.label + "  ·  " : "") + Math.round(modelData.durationSec / 60 * 10) / 10 + " min"; color: Theme.muted; font.pixelSize: Theme.fsSmall } }
                 Rectangle { anchors.right: parent.right; anchors.rightMargin: w.single ? Theme.sp(26) : 0; anchors.verticalCenter: parent.verticalCenter; width: Theme.sp(24); height: width; radius: width / 2; color: xm.containsMouse ? Theme.chipHover : "transparent"
-                    Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.fsSmall; color: Theme.muted }
+                    Icon { anchors.centerIn: parent; name: "close"; size: Theme.sp(14); color: Theme.muted }
                     MouseArea { id: xm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: AiService.removeTimer(row.modelData.id) } }
             } }
     }

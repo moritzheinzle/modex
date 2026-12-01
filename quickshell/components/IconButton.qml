@@ -5,5 +5,5 @@ Chip {
     property string icon: ""
     property color iconColor: active ? Theme.accentText : Theme.text
     implicitWidth: Theme.sp(28); implicitHeight: Theme.sp(28)
-    Glyph { anchors.centerIn: parent; text: b.icon; color: b.iconColor; font.pixelSize: Theme.sp(13) }
+    Icon { anchors.centerIn: parent; name: b.icon; color: b.iconColor; size: Theme.sp(16); check: "box" }
 }

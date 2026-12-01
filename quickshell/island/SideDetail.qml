@@ -20,7 +20,7 @@ Item {
     readonly property var rightMap: ({ volume: "v-sound", network: "v-net", battery: "v-power", notifications: "v-notifs", tray: "v-tray", cpu: "v-sys", ram: "v-sys", disk: "v-sys", temp: "v-sys" })
     readonly property var files: ({ "v-sound": "views/SoundView.qml", "v-net": "views/NetView.qml", "v-power": "views/PowerView.qml", "v-notifs": "views/NotifsView.qml",
         "v-tray": "views/TrayView.qml", "v-sys": "views/SysView.qml", cc: "ControlCenter.qml", hub: "HubContent.qml" })
-    readonly property var glyphs: ({ "v-sound": "", "v-net": "", "v-power": "", "v-notifs": "", "v-tray": "", "v-sys": "", cc: "" })
+    readonly property var glyphs: ({ "v-sound": "volume:2", "v-net": "wifi:3", "v-power": "battery:1", "v-notifs": "bell", "v-tray": "menu", "v-sys": "cpu", cc: "grid" })
     function valid(p, sd) {
         if (sd === "left") return p === "hub";
         return sd === "right" && p !== "" && (p === "settings" || Settings.right.indexOf(p) >= 0);
@@ -109,7 +109,7 @@ Item {
         Btn { visible: d.viewKey !== "cc" && d.viewKey !== ""; anchors.right: parent.right; anchors.rightMargin: Theme.s3; anchors.verticalCenter: parent.verticalCenter
             width: cl.implicitWidth + Theme.sp(34); height: Theme.sp(26); onClicked: d.pick("cc")
             Row { anchors.centerIn: parent; spacing: Theme.s1
-                Glyph { text: ""; font.pixelSize: Theme.sp(10); color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
+                Icon { name: "grid"; size: Theme.sp(12); color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
                 Label { id: cl; text: "Control center"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter } } }
     }
 }

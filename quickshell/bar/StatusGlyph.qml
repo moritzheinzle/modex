@@ -36,30 +36,21 @@ Item {
         }
         return Theme.text;
     }
-    readonly property string glyph: modId === "volume" ? Sys.volGlyph : modId === "brightness" ? "" : modId === "cpu" ? "" : modId === "ram" ? "" : ""
+    readonly property string glyph: modId === "volume" ? Sys.volGlyph : modId === "brightness" ? "sun" : modId === "cpu" ? "cpu" : modId === "ram" ? "ram" : ""
     readonly property bool capsule: modId === "battery"
     readonly property bool dot: modId === "notifications"
     readonly property real u: Theme.sp(1)
     implicitHeight: Theme.sp(20)
     implicitWidth: capsule ? Theme.sp(27) : dot ? Theme.sp(10) : arcs ? Theme.sp(20) : bars ? (modId === "cpu" || modId === "ram" || modId === "disk" || modId === "temp" ? Theme.sp(7) : Theme.sp(18)) : Theme.sp(20)
 
-    // ---- battery capsule (bars, minimal) or ring with a bolt (rings)
-    Item {
-        visible: g.capsule && g.sty !== "rings"
-        anchors.centerIn: parent; width: Theme.sp(25); height: Theme.sp(12)
-        Rectangle { id: shell; width: Theme.sp(22); height: parent.height; radius: height / 3.2; color: "transparent"; border.width: 1; border.color: Theme.muted
-            Rectangle { x: Theme.sp(2); y: Theme.sp(2); height: parent.height - Theme.sp(4); radius: Math.max(1, height / 3.5); color: g.tone
-                width: Math.max(height, (shell.width - Theme.sp(4)) * g.val)
-                Behavior on width { enabled: Theme.motion; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } } }
-            Glyph { visible: Sys.charging; anchors.centerIn: parent; text: ""; font.pixelSize: Theme.sp(9); color: Theme.accentText } }
-        Rectangle { x: Theme.sp(22) + 1; anchors.verticalCenter: parent.verticalCenter; width: Theme.sp(2); height: Theme.sp(5); radius: 1; color: Theme.muted }
-    }
-    Ring { visible: g.capsule && g.sty === "rings"; anchors.centerIn: parent; width: Theme.sp(21); height: width; thickness: Theme.sp(2.6); value: g.val; color: g.tone
-        Glyph { anchors.centerIn: parent; visible: Sys.charging; text: ""; font.pixelSize: Theme.sp(9); color: Theme.good } }
+    // ---- battery: real geometry (the charge is the fill), bolt over it while charging; rings get a ring with a bolt
+    Icon { visible: g.capsule && g.sty !== "rings"; anchors.centerIn: parent; name: "battery"; level: g.val; charging: Sys.charging; size: Theme.sp(24); color: g.tone }
+    Ring { visible: g.capsule && g.sty === "rings"; anchors.centerIn: parent; width: Theme.sp(20); height: width; thickness: Theme.sp(2.6); value: g.val; color: g.tone
+        Icon { anchors.centerIn: parent; visible: Sys.charging; name: "bolt"; size: Theme.sp(12); color: Theme.good } }
 
     // ---- value rings (volume, brightness, cpu, ram)
-    Ring { visible: g.sty === "rings" && !g.capsule && !g.arcs && !g.dot; anchors.centerIn: parent; width: Theme.sp(21); height: width; thickness: Theme.sp(2.6); value: g.val; color: g.tone
-        Glyph { anchors.centerIn: parent; text: g.glyph; font.pixelSize: Theme.sp(8); color: g.tone === Theme.accent ? Theme.text : g.tone } }
+    Ring { visible: g.sty === "rings" && !g.capsule && !g.arcs && !g.dot; anchors.centerIn: parent; width: Theme.sp(20); height: width; thickness: Theme.sp(2.6); value: g.val; color: g.tone
+        Icon { anchors.centerIn: parent; name: g.glyph; size: Theme.sp(10); color: g.tone === Theme.accent ? Theme.text : g.tone } }
 
     // ---- vertical level bars (volume, brightness)
     Row { visible: g.bars && !g.capsule && !g.arcs && !g.dot && g.modId !== "cpu" && g.modId !== "ram" && g.modId !== "disk" && g.modId !== "temp"; anchors.centerIn: parent; spacing: Theme.sp(2); height: Theme.sp(15)
@@ -72,16 +63,8 @@ Item {
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(width, parent.height * g.val); radius: width / 2; color: g.tone
             Behavior on height { enabled: Theme.motion; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } } } }
 
-    // ---- Wi-Fi as three arc segments around a dot
-    Item { visible: g.arcs; anchors.centerIn: parent; width: Theme.sp(20); height: Theme.sp(16)
-        Item { id: fan; x: 0; y: 0; width: parent.width; height: parent.height
-            Repeater { model: 3
-                Ring { required property int index
-                    readonly property real d: Theme.sp(8 + index * 8)
-                    width: d; height: d; x: (fan.width - d) / 2; y: fan.height - Theme.sp(2) - d / 2; thickness: Theme.sp(2.1)
-                    startAngle: -135; sweep: 90; value: g.wifiLevel > index ? 1 : 0; color: Theme.text; track: Theme.chipHover; animate: false
-                    opacity: Sys.netUp ? 1 : 0.5 } }
-            Rectangle { width: Theme.sp(3.4); height: width; radius: width / 2; x: (fan.width - width) / 2; y: fan.height - Theme.sp(2) - height / 2; color: Sys.netUp ? Theme.text : Theme.muted } } }
+    // ---- Wi-Fi: three arcs above a dot, the signal is the number of lit arcs
+    Icon { visible: g.arcs; anchors.centerIn: parent; name: "wifi"; level: g.wifiLevel; size: Theme.sp(20); color: Sys.netUp ? Theme.text : Theme.muted }
 
     // ---- notifications as a dot
     Rectangle { visible: g.dot; anchors.centerIn: parent; width: Theme.sp(8); height: width; radius: width / 2

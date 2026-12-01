@@ -11,10 +11,10 @@ Column {
     readonly property int days: new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate()
     RowLayout {
         width: parent.width
-        IconButton { icon: ""; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Ui.calOffset-- }
-        Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; font.weight: Font.DemiBold
+        IconButton { icon: "chevron-left"; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Ui.calOffset-- }
+        Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; font.weight: Font.DemiBold; elide: Text.ElideNone
             text: Qt.formatDate(v.base, "MMMM yyyy"); MouseArea { anchors.fill: parent; onClicked: Ui.calOffset = 0 } }
-        IconButton { icon: ""; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Ui.calOffset++ }
+        IconButton { icon: "chevron-right"; implicitWidth: Theme.sp(24); implicitHeight: Theme.sp(24); onClicked: Ui.calOffset++ }
     }
     Grid {
         columns: 7; width: parent.width

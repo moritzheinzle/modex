@@ -27,19 +27,19 @@ Item {
     // what a tile shows and does; read inside bindings, so tiles update on their own
     function tileDef(id) {
         switch (id) {
-        case "wifi": return { icon: "\uf1eb", label: "Wi-Fi", chevron: true, hl: cc.hl === "network", active: Connect.fake || Sys.wifiOn,
+        case "wifi": return { icon: "wifi:3", label: "Wi-Fi", chevron: true, hl: cc.hl === "network", active: Connect.fake || Sys.wifiOn,
             sub: Connect.fake ? "Sample Home" : (Sys.wifiOn ? (Sys.netUp ? Sys.netName : "Not connected") : "Off"), click: () => { if (!Connect.fake) Sys.setWifi(!Sys.wifiOn); }, detail: () => cc.go("wifi") };
-        case "bt": return { icon: "\uf293", label: "Bluetooth", chevron: true, hl: cc.hl === "bluetooth", active: Connect.fake || Sys.btOn,
+        case "bt": return { icon: "bluetooth", label: "Bluetooth", chevron: true, hl: cc.hl === "bluetooth", active: Connect.fake || Sys.btOn,
             sub: Connect.fake ? "Sample Headphones" : (Sys.btOn ? (Sys.btDevices.length > 0 ? Sys.btDevices[0] : "On") : "Off"), click: () => { if (!Connect.fake) Sys.setBt(!Sys.btOn); }, detail: () => cc.go("bt") };
-        case "focus": return { icon: "\uf186", label: ({ off: "Focus", dnd: "Quiet", work: "Work", sleep: "Sleep" })[Connect.focusMode], sub: Connect.focusMode === "off" ? "" : "On", active: Connect.focusMode !== "off", hl: cc.hl === "notifications", chevron: true,
+        case "focus": return { icon: "moon", label: ({ off: "Focus", dnd: "Quiet", work: "Work", sleep: "Sleep" })[Connect.focusMode], sub: Connect.focusMode === "off" ? "" : "On", active: Connect.focusMode !== "off", hl: cc.hl === "notifications", chevron: true,
             click: () => Connect.setFocusMode(Connect.focusMode === "off" ? "dnd" : "off"), detail: () => cc.go("focus") };
-        case "theme": return { icon: "\uf042", label: Theme.light ? "Light" : "Dark", click: () => cc.darkLight() };
-        case "night": return { icon: "\uf0eb", label: "Night", active: Connect.night, click: () => Connect.toggleNight() };
-        case "power": return { icon: "\uf0e7", label: ({ "power-saver": "Saver", balanced: "Balanced", performance: "Fast" })[Connect.profile] || "Power", active: Connect.profile === "performance", click: () => cc.go("power") };
-        case "mic": return { icon: Sys.micMuted ? "\uf131" : "\uf130", label: "Mic", active: Sys.micMuted, click: () => { if (!Connect.fake) Sys.toggleMicMute(); } };
-        case "shot": return { icon: "\uf030", label: "Shot", click: () => { if (!Connect.fake) { Island.reset(); Niri.run(["screenshot"]); } } };
-        case "awake": return { icon: "\uf0f4", label: "Awake", active: Connect.caffeine, click: () => Connect.toggleCaffeine() };
-        case "display": return { icon: "\uf108", label: "Display", click: () => cc.go("display") };
+        case "theme": return { icon: "contrast", label: Theme.light ? "Light" : "Dark", click: () => cc.darkLight() };
+        case "night": return { icon: "lightbulb", label: "Night", active: Connect.night, click: () => Connect.toggleNight() };
+        case "power": return { icon: "bolt", label: ({ "power-saver": "Saver", balanced: "Balanced", performance: "Fast" })[Connect.profile] || "Power", active: Connect.profile === "performance", click: () => cc.go("power") };
+        case "mic": return { icon: Sys.micMuted ? "mic-off" : "mic", label: "Mic", active: Sys.micMuted, click: () => { if (!Connect.fake) Sys.toggleMicMute(); } };
+        case "shot": return { icon: "camera", label: "Shot", click: () => { if (!Connect.fake) { Island.reset(); Niri.run(["screenshot"]); } } };
+        case "awake": return { icon: "coffee", label: "Awake", active: Connect.caffeine, click: () => Connect.toggleCaffeine() };
+        case "display": return { icon: "display", label: "Display", click: () => cc.go("display") };
         }
         return {};
     }
@@ -51,7 +51,7 @@ Item {
         if (!Connect.fake) Settings.setTheme(pair[Settings.theme] || (Theme.light ? "obsidian" : "paper"));
     }
     component Back: RowLayout { property string title: ""; Layout.fillWidth: true
-        Btn { Layout.preferredWidth: Theme.sp(34); Layout.preferredHeight: Theme.sp(30); onClicked: cc.go("main"); Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.fsSmall } }
+        Btn { Layout.preferredWidth: Theme.sp(34); Layout.preferredHeight: Theme.sp(30); onClicked: cc.go("main"); Icon { anchors.centerIn: parent; name: "chevron-left"; size: Theme.sp(14)} }
         Label { text: parent.title; font.weight: Font.DemiBold; font.pixelSize: Theme.fsL; elide: Text.ElideNone; Layout.fillWidth: true }
         Label { visible: Connect.fake; text: "sample data"; color: Theme.muted; font.pixelSize: Theme.fsXs; elide: Text.ElideNone } }
 
@@ -71,7 +71,7 @@ Item {
                     Btn { Layout.preferredWidth: eb.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(26); active: cc.editing; onClicked: Island.ccEditing = !Island.ccEditing; activeFocusOnTab: true
                         Label { id: eb; anchors.centerIn: parent; text: cc.editing ? "Done" : "Edit"; font.pixelSize: Theme.fsSmall; color: parent.active ? Theme.accentText : Theme.text; elide: Text.ElideNone } }
                     Btn { Layout.preferredWidth: Theme.sp(30); Layout.preferredHeight: Theme.sp(26); onClicked: Settings.set("ccExpanded", !Settings.ccExpanded); activeFocusOnTab: true
-                        Glyph { anchors.centerIn: parent; text: cc.two ? "\uf066" : "\uf065"; font.pixelSize: Theme.fsSmall } } }
+                        Icon { anchors.centerIn: parent; name: cc.two ? "collapse" : "expand"; size: Theme.sp(14)} } }
                 // add chips while editing
                 Flow { visible: cc.editing; Layout.fillWidth: true; spacing: Theme.s1
                     Repeater { model: Settings.ccTileIds.filter(id => !Settings.ccList.some(t => t.id === id))
@@ -82,10 +82,10 @@ Item {
                         CcGrid { id: mainGrid; Layout.fillWidth: true; host: cc; editing: cc.editing
                             tiles: cc.two ? Settings.ccList.filter(t => Settings.ccRich.indexOf(t.id) < 0) : Settings.ccList }
                         RowLayout { Layout.fillWidth: true; spacing: Theme.s2
-                            SliderBar { Layout.fillWidth: true; icon: Connect.fake ? "\uf028" : Sys.volGlyph; value: cc.vol; highlighted: cc.hl === "volume"
+                            SliderBar { Layout.fillWidth: true; icon: Connect.fake ? "volume:2" : Sys.volGlyph; value: cc.vol; highlighted: cc.hl === "volume"
                                 onMoved: v => { if (Connect.fake) cc.sampleVol = v; else Sys.setVolume(v); }; onIconClicked: if (!Connect.fake) Sys.toggleMute() }
-                            Btn { Layout.preferredWidth: Theme.sp(30); Layout.preferredHeight: Theme.sp(44); onClicked: cc.go("v-sound"); Glyph { anchors.centerIn: parent; text: "\uf054"; font.pixelSize: Theme.fsSmall } } }
-                        SliderBar { visible: Sys.brightAvail || Connect.fake; Layout.fillWidth: true; icon: "\uf185"; value: cc.bright; highlighted: cc.hl === "brightness"
+                            Btn { Layout.preferredWidth: Theme.sp(30); Layout.preferredHeight: Theme.sp(44); onClicked: cc.go("v-sound"); Icon { anchors.centerIn: parent; name: "chevron-right"; size: Theme.sp(14)} } }
+                        SliderBar { visible: Sys.brightAvail || Connect.fake; Layout.fillWidth: true; icon: "sun"; value: cc.bright; highlighted: cc.hl === "brightness"
                             onMoved: v => { if (Connect.fake) cc.sampleBright = v; else Sys.setBrightness(v); } }
                         Rectangle { visible: Sys.hasBattery; Layout.fillWidth: true; implicitHeight: Theme.sp(40); radius: Theme.corner(Theme.tile) * 0.7; color: Theme.chip; border.width: cc.hl === "battery" ? 2 : 0; border.color: Theme.text
                             Rectangle { height: parent.height; width: parent.width * Sys.batteryPct / 100; radius: parent.radius; color: Sys.batteryPct < 15 && !Sys.charging ? Theme.bad : Theme.good; opacity: 0.55 }
@@ -112,10 +112,10 @@ Item {
                     Rectangle { required property var modelData; Layout.fillWidth: true; implicitHeight: nr.implicitHeight + Theme.s3 * 2; radius: Theme.corner(Theme.tile) * 0.5; color: Theme.chip
                         ColumnLayout { id: nr; x: Theme.s3; y: Theme.s3; width: parent.width - Theme.s3 * 2; spacing: Theme.s2
                             RowLayout { Layout.fillWidth: true; spacing: Theme.s2
-                                Glyph { text: ""; opacity: 0.35 + 0.65 * modelData.signal / 100; color: modelData.active ? Theme.accent : Theme.text }
+                                Icon { name: "wifi"; level: modelData.signal > 75 ? 3 : modelData.signal > 50 ? 2 : modelData.signal > 25 ? 1 : 0; color: modelData.active ? Theme.accent : Theme.text; size: Theme.sp(16) }
                                 Label { text: modelData.ssid; font.weight: modelData.active ? Font.DemiBold : Font.Normal; Layout.fillWidth: true }
-                                Glyph { visible: modelData.secure; text: ""; font.pixelSize: Theme.fsSmall; color: Theme.muted }
-                                Btn { Layout.preferredWidth: Theme.sp(26); Layout.preferredHeight: Theme.sp(26); onClicked: det.visible = !det.visible; activeFocusOnTab: true; Glyph { anchors.centerIn: parent; text: "\uf129"; font.pixelSize: Theme.fsSmall } }
+                                Icon { visible: modelData.secure; name: "lock"; size: Theme.sp(14); color: Theme.muted }
+                                Btn { Layout.preferredWidth: Theme.sp(26); Layout.preferredHeight: Theme.sp(26); onClicked: det.visible = !det.visible; activeFocusOnTab: true; Icon { anchors.centerIn: parent; name: "info"; size: Theme.sp(14)} }
                                 Btn { Layout.preferredWidth: cl.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(26); active: !modelData.active
                                     onClicked: { if (modelData.active) Connect.disconnectWifi(); else if (modelData.secure && !modelData.known && Connect.knownNames.indexOf(modelData.ssid) < 0) pw.visible = true; else Connect.connectWifi(modelData.ssid, ""); }
                                     Label { id: cl; anchors.centerIn: parent; text: modelData.active ? "Disconnect" : "Connect"; font.pixelSize: Theme.fsSmall; color: modelData.active ? Theme.text : Theme.accentText; elide: Text.ElideNone } } }
@@ -128,7 +128,7 @@ Item {
                                 Field { id: pwf; Layout.fillWidth: true; secret: true; placeholder: "Password"; releaseOnAccept: true
                                     onAccepted: t => { Connect.connectWifi(modelData.ssid, t); text = ""; pw.visible = false; } }
                                 Btn { Layout.preferredWidth: Theme.sp(34); Layout.preferredHeight: Theme.sp(32); onClicked: { Connect.connectWifi(modelData.ssid, pwf.text); pwf.text = ""; pw.visible = false; }
-                                    Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.fsSmall } } } } } }
+                                    Icon { anchors.centerIn: parent; name: "check"; size: Theme.sp(14)} } } } } }
                 Label { visible: Connect.knownNames.length > 0; text: "Known: " + Connect.knownNames.join(", "); color: Theme.muted; font.pixelSize: Theme.fsSmall; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
             } }
 
@@ -143,11 +143,11 @@ Item {
                 Repeater { model: Connect.btList.slice(0, 10)
                     Rectangle { required property var modelData; Layout.fillWidth: true; implicitHeight: Theme.sp(44); radius: Theme.corner(Theme.tile) * 0.5; color: Theme.chip
                         RowLayout { anchors.fill: parent; anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3; spacing: Theme.s2
-                            Glyph { text: ""; color: modelData.connected ? Theme.accent : Theme.muted }
+                            Icon { name: "bluetooth"; color: modelData.connected ? Theme.accent : Theme.muted; size: Theme.sp(16) }
                             ColumnLayout { Layout.fillWidth: true; spacing: 0
                                 Label { Layout.fillWidth: true; text: modelData.name; font.weight: modelData.connected ? Font.DemiBold : Font.Normal }
                                 Label { Layout.fillWidth: true; text: (modelData.connected ? "Connected" : (modelData.paired ? "Paired" : "Nearby")) + (modelData.battery >= 0 ? "  ·  " + modelData.battery + "%" : ""); color: Theme.muted; font.pixelSize: Theme.fsSmall } }
-                            Btn { visible: modelData.paired; Layout.preferredWidth: Theme.sp(26); Layout.preferredHeight: Theme.sp(26); onClicked: Connect.btRemove(modelData); activeFocusOnTab: true; Glyph { anchors.centerIn: parent; text: "\uf1f8"; font.pixelSize: Theme.fsSmall; color: Theme.muted } }
+                            Btn { visible: modelData.paired; Layout.preferredWidth: Theme.sp(26); Layout.preferredHeight: Theme.sp(26); onClicked: Connect.btRemove(modelData); activeFocusOnTab: true; Icon { anchors.centerIn: parent; name: "trash"; size: Theme.sp(14); color: Theme.muted } }
                             Btn { Layout.preferredWidth: bl.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(26); active: !modelData.connected; activeFocusOnTab: true
                                 onClicked: { if (!modelData.paired) Connect.btPair(modelData); else Connect.btToggle(modelData, !modelData.connected); }
                                 Label { id: bl; anchors.centerIn: parent; text: modelData.connected ? "Disconnect" : (modelData.paired ? "Connect" : (modelData.pairing ? "Pairing" : "Pair")); font.pixelSize: Theme.fsSmall; color: modelData.connected ? Theme.text : Theme.accentText; elide: Text.ElideNone } } } } }
@@ -175,7 +175,7 @@ Item {
                 Repeater { model: Connect.streams.slice(0, 5)
                     ColumnLayout { required property var modelData; Layout.fillWidth: true; spacing: 2
                         Label { text: modelData.name; font.pixelSize: Theme.fsSmall; Layout.fillWidth: true }
-                        SliderBar { Layout.fillWidth: true; Layout.preferredHeight: Theme.sp(30); icon: ""; value: modelData.volume; onMoved: v => Connect.setStreamVolume(modelData, v) } } }
+                        SliderBar { Layout.fillWidth: true; Layout.preferredHeight: Theme.sp(30); icon: "volume:2"; value: modelData.volume; onMoved: v => Connect.setStreamVolume(modelData, v) } } }
             } }
 
         // ---------------- Display
@@ -226,9 +226,9 @@ Item {
                 Segmented { options: [{ id: "off", label: "Off" }, { id: "dnd", label: "Do not disturb" }, { id: "work", label: "Work" }, { id: "sleep", label: "Sleep" }]; current: Connect.focusMode; onPicked: id => Connect.setFocusMode(id) }
                 RowLayout { Layout.fillWidth: true
                     Label { text: "Duration"; Layout.fillWidth: true }
-                    IconButton { icon: ""; onClicked: Settings.set("focusMinutes", Settings.focusMinutes - 5) }
+                    IconButton { icon: "minus"; onClicked: Settings.set("focusMinutes", Settings.focusMinutes - 5) }
                     Label { text: Settings.focusMinutes + " min"; Layout.preferredWidth: Theme.sp(60); horizontalAlignment: Text.AlignHCenter; elide: Text.ElideNone }
-                    IconButton { icon: ""; onClicked: Settings.set("focusMinutes", Settings.focusMinutes + 5) } }
+                    IconButton { icon: "plus"; onClicked: Settings.set("focusMinutes", Settings.focusMinutes + 5) } }
                 RowLayout { Layout.fillWidth: true
                     Label { text: Focus.text; font.pixelSize: Theme.fsXl; font.weight: Font.DemiBold; Layout.fillWidth: true }
                     Btn { Layout.preferredWidth: Theme.sp(70); Layout.preferredHeight: Theme.sp(30); active: true; onClicked: Focus.toggle(); Label { anchors.centerIn: parent; text: Focus.running ? "Pause" : "Start"; color: Theme.accentText } } }
@@ -243,7 +243,7 @@ Item {
                         Rectangle { required property string modelData; height: Theme.sp(24); width: al.implicitWidth + Theme.sp(30); radius: height / 2; color: Theme.chipHover
                             Label { id: al; x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; text: modelData; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone }
                             MouseArea { anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; width: Theme.sp(24); cursorShape: Qt.PointingHandCursor; onClicked: Settings.set("focusAllowed", Settings.focusAllowed.filter(x => x !== parent.modelData))
-                                Glyph { anchors.centerIn: parent; text: "\uf00d"; font.pixelSize: Theme.sp(9); color: Theme.muted } } } } }
+                                Icon { anchors.centerIn: parent; name: "close"; size: Theme.sp(10); color: Theme.muted } } } } }
                 Field { id: allowF; Layout.fillWidth: true; placeholder: "App name to allow, then Enter"; releaseOnAccept: true
                     onAccepted: t => { const n = t.trim().slice(0, 79); if (n !== "" && Settings.focusAllowed.length < 30 && Settings.focusAllowed.indexOf(n) < 0) Settings.set("focusAllowed", Settings.focusAllowed.concat([n])); text = ""; } }
                 RowLayout { Layout.fillWidth: true; Label { text: "Sleep: switch to a dark theme"; Layout.fillWidth: true } Toggle { checked: Settings.focusSleepDark; onToggled: v => Settings.set("focusSleepDark", v) } }

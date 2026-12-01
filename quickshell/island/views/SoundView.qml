@@ -16,10 +16,10 @@ Item {
     ColumnLayout {
         id: col
         x: Theme.s3; y: Theme.s3; width: parent.width - Theme.s3 * 2; spacing: Theme.s2
-        Hero { Layout.fillWidth: true; icon: Connect.fake ? "" : Sys.volGlyph; title: "Sound"; sub: Connect.fake ? "Sample Speakers" : (Sys.sinkName !== "" ? Sys.sinkName : "No output")
+        Hero { Layout.fillWidth: true; icon: Connect.fake ? "volume:2" : Sys.volGlyph; title: "Sound"; sub: Connect.fake ? "Sample Speakers" : (Sys.sinkName !== "" ? Sys.sinkName : "No output")
             value: v.muted ? "Muted" : Math.round(v.vol * 100) + "%"; tone: v.muted ? Theme.muted : Theme.accent
             RiseIn { order: 0; scaleFrom: 0.9 } }
-        SliderBar { Layout.fillWidth: true; Layout.preferredHeight: Theme.sp(52); icon: Connect.fake ? "" : Sys.volGlyph; value: v.vol
+        SliderBar { Layout.fillWidth: true; Layout.preferredHeight: Theme.sp(52); icon: Connect.fake ? "volume:2" : Sys.volGlyph; value: v.vol
             onMoved: x => { if (Connect.fake) v.sampleVol = x; else Sys.setVolume(x); }
             onIconClicked: if (!Connect.fake) Sys.toggleMute()
             RiseIn { order: 1 } }
@@ -37,7 +37,7 @@ Item {
             ColumnLayout { required property var modelData; required property int index
                 Layout.fillWidth: true; spacing: 2
                 Label { text: modelData.name; font.pixelSize: Theme.fsSmall; color: Theme.muted; Layout.fillWidth: true }
-                SliderBar { Layout.fillWidth: true; Layout.preferredHeight: Theme.sp(30); icon: ""; value: modelData.volume; onMoved: x => Connect.setStreamVolume(modelData, x) }
+                SliderBar { Layout.fillWidth: true; Layout.preferredHeight: Theme.sp(30); icon: "music"; value: modelData.volume; onMoved: x => Connect.setStreamVolume(modelData, x) }
                 RiseIn { order: 7 + index } } }
         Btn { Layout.fillWidth: true; Layout.preferredHeight: Theme.sp(30); onClicked: { Island.setCcPage("audio"); Ui.pinned = true; }
             Label { anchors.centerIn: parent; text: "Inputs and all devices"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone }

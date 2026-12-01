@@ -11,7 +11,7 @@ Item {
     property color tone: Theme.accent
     implicitHeight: Theme.sp(52)
     Rectangle { id: disc; width: Theme.sp(46); height: width; radius: width / 2; color: Qt.rgba(h.tone.r, h.tone.g, h.tone.b, 0.2); anchors.verticalCenter: parent.verticalCenter
-        Glyph { anchors.centerIn: parent; text: h.icon; font.pixelSize: Theme.sp(20); color: h.tone } }
+        Icon { anchors.centerIn: parent; name: h.icon; size: Theme.sp(28); check: "box"; color: h.tone } }
     Column { x: disc.width + Theme.s3; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - valueLabel.implicitWidth - Theme.s3; spacing: 0
         Label { width: parent.width; text: h.title; font.weight: Font.DemiBold; font.pixelSize: Theme.fsBig }
         Label { width: parent.width; text: h.sub; color: Theme.muted; font.pixelSize: Theme.fsSmall } }

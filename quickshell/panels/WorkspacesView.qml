@@ -25,7 +25,7 @@ Flickable {
                         Row { anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 8
                             Item { width: Theme.sp(18); height: parent.height
                                 Image { anchors.centerIn: parent; width: Theme.sp(18); height: width; source: Niri.iconFor(modelData.app_id); sourceSize.width: 36; visible: status === Image.Ready; asynchronous: true }
-                                Glyph { anchors.centerIn: parent; text: ""; visible: parent.children[0].status !== Image.Ready; color: Theme.muted } }
+                                Icon { anchors.centerIn: parent; name: "app"; visible: parent.children[0].status !== Image.Ready; color: Theme.muted; size: Theme.sp(16) } }
                             Label { anchors.verticalCenter: parent.verticalCenter; width: parent.width - Theme.sp(26); text: modelData.title || modelData.app_id || "Window"; font.weight: modelData.is_focused ? Font.DemiBold : Font.Normal } } } }
             }
         }

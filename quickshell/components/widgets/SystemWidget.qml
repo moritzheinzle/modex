@@ -23,7 +23,7 @@ WidgetBase {
             Column { required property var modelData; spacing: Theme.s1; width: Theme.sp(64)
                 Ring { width: Theme.sp(60); height: width; thickness: Theme.sp(6); value: modelData.v; color: modelData.c; anchors.horizontalCenter: parent.horizontalCenter
                     Label { anchors.centerIn: parent; text: modelData.t; font.weight: Font.DemiBold; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone; visible: !modelData.bolt }
-                    Glyph { anchors.centerIn: parent; visible: !!modelData.bolt; text: ""; color: Theme.good; font.pixelSize: Theme.fsBig } }
+                    Icon { anchors.centerIn: parent; visible: !!modelData.bolt; name: "bolt"; color: Theme.good; size: Theme.sp(18)} }
                 Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: modelData.n; font.pixelSize: Theme.fsSmall; font.weight: Font.DemiBold }
                 Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: modelData.sub; color: Theme.muted; font.pixelSize: Theme.fsXs } } } }
     Label { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2; color: Theme.muted; font.pixelSize: Theme.fsSmall

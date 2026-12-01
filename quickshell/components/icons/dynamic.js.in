@@ -1,0 +1,79 @@
+// ---- names and old glyph code points ----
+var ALIAS = {
+  "x": "close", "cross": "close", "add": "plus", "remove": "minus", "tick": "check", "done": "check",
+  "wifi-off": "wifi:0", "mute": "volume:0", "volume-off": "volume:0", "volume-low": "volume:1", "volume-high": "volume:2",
+  "notification": "bell", "notifications": "bell", "dnd": "bell-off", "ai": "sparkle", "assistant": "sparkle", "night": "moon", "brightness": "sun", "clear": "sun",
+  "focus": "clock", "reload": "refresh", "gear": "settings", "cog": "settings", "heart": "dot",
+  "partly-cloudy": "cloud-sun", "cloudy": "cloud", "thunderstorm": "storm", "humidity": "drop", "wifi-signal": "wifi",
+  "dir": "folder", "pdf": "document", "monitor": "display", "ac": "bolt", "charging": "bolt", "ram-memory": "ram", "memory": "ram", "cpu-chip": "cpu",
+  "network": "wifi", "sound": "volume:2", "speaker": "volume:2", "mic-muted": "mic-off", "app-window": "window", "apps": "grid", "shelf": "tray",
+  "power-saver": "leaf", "power-balanced": "balance", "performance": "bolt", "left": "chevron-left", "right": "chevron-right", "up": "chevron-up", "down": "chevron-down",
+  "prev": "previous", "skip-next": "next", "skip-previous": "previous", "timer-sand": "hourglass", "stopwatch": "timer", "pencil": "edit", "delete": "trash", "ellipsis": "more", "handle": "drag"
+};
+// Nerd Font private-use code points still sent by older strings (services, scripts) -> icon names
+var CP = {
+  0xe302: "cloud-sun", 0xe30d: "sun", 0xe312: "cloud", 0xe313: "fog", 0xe318: "rain", 0xe31a: "snow", 0xe31d: "storm", 0xe34b: "wind",
+  0xf001: "music", 0xf002: "search", 0xf009: "grid", 0xf00c: "check", 0xf00d: "close", 0xf013: "settings", 0xf017: "clock", 0xf023: "lock",
+  0xf026: "volume:0", 0xf027: "volume:1", 0xf028: "volume:2", 0xf030: "camera", 0xf03e: "image", 0xf042: "contrast", 0xf043: "drop",
+  0xf048: "previous", 0xf04b: "play", 0xf04c: "pause", 0xf04d: "stop", 0xf051: "next", 0xf053: "chevron-left", 0xf054: "chevron-right",
+  0xf058: "check-circle", 0xf05a: "info", 0xf062: "arrow-up", 0xf063: "arrow-down", 0xf065: "expand", 0xf066: "collapse", 0xf067: "plus", 0xf068: "minus",
+  0xf07b: "folder", 0xf08d: "pin", 0xf0a0: "disk", 0xf0c5: "copy", 0xf0c6: "paperclip", 0xf0c8: "square", 0xf0c9: "menu", 0xf0d0: "sparkle",
+  0xf0e7: "bolt", 0xf0eb: "lightbulb", 0xf0f3: "bell", 0xf0f4: "coffee", 0xf108: "display", 0xf111: "dot", 0xf129: "info", 0xf130: "mic", 0xf131: "mic-off",
+  0xf15b: "file", 0xf185: "sun", 0xf186: "moon", 0xf187: "tray", 0xf1de: "sliders", 0xf1e6: "plug", 0xf1eb: "wifi:3", 0xf1ec: "calculator", 0xf1f6: "bell-off",
+  0xf1f8: "trash", 0xf1fc: "brush", 0xf240: "battery:1", 0xf241: "battery:0.75", 0xf242: "battery:0.5", 0xf243: "battery:0.25", 0xf244: "battery:0.05",
+  0xf252: "hourglass", 0xf254: "hourglass", 0xf293: "bluetooth", 0xf294: "bluetooth", 0xf2c9: "temp", 0xf2d0: "app", 0xf2db: "cpu", 0xf538: "ram", 0xf53f: "palette",
+  0xf544: "sparkle", 0xf796: "ethernet"
+};
+
+// "name", "name:level" (battery 0..1, wifi 0..3, volume 0..2) or an old private-use character -> { n, lv }
+function resolve(s) {
+  var name = String(s === undefined || s === null ? "" : s);
+  if (name.length > 0 && name.length <= 2) {
+    var c = name.codePointAt(0);
+    if (c >= 0xe000 && c <= 0xf8ff) name = CP[c] || "";
+  }
+  if (ALIAS[name]) name = ALIAS[name];
+  var lv = -1, i = name.indexOf(":");
+  if (i > 0) { lv = parseFloat(name.substring(i + 1)); name = name.substring(0, i); if (isNaN(lv)) lv = -1; }
+  if (ALIAS[name]) { var a = ALIAS[name], j = a.indexOf(":"); if (j > 0) { if (lv < 0) lv = parseFloat(a.substring(j + 1)); a = a.substring(0, j); } name = a; }
+  return { n: name, lv: lv };
+}
+function known(r) { return r.n === "battery" || r.n === "wifi" || r.n === "volume" || STATIC[r.n] !== undefined; }
+function names() { var o = Object.keys(STATIC); return o.concat(["battery", "wifi", "volume"]); }
+
+function rr(x, y, w, h, r) {
+  return "M" + (x + r) + " " + y + "h" + (w - 2 * r) + "a" + r + " " + r + " 0 0 1 " + r + " " + r + "v" + (h - 2 * r) + "a" + r + " " + r + " 0 0 1 " + (-r) + " " + r
+    + "h" + (-(w - 2 * r)) + "a" + r + " " + r + " 0 0 1 " + (-r) + " " + (-r) + "v" + (-(h - 2 * r)) + "a" + r + " " + r + " 0 0 1 " + r + " " + (-r) + "z";
+}
+function arcP(cx, cy, r, a0, a1) {
+  var p = Math.PI / 180;
+  return "M" + (cx + r * Math.cos(a0 * p)).toFixed(2) + " " + (cy + r * Math.sin(a0 * p)).toFixed(2) + "A" + r + " " + r + " 0 0 1 " + (cx + r * Math.cos(a1 * p)).toFixed(2) + " " + (cy + r * Math.sin(a1 * p)).toFixed(2);
+}
+// battery: the charge is real geometry; bolt over the body when charging
+function battery(level, charging) {
+  var l = level < 0 ? 1 : Math.max(0, Math.min(1, level));
+  var p = ["~" + rr(2.9, 6.6, 16.2, 10.8, 2.8), "M21.6 10.4V13.6"];
+  var w = 11.8 * l;
+  if (!charging && w > 0.01) p.push("!" + rr(5.1, 8.8, Math.max(w, 1.6), 6.4, 1.1));
+  if (charging) p.push("~%BOLT%");
+  return p;
+}
+function wifi(level) {
+  var l = level < 0 ? 3 : level, p = ["!M12 19m-1.35 0a1.35 1.35 0 1 0 2.7 0a1.35 1.35 0 1 0 -2.7 0z"], R = [5.2, 9.2, 13.2];
+  for (var i = 0; i < 3; i++) p.push((l > i ? "" : "?") + arcP(12, 19, R[i], -132, -48));
+  return p;
+}
+function volume(level) {
+  var l = level < 0 ? 2 : level, p = ["~M4 9.6H7.6L12.4 5.4V18.6L7.6 14.4H4z"];
+  if (l <= 0) p.push("M16 9.8L20.4 14.2M20.4 9.8L16 14.2");
+  else { p.push("M15.6 9.2a4.2 4.2 0 0 1 0 5.6"); p.push((l >= 2 ? "" : "?") + "M18.2 6.4a8 8 0 0 1 0 11.2"); }
+  return p;
+}
+// the path list of a resolved icon; dynamic icons are built, the rest come from STATIC
+function paths(r, charging) {
+  if (r.n === "battery") return battery(r.lv, charging);
+  if (r.n === "wifi") return wifi(r.lv);
+  if (r.n === "volume") return volume(r.lv);
+  return STATIC[r.n] || ["!M12 12m-2.6 0a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0z"];
+}
+function offset(r) { return OFF[r.n] || [0, 0]; }

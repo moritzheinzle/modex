@@ -19,14 +19,14 @@ Item {
     readonly property bool searching: ql !== ""
     function m(t) { return ql === "" || t.toLowerCase().indexOf(ql) >= 0; }
     readonly property var pages: [
-        { id: "looks", icon: "\uf1fc", label: "Looks", keys: ["layout", "material", "shape", "density", "radius", "borderWidth", "accent", "scale", "barOpacity", "dock", "dockAutohide", "theme", "refraction", "refractStrength", "dispersion", "glassTint", "blurLook", "statusStyle"] },
-        { id: "islands", icon: "", label: "Islands", keys: ["topGap", "islandWidth", "islandScale", "spring", "events", "spotlightMerge", "mediaHover"] },
-        { id: "motion", icon: "", label: "Motion", keys: ["animation", "motionStyle"] },
-        { id: "modules", icon: "", label: "Bar and modules", keys: ["left", "center", "right", "clock24", "showSeconds"] },
-        { id: "control", icon: "", label: "Control center", keys: ["hub", "focusMinutes"] },
-        { id: "notifs", icon: "", label: "Notifications", keys: ["notifSeconds", "osd"] },
-        { id: "wall", icon: "", label: "Wallpaper", keys: ["wallpaper"] },
-        { id: "about", icon: "", label: "About", keys: ["ai"] }]
+        { id: "looks", icon: "brush", label: "Looks", keys: ["layout", "material", "shape", "density", "radius", "borderWidth", "accent", "scale", "barOpacity", "dock", "dockAutohide", "theme", "refraction", "refractStrength", "dispersion", "glassTint", "blurLook", "statusStyle"] },
+        { id: "islands", icon: "square", label: "Islands", keys: ["topGap", "islandWidth", "islandScale", "spring", "events", "spotlightMerge", "mediaHover"] },
+        { id: "motion", icon: "play", label: "Motion", keys: ["animation", "motionStyle"] },
+        { id: "modules", icon: "menu", label: "Bar and modules", keys: ["left", "center", "right", "clock24", "showSeconds"] },
+        { id: "control", icon: "sliders", label: "Control center", keys: ["hub", "focusMinutes"] },
+        { id: "notifs", icon: "bell", label: "Notifications", keys: ["notifSeconds", "osd"] },
+        { id: "wall", icon: "image", label: "Wallpaper", keys: ["wallpaper"] },
+        { id: "about", icon: "info", label: "About", keys: ["ai"] }]
     readonly property var cur: ({ name: "Current", layout: Settings.layout, theme: Settings.theme, material: Settings.material, shape: Settings.shape, density: Settings.density, dock: Settings.dock })
     function pgKeys() { for (const p of pages) if (p.id === pg) return p.keys; return []; }
 
@@ -173,8 +173,8 @@ Item {
                         RowLayout { required property string modelData; Layout.fillWidth: true; spacing: Theme.s1
                             readonly property string where: Settings.placeOf(modelData)
                             Label { text: Settings.moduleNames[modelData]; Layout.fillWidth: true; opacity: where === "" ? 0.55 : 1; elide: Text.ElideNone }
-                            IconButton { visible: where !== ""; icon: ""; onClicked: Settings.nudge(modelData, -1) }
-                            IconButton { visible: where !== ""; icon: ""; onClicked: Settings.nudge(modelData, 1) }
+                            IconButton { visible: where !== ""; icon: "arrow-up"; onClicked: Settings.nudge(modelData, -1) }
+                            IconButton { visible: where !== ""; icon: "arrow-down"; onClicked: Settings.nudge(modelData, 1) }
                             Segmented { options: [{ id: "left", label: "Left" }, { id: "center", label: "Island" }, { id: "right", label: "Right" }, { id: "", label: "Hidden" }]; current: where; onPicked: id => Settings.place(modelData, id) } } } }
                 Section { title: "Clock"; desc: ""; visible: c.m("clock 24 hour seconds")
                     SettingRow { label: "24 hour clock"; desc: "Off shows AM and PM."; Toggle { checked: Settings.clock24; onToggled: v => Settings.set("clock24", v) } }
@@ -188,9 +188,9 @@ Item {
                     ReorderLanes { Layout.fillWidth: true; kind: "hub" } }
                 Section { title: "Focus"; desc: "Used by the Focus tile and the timer."; visible: c.m("focus minutes timer")
                     SettingRow { label: "Focus length"; desc: "Minutes of the focus timer."; resettable: Settings.focusMinutes !== 25; onReset: Settings.set("focusMinutes", 25)
-                        Row { spacing: Theme.s2; IconButton { icon: ""; onClicked: Settings.set("focusMinutes", Settings.focusMinutes - 5) }
+                        Row { spacing: Theme.s2; IconButton { icon: "minus"; onClicked: Settings.set("focusMinutes", Settings.focusMinutes - 5) }
                             Label { text: Settings.focusMinutes + " min"; width: Theme.sp(60); horizontalAlignment: Text.AlignHCenter; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter }
-                            IconButton { icon: ""; onClicked: Settings.set("focusMinutes", Settings.focusMinutes + 5) } } } }
+                            IconButton { icon: "plus"; onClicked: Settings.set("focusMinutes", Settings.focusMinutes + 5) } } } }
                 Label { text: "Hover the status icons on the right island to open the control center; click one to jump to its page."; color: Theme.muted; font.pixelSize: Theme.fsSmall; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; visible: !c.searching }
             }
 
@@ -199,9 +199,9 @@ Item {
                 Label { visible: c.searching; text: "Notifications"; font.weight: Font.DemiBold; color: Theme.muted }
                 Section { title: "Notifications"; desc: "How pop-ups behave."; visible: c.m("notification time quiet do not disturb")
                     SettingRow { label: "Show for"; desc: "Seconds a notification stays in the island."; resettable: Settings.notifSeconds !== 5; onReset: Settings.set("notifSeconds", 5)
-                        Row { spacing: Theme.s2; IconButton { icon: ""; onClicked: Settings.set("notifSeconds", Settings.notifSeconds - 1) }
+                        Row { spacing: Theme.s2; IconButton { icon: "minus"; onClicked: Settings.set("notifSeconds", Settings.notifSeconds - 1) }
                             Label { text: Settings.notifSeconds + " s"; width: Theme.sp(48); horizontalAlignment: Text.AlignHCenter; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter }
-                            IconButton { icon: ""; onClicked: Settings.set("notifSeconds", Settings.notifSeconds + 1) } } }
+                            IconButton { icon: "plus"; onClicked: Settings.set("notifSeconds", Settings.notifSeconds + 1) } } }
                     SettingRow { label: "Quiet mode"; desc: "Hold all notifications except urgent ones."; Toggle { checked: Notifs.dnd; onToggled: v => { Notifs.dnd = v; } } } }
             }
 
@@ -218,13 +218,13 @@ Item {
                 Label { visible: c.searching; text: "About"; font.weight: Font.DemiBold; color: Theme.muted }
                 Section { title: "Assistant limits"; desc: "Calls allowed per minute and per day."; visible: c.m("assistant ai limits quota minute day")
                     SettingRow { label: "Per minute"; resettable: Settings.ai.perMinute !== 10; onReset: Settings.setAi("perMinute", 10)
-                        Row { spacing: Theme.s2; IconButton { icon: ""; onClicked: Settings.setAi("perMinute", Math.max(1, Settings.ai.perMinute - 1)) }
+                        Row { spacing: Theme.s2; IconButton { icon: "minus"; onClicked: Settings.setAi("perMinute", Math.max(1, Settings.ai.perMinute - 1)) }
                             Label { text: Settings.ai.perMinute; width: Theme.sp(44); horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter }
-                            IconButton { icon: ""; onClicked: Settings.setAi("perMinute", Settings.ai.perMinute + 1) } } }
+                            IconButton { icon: "plus"; onClicked: Settings.setAi("perMinute", Settings.ai.perMinute + 1) } } }
                     SettingRow { label: "Per day"; resettable: Settings.ai.perDay !== 200; onReset: Settings.setAi("perDay", 200)
-                        Row { spacing: Theme.s2; IconButton { icon: ""; onClicked: Settings.setAi("perDay", Math.max(1, Settings.ai.perDay - 10)) }
+                        Row { spacing: Theme.s2; IconButton { icon: "minus"; onClicked: Settings.setAi("perDay", Math.max(1, Settings.ai.perDay - 10)) }
                             Label { text: Settings.ai.perDay; width: Theme.sp(44); horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter }
-                            IconButton { icon: ""; onClicked: Settings.setAi("perDay", Settings.ai.perDay + 10) } } } }
+                            IconButton { icon: "plus"; onClicked: Settings.setAi("perDay", Settings.ai.perDay + 10) } } } }
                 Section { title: "About"; desc: "Modex shell. Settings are stored in " + Settings.configDir + "/shell.json."; visible: c.m("about version config") }
             }
         }

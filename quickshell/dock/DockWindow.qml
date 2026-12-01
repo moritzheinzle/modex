@@ -92,7 +92,7 @@ PanelWindow {
                         scale: app.mag; transformOrigin: Item.Bottom
                         Image { id: im; anchors.fill: parent; sourceSize.width: 64; sourceSize.height: 64; fillMode: Image.PreserveAspectFit; asynchronous: true
                             source: app.modelData.entry && app.modelData.entry.icon ? Quickshell.iconPath(app.modelData.entry.icon, true) : "" }
-                        Glyph { anchors.centerIn: parent; visible: im.status !== Image.Ready; text: "\uf2d0"; font.pixelSize: win.iconS * 0.5; color: Theme.muted } }
+                        Icon { anchors.centerIn: parent; visible: im.status !== Image.Ready; name: "app"; size: Math.round(win.iconS * 0.5 / 2) * 2; color: Theme.muted; check: "box" } }
                     Rectangle { visible: app.modelData.wins.length > 0; width: Theme.sp(5); height: width; radius: width / 2; color: Theme.accent
                         anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: -Theme.sp(5) }
                     HoverHandler { id: ah; cursorShape: Qt.PointingHandCursor }

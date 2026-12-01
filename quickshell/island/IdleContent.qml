@@ -23,7 +23,7 @@ Item {
         Rectangle { id: art; visible: c.playing; width: Theme.sp(22); height: width; radius: Theme.sp(6); color: Theme.chip; clip: true
             anchors.verticalCenter: parent.verticalCenter
             Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 48; visible: status === Image.Ready }
-            Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.sp(11); color: Theme.muted; visible: Media.art === "" }
+            Icon { anchors.centerIn: parent; name: "music"; size: Theme.sp(12); color: Theme.muted; visible: Media.art === "" }
             HoverHandler { enabled: Settings.mediaHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) } }
         // assistant timers: a small progress ring and the live countdown (the end date drives it, so it cannot drift)
         Row { id: tmr; visible: AiService.runningTimers.length > 0; spacing: Theme.sp(5); anchors.verticalCenter: parent.verticalCenter
@@ -65,8 +65,8 @@ Item {
         Rectangle { visible: Shelf.items.length > 0; width: Math.max(Theme.sp(20), dc.implicitWidth + Theme.sp(10)); height: Theme.sp(20); radius: height / 2; color: Theme.chipHover
             anchors.verticalCenter: parent.verticalCenter
             Row { anchors.centerIn: parent; spacing: Theme.sp(3)
-                Glyph { text: ""; font.pixelSize: Theme.sp(10); anchors.verticalCenter: parent.verticalCenter }
+                Icon { name: "tray"; size: Theme.sp(12); anchors.verticalCenter: parent.verticalCenter }
                 Label { id: dc; text: Shelf.items.length; font.pixelSize: Theme.fsSmall; anchors.verticalCenter: parent.verticalCenter } } }
-        Glyph { visible: Sys.hasBattery && Sys.charging && Sys.batteryPct < 100; text: ""; color: Theme.good; font.pixelSize: Theme.sp(12); anchors.verticalCenter: parent.verticalCenter }
+        Icon { visible: Sys.hasBattery && Sys.charging && Sys.batteryPct < 100; name: "bolt"; color: Theme.good; size: Theme.sp(14); anchors.verticalCenter: parent.verticalCenter }
     }
 }

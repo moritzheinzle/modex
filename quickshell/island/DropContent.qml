@@ -13,7 +13,7 @@ Item {
     property int hot: -1                       // zone under the pointer while dragging
     implicitWidth: Theme.sp(450 * Settings.islandScale)
     implicitHeight: Theme.sp(24) + (dragging ? zones.height + Theme.sp(10) : head.height + Theme.sp(8)) + (tiles.visible ? tiles.height : 0) + Theme.sp(6)
-    readonly property var zoneDefs: [{ icon: "", label: "Hold", sub: "Keep on shelf" }, { icon: "", label: "Copy path", sub: "To clipboard" }, { icon: "", label: "Ask AI", sub: "Name and path only" }]
+    readonly property var zoneDefs: [{ icon: "paperclip", label: "Hold", sub: "Keep on shelf" }, { icon: "copy", label: "Copy path", sub: "To clipboard" }, { icon: "sparkle", label: "Ask AI", sub: "Name and path only" }]
 
     function zoneAt(px, py) {
         const p = zones.mapFromItem(null, px, py);
@@ -23,7 +23,7 @@ Item {
     function paths(urls) { return urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, ""))); }
     function act(zone, urls) {
         const p = paths(urls);
-        if (zone === 1) { Island.copy(p.join("\n")); Island.dragLeave(c.scrName); Island.osd("custom", "", "Path copied", -1, 1500, p.length > 1 ? p.length + " files" : Shelf.name(urls[0].toString())); }
+        if (zone === 1) { Island.copy(p.join("\n")); Island.dragLeave(c.scrName); Island.osd("custom", "copy", "Path copied", -1, 1500, p.length > 1 ? p.length + " files" : Shelf.name(urls[0].toString())); }
         else if (zone === 2) { Island.dragLeave(c.scrName); Island.openAi(c.scrName, (p.length > 1 ? "Tell me about these files: " : "Tell me about this file: ") + p.join(", "), false); }
         else { Shelf.add(urls); Island.dropped(c.scrName); }
     }
@@ -34,7 +34,7 @@ Item {
             NumberAnimation { to: 0.25; duration: 650; easing.type: Easing.InOutSine } NumberAnimation { to: 0.9; duration: 650; easing.type: Easing.InOutSine } } }
 
     RowLayout { id: head; visible: !c.dragging; x: Theme.sp(18); y: Theme.sp(12); width: parent.width - Theme.sp(36)
-        Glyph { text: ""; color: Theme.accent }
+        Icon { name: "tray"; color: Theme.accent; size: Theme.sp(16) }
         Label { Layout.fillWidth: true; text: "Shelf  ·  " + Shelf.items.length + (Shelf.items.length === 1 ? " file" : " files"); font.weight: Font.DemiBold }
         Btn { visible: Shelf.items.length > 0; Layout.preferredWidth: Theme.sp(54); Layout.preferredHeight: Theme.sp(22); onClicked: { Shelf.clear(); Island.dropHold = false; }
             Label { anchors.centerIn: parent; text: "Clear"; font.pixelSize: Theme.fsSmall } } }
@@ -49,7 +49,7 @@ Item {
                 Behavior on scale { enabled: Theme.motion; NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
                 Behavior on color { enabled: Theme.motion; ColorAnimation { duration: 120 } }
                 Column { anchors.centerIn: parent; spacing: Theme.sp(3)
-                    Glyph { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.icon; font.pixelSize: Theme.sp(20); color: c.hot === index ? Theme.accentText : Theme.text }
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; name: modelData.icon; size: Theme.sp(24); color: c.hot === index ? Theme.accentText : Theme.text }
                     Label { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.label; font.weight: Font.DemiBold; color: c.hot === index ? Theme.accentText : Theme.text }
                     Label { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.sub; font.pixelSize: Theme.sp(10); color: c.hot === index ? Theme.accentText : Theme.muted } } } } }
 

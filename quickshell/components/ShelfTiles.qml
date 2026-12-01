@@ -9,11 +9,11 @@ Flow {
     spacing: Theme.sp(8)
     function isImage(u) { return /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(u); }
     function glyph(u) {
-        if (/\.(mp4|mkv|webm|mov)$/i.test(u)) return "";
-        if (/\.(mp3|flac|ogg|wav|opus)$/i.test(u)) return "";
-        if (/\.(zip|tar|gz|xz|7z|zst)$/i.test(u)) return "";
-        if (/\.(pdf)$/i.test(u)) return "";
-        return "";
+        if (/\.(mp4|mkv|webm|mov)$/i.test(u)) return "video";
+        if (/\.(mp3|flac|ogg|wav|opus)$/i.test(u)) return "audio";
+        if (/\.(zip|tar|gz|xz|7z|zst)$/i.test(u)) return "archive";
+        if (/\.(pdf)$/i.test(u)) return "document";
+        return "file";
     }
     Repeater {
         model: Shelf.items
@@ -27,13 +27,13 @@ Flow {
             DragHandler { id: dh; target: null }
             Image { anchors.fill: parent; anchors.margins: 1; visible: f.isImage(it.modelData) && status === Image.Ready; source: f.isImage(it.modelData) ? it.modelData : ""
                 sourceSize.width: f.tile * 2; sourceSize.height: f.tile * 2; fillMode: Image.PreserveAspectCrop; asynchronous: true }
-            Glyph { anchors.centerIn: parent; anchors.verticalCenterOffset: -Theme.sp(6); visible: !(f.isImage(it.modelData)); text: f.glyph(it.modelData); font.pixelSize: Theme.sp(22); color: Theme.muted }
+            Icon { anchors.centerIn: parent; anchors.verticalCenterOffset: -Theme.sp(6); visible: !(f.isImage(it.modelData)); name: f.glyph(it.modelData); size: Theme.sp(26); color: Theme.muted }
             Label { anchors.bottom: parent.bottom; anchors.bottomMargin: 3; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width - 8
                 visible: !f.isImage(it.modelData); horizontalAlignment: Text.AlignHCenter; text: Shelf.name(it.modelData); font.pixelSize: Theme.sp(9); color: Theme.muted }
             Rectangle { anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 3; width: Theme.sp(16); height: width; radius: width / 2
                 color: Theme.panel; opacity: hov.hovered ? 1 : 0
                 Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: 120 } }
-                Label { anchors.centerIn: parent; text: "×"; font.pixelSize: Theme.sp(12) }
+                Icon { anchors.centerIn: parent; name: "close"; size: Theme.sp(12); check: "box" }
                 TapHandler { onTapped: Shelf.remove(it.modelData) } }
             HoverHandler { id: hov }
         }

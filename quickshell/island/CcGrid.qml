@@ -57,11 +57,11 @@ Flow {
             Component { id: weatherC
                 Rectangle { id: wt
                     readonly property var w: AiService.lastByKind.weather || null
-                    readonly property var gl: ({ "clear": "", "partly-cloudy": "", "cloudy": "", "fog": "", "rain": "", "snow": "", "thunderstorm": "" })
+                    readonly property var gl: ({ "clear": "sun", "partly-cloudy": "cloud-sun", "cloudy": "cloud", "fog": "fog", "rain": "rain", "snow": "snow", "thunderstorm": "storm" })
                     radius: Theme.corner(Theme.tile) * 0.7; color: Theme.chip
                     border.width: wtm.activeFocus ? 2 : 0; border.color: Theme.text
                     Row { anchors.fill: parent; anchors.margins: Theme.s3; spacing: Theme.s3
-                        Glyph { anchors.verticalCenter: parent.verticalCenter; text: wt.w ? (wt.gl[wt.w.icon] || "") : ""; font.pixelSize: Theme.fsXl; color: wt.w ? Theme.accent : Theme.muted }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: wt.w ? (wt.gl[wt.w.icon] || "cloud") : "cloud"; size: Theme.sp(26); color: wt.w ? Theme.accent : Theme.muted }
                         Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - Theme.fsXl * 1.6 - Theme.s3
                             Label { width: parent.width; text: wt.w ? Math.round(wt.w.tempC) + "°  " + wt.w.condition : "No weather yet"; font.weight: Font.DemiBold }
                             Label { width: parent.width; text: wt.w ? wt.w.location + "  ·  H " + Math.round(wt.w.highC) + "° L " + Math.round(wt.w.lowC) + "°" : "Ask the assistant for the weather"; color: Theme.muted; font.pixelSize: Theme.fsSmall } } }
@@ -73,7 +73,7 @@ Flow {
                     readonly property var run: AiService.runningTimers
                     radius: Theme.corner(Theme.tile) * 0.7; color: tm.run.length > 0 ? Theme.accent : Theme.chip
                     Column { anchors.centerIn: parent; width: parent.width - Theme.s2; spacing: 0
-                        Glyph { anchors.horizontalCenter: parent.horizontalCenter; text: ""; font.pixelSize: Theme.icon; color: tm.run.length > 0 ? Theme.accentText : Theme.text }
+                        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "clock"; size: Theme.sp(20); color: tm.run.length > 0 ? Theme.accentText : Theme.text }
                         Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: tm.run.length > 0 ? AiService.fmtLeft(AiService.timerLeft(tm.run[0])) : "Timers"; font.pixelSize: Theme.fsSmall; font.features: { "tnum": 1 }
                             color: tm.run.length > 0 ? Theme.accentText : Theme.text; font.weight: Font.DemiBold }
                         Label { visible: tm.run.length > 1; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "+" + (tm.run.length - 1) + " more"; font.pixelSize: Theme.fsXs; color: Theme.accentText } }
@@ -113,16 +113,16 @@ Flow {
                                 Label { width: parent.width; text: Media.has ? Media.title : "Nothing playing"; font.weight: Font.DemiBold }
                                 Label { width: parent.width; text: Media.artist; color: Theme.muted; font.pixelSize: Theme.fsSmall } }
                             Row { visible: slot.wide; spacing: Theme.s1; anchors.verticalCenter: parent.verticalCenter
-                                IconButton { icon: ""; onClicked: Media.prev() } IconButton { icon: Media.playing ? "" : ""; active: true; onClicked: Media.toggle() } IconButton { icon: ""; onClicked: Media.next() } } }
+                                IconButton { icon: "previous"; onClicked: Media.prev() } IconButton { icon: Media.playing ? "pause" : "play"; active: true; onClicked: Media.toggle() } IconButton { icon: "next"; onClicked: Media.next() } } }
                         Slider { visible: slot.wide && Media.length > 0; width: parent.width; from: 0; to: 1; step: 0.02; value: Media.length > 0 ? Media.position / Media.length : 0; onMoved: v => Media.seek(v) } } } }
 
             // ---- edit mode: drag to reorder, size and remove badges
             Rectangle { visible: g.editing; anchors.fill: parent; radius: Theme.corner(Theme.tile) * 0.7; color: "transparent"; border.width: 2; border.color: dh.active ? Theme.accent : Theme.muted
                 Rectangle { width: Theme.sp(22); height: width; radius: width / 2; color: Theme.bad; x: -Theme.s1; y: -Theme.s1
-                    Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.sp(10); color: "#FFFFFF" }
+                    Icon { anchors.centerIn: parent; name: "minus"; size: Theme.sp(12); color: "#FFFFFF" }
                     MouseArea { anchors.fill: parent; anchors.margins: -Theme.s1; cursorShape: Qt.PointingHandCursor; onClicked: Settings.ccRemove(slot.tid) } }
                 Rectangle { width: Theme.sp(22); height: width; radius: width / 2; color: Theme.accent; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: -Theme.s1
-                    Glyph { anchors.centerIn: parent; text: slot.wide ? "" : ""; font.pixelSize: Theme.sp(10); color: Theme.accentText }
+                    Icon { anchors.centerIn: parent; name: slot.wide ? "collapse" : "expand"; size: Theme.sp(12); color: Theme.accentText }
                     MouseArea { anchors.fill: parent; anchors.margins: -Theme.s1; cursorShape: Qt.PointingHandCursor; onClicked: Settings.ccToggleWide(slot.tid) } } }
             DragHandler { id: dh; enabled: g.editing; target: null; cursorShape: Qt.ClosedHandCursor
                 onTranslationChanged: { slot.dx = translation.x; slot.dy = translation.y; }

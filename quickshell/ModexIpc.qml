@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "core"
 import "services"
+import "components/icons/IconReg.js" as Reg
 
 Item {
     id: root
@@ -26,6 +27,41 @@ Item {
     function viewKeyFor(page) {
         const m = { sound: "v-sound", net: "v-net", wifi: "wifi", battery: "v-power", notifs: "v-notifs", tray: "v-tray", sys: "v-sys", power: "power" };
         return page === "" ? "main" : (m[page] || page);
+    }
+    // test-only: icon centre vs cap-height centre of sibling labels, and boxed icons vs their parent's centre; tolerance 0.5 px
+    function alignReport() {
+        const tol = 0.5, off = [];
+        let rows = 0, boxes = 0, n = 0, worst = 0;
+        for (const ic of Reg.icons) {
+            if (!ic || !ic.visible || ic.width <= 0 || !ic.parent || !ic.Window.window) continue;
+            n++;
+            const c = ic.mapToItem(null, ic.width / 2, ic.height / 2);
+            const id = (ic.name || "?") + "@" + Math.round(c.x) + "," + Math.round(c.y);
+            // labels on the same line: siblings, or the one label beside the icon (two-line columns are skipped)
+            const cands = [];
+            let anc = ic.parent;
+            for (let k = 0; k < 2 && anc.parent; k++) anc = anc.parent;
+            const within = (l) => { for (let o = l.parent; o; o = o.parent) if (o === anc) return true; return false; };
+            for (const l of Reg.labels) {
+                if (!l || !l.visible || l.text === "" || l.lineCount > 1 || !l.Window.window || !within(l)) continue;
+                const lp = l.mapToItem(null, 0, 0);
+                const d = Math.abs(l.capCenterY() - c.y);
+                if (d > Math.max(ic.height, l.height) * 0.75 || Math.abs(lp.x - c.x) > 220) continue;
+                cands.push({ l: l, d: d });
+            }
+            const sib = cands.filter(x => x.l.parent === ic.parent);
+            for (const x of (sib.length > 0 ? sib : (cands.length === 1 ? cands : []))) {
+                rows++; worst = Math.max(worst, x.d);
+                if (x.d > tol) off.push(id + " vs label '" + x.l.text.substring(0, 12) + "' dy=" + x.d.toFixed(2));
+            }
+            if (ic.check === "box") {
+                boxes++;
+                const pc = ic.parent.mapToItem(null, ic.parent.width / 2, ic.parent.height / 2);
+                const dx = Math.abs(pc.x - c.x), dy = Math.abs(pc.y - c.y); worst = Math.max(worst, dx, dy);
+                if (dx > tol || dy > tol) off.push(id + " vs box dx=" + dx.toFixed(2) + " dy=" + dy.toFixed(2));
+            }
+        }
+        return { n: n, rows: rows, boxes: boxes, worst: worst, off: off };
     }
     IpcHandler {
         target: "modex"
@@ -114,6 +150,12 @@ Item {
             return "ok";
         }
         function focusState(): string { return root.test ? Connect.focusMode + "|dnd=" + Notifs.dnd + "|theme=" + Settings.theme + "|timer=" + Focus.running + "|pending=" + Connect.pendingOut + ":" + Connect.countdown : "test mode off"; }
+        function alignCheck(): string {
+            if (!root.test) return "test mode off";
+            const r = root.alignReport();
+            return (r.off.length === 0 ? "ok" : "off=" + r.off.length) + " icons=" + r.n + " rows=" + r.rows + " boxes=" + r.boxes + " worst=" + r.worst.toFixed(2) + "px unknown=" + JSON.stringify(Object.keys(Reg.unknown))
+                + (r.off.length ? " | " + r.off.slice(0, 12).join(" ; ") : "");
+        }
         function layoutCheck(): string { return root.test ? Island.layoutCheck() : "test mode off"; }
         function perfStart(): string { if (!root.test) return "test mode off"; root.probe.start(); return "perf started"; }
         function perfStop(): string { return root.test ? root.probe.stop() : "test mode off"; }

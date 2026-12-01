@@ -16,7 +16,7 @@ Item {
     RowLayout {
         anchors.fill: parent; anchors.leftMargin: Theme.sp(14); anchors.rightMargin: Theme.sp(12); spacing: Theme.sp(12)
         Ring { Layout.preferredWidth: Theme.sp(38); Layout.preferredHeight: Theme.sp(38); thickness: Theme.sp(4); value: 1; color: Theme.good; animate: false
-            Glyph { anchors.centerIn: parent; text: "\uf0f3"; font.pixelSize: Theme.sp(15); color: Theme.good } }
+            Icon { anchors.centerIn: parent; name: "bell"; size: Theme.sp(18); color: Theme.good } }
         ColumnLayout { Layout.fillWidth: true; spacing: 0
             Label { Layout.fillWidth: true; text: "Time is up"; font.weight: Font.DemiBold; font.pixelSize: Theme.fs + 3; color: Theme.good }
             Label { Layout.fillWidth: true; text: (c.shown.label !== "" ? c.shown.label + "  ·  " : "") + Math.round(c.shown.durationSec / 6) / 10 + " min"; color: Theme.muted; font.pixelSize: Theme.fsSmall }

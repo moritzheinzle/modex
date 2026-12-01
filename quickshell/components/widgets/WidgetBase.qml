@@ -23,7 +23,7 @@ Rectangle {
         color: w.pinned ? Theme.accent : (pm.containsMouse ? Qt.rgba(0, 0, 0, 0.35) : Qt.rgba(0, 0, 0, w.light ? 0.22 : 0.0))
         border.width: pm.activeFocus ? 2 : 0; border.color: Theme.text
         opacity: pm.containsMouse || w.pinned || w.hoverShow ? 1 : 0.55
-        Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.sp(11); color: w.pinned ? Theme.accentText : (w.light ? "#FFFFFF" : Theme.text) }
+        Icon { anchors.centerIn: parent; name: "pin"; size: Theme.sp(12); color: w.pinned ? Theme.accentText : (w.light ? "#FFFFFF" : Theme.text) }
         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: Settings.pinWidget(w.pinned ? "" : w.kind) }
         Accessible.name: w.pinned ? "Unpin from hub" : "Pin to hub"

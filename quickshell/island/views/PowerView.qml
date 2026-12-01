@@ -26,7 +26,7 @@ Item {
             Ring { id: big; anchors.horizontalCenter: parent.horizontalCenter; width: Theme.sp(112); height: width; thickness: Theme.sp(9); value: v.has ? v.pct / 100 : 0; color: v.tone
                 Column { anchors.centerIn: parent
                     Label { anchors.horizontalCenter: parent.horizontalCenter; text: v.has ? v.pct + "%" : "No battery"; font.pixelSize: Theme.sp(v.has ? 26 : 13); font.weight: Font.Light; elide: Text.ElideNone }
-                    Glyph { anchors.horizontalCenter: parent.horizontalCenter; visible: Sys.charging; text: ""; color: Theme.good; font.pixelSize: Theme.sp(13) } } }
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; visible: Sys.charging; name: "bolt"; color: Theme.good; size: Theme.sp(14)} } }
             RiseIn { order: 0; scaleFrom: 0.9 } }
         ColumnLayout { Layout.fillWidth: true; spacing: 0; visible: v.has
             Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: Sys.charging ? "Charging" : "On battery"; font.weight: Font.DemiBold }

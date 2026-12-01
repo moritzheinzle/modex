@@ -48,7 +48,7 @@ Item {
                                 Row { anchors.fill: parent; anchors.leftMargin: Theme.sp(6); anchors.rightMargin: Theme.sp(6); spacing: Theme.sp(8)
                                     Item { width: Theme.sp(18); height: parent.height
                                         Image { id: wi; anchors.centerIn: parent; width: Theme.sp(18); height: width; source: Niri.iconFor(modelData.app_id); sourceSize.width: 36; sourceSize.height: 36; visible: status === Image.Ready; asynchronous: true }
-                                        Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.sp(12); visible: wi.status !== Image.Ready; color: Theme.muted } }
+                                        Icon { anchors.centerIn: parent; name: "app"; size: Theme.sp(14); visible: wi.status !== Image.Ready; color: Theme.muted } }
                                     Label { anchors.verticalCenter: parent.verticalCenter; width: parent.width - Theme.sp(26); text: modelData.title || modelData.app_id || "Window"; font.weight: modelData.is_focused ? Font.DemiBold : Font.Normal } } } } }
                     RiseIn { order: 2 + ws.index } } }
             Label { visible: c.wsList.length > 0; text: "Click a window to focus it, middle click closes"; color: Theme.muted; font.pixelSize: Theme.fsXs; elide: Text.ElideNone; Layout.fillWidth: true }
@@ -61,7 +61,7 @@ Item {
                     Rectangle {
                         id: card
                         required property string modelData; required property int index
-                        readonly property bool wide: modelData === "shelf" || modelData === "widget" || modelData === "notifications"
+                        readonly property bool wide: modelData === "shelf" || modelData === "widget" || modelData === "notifications" || modelData === "calendar"
                         Layout.columnSpan: wide ? 2 : 1
                         Layout.fillWidth: true
                         Layout.fillHeight: !wide

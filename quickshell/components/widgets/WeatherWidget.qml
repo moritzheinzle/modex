@@ -18,7 +18,7 @@ WidgetBase {
     readonly property bool night: hr < 6 || hr >= 20
     readonly property var look: ({ "clear": [0.05, 0, 0, 0, 0, 1], "partly-cloudy": [0.45, 0, 0, 0, 0, 0.9], "cloudy": [0.9, 0, 0, 0, 0, 0.25], "fog": [0.5, 0, 0, 0.85, 0, 0.2],
         "rain": [1, 0.85, 0, 0, 0, 0], "snow": [0.9, 0, 0.85, 0, 0, 0], "thunderstorm": [1, 0.8, 0, 0, 1, 0] })[ic] || [0.9, 0, 0, 0, 0, 0.2]
-    readonly property var glyphs: ({ "clear": "", "partly-cloudy": "", "cloudy": "", "fog": "", "rain": "", "snow": "", "thunderstorm": "" })
+    readonly property var glyphs: ({ "clear": "sun", "partly-cloudy": "cloud-sun", "cloudy": "cloud", "fog": "fog", "rain": "rain", "snow": "snow", "thunderstorm": "storm" })
     function day(s) {
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); if (!m) return "";
         return Qt.formatDate(new Date(+m[1], +m[2] - 1, +m[3]), "ddd");
@@ -60,10 +60,10 @@ WidgetBase {
     }
     Row {
         anchors.right: parent.right; anchors.rightMargin: Theme.s4; y: Theme.sp(72); spacing: Theme.s2
-        Repeater { model: [{ g: "", t: Math.round(w.wd.humidityPct || 0) + "%" }, { g: "", t: Math.round(w.wd.windKmh || 0) + " km/h" }]
+        Repeater { model: [{ g: "drop", t: Math.round(w.wd.humidityPct || 0) + "%" }, { g: "wind", t: Math.round(w.wd.windKmh || 0) + " km/h" }]
             Rectangle { required property var modelData; height: Theme.sp(24); width: cr.implicitWidth + Theme.s3 * 2; radius: height / 2; color: "#40000000"
                 Row { id: cr; anchors.centerIn: parent; spacing: Theme.s1
-                    Glyph { text: modelData.g; color: "#FFFFFF"; font.pixelSize: Theme.fsSmall; anchors.verticalCenter: parent.verticalCenter }
+                    Icon { name: modelData.g; color: "#FFFFFF"; size: Theme.sp(14); anchors.verticalCenter: parent.verticalCenter }
                     Label { text: modelData.t; color: "#FFFFFF"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter } } } }
     }
     // forecast: day, icon, rain chance and a range bar placed on the common scale
@@ -74,7 +74,7 @@ WidgetBase {
             Repeater { model: w.fc.slice(0, 4)
                 Item { required property var modelData; width: parent.width; height: Theme.sp(24)
                     Label { x: Theme.s1; width: Theme.sp(38); anchors.verticalCenter: parent.verticalCenter; text: w.day(modelData.date); color: "#FFFFFF"; font.pixelSize: Theme.fsSmall }
-                    Glyph { x: Theme.sp(42); anchors.verticalCenter: parent.verticalCenter; text: w.glyphs[modelData.icon] || ""; color: "#FFFFFF"; font.pixelSize: Theme.fs }
+                    Icon { x: Theme.sp(42); anchors.verticalCenter: parent.verticalCenter; name: w.glyphs[modelData.icon] || "cloud"; color: "#FFFFFF"; size: Theme.sp(14)}
                     Label { x: Theme.sp(70); width: Theme.sp(34); anchors.verticalCenter: parent.verticalCenter; text: modelData.rainPct > 0 ? Math.round(modelData.rainPct) + "%" : ""; color: "#BFE0FF"; font.pixelSize: Theme.fsXs; elide: Text.ElideNone }
                     Label { x: Theme.sp(104); width: Theme.sp(30); anchors.verticalCenter: parent.verticalCenter; text: w.deg(modelData.lowC); color: "#E8EEF8"; font.pixelSize: Theme.fsSmall; horizontalAlignment: Text.AlignRight; elide: Text.ElideNone }
                     Rectangle { id: track; x: Theme.sp(142); width: parent.width - x - Theme.sp(46); height: Theme.sp(4); radius: height / 2; anchors.verticalCenter: parent.verticalCenter; color: "#40FFFFFF"
