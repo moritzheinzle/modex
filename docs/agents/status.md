@@ -3,6 +3,13 @@
 Last commit in both trees: `65c8a9c`. It has the islands shell with the clean AI view, the thread animation and
 liquid edge joins.
 
+## Added later in `rework` (stage 2 of the plan, not live)
+
+Memory vault, file search, web grounding with sources, routines and the autonomy list with the taint rule are wired
+and tested (see [ai.md](ai.md), `ai/PROTOCOL.md`). Not tried live: routine timers on the real systemd, tool
+confirmations clicked in a real shell (focus for clicks and typing afterwards), grounding after a function call.
+No settings page yet. `--voice` is still only in the usage history, not implemented. The sections below are older.
+
 ## `~/modex` (main), uncommitted, some of it already running
 
 - Hub cards `events` and `clipboard` (`EventsView`, `ClipboardView`, `services/Clipboard.qml`, which polls

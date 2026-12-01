@@ -33,6 +33,7 @@ Test overrides: `MODEX_STATE_DIR`, `MODEX_CONFIG_DIR`, `MODEX_THEMES_DIR`, `MODE
 
 - `~/.config/modex/shell.json`: user settings, shared. `shell` picks the version, `current{}` belongs to
   Current. Both shells keep unknown keys.
+- `shell.json` `ai{}` is read by the backend (keys in `ai/PROTOCOL.md`); memory notes live in `~/Documents/Modex`.
 - `~/.config/modex/ai.env`: API key. `~/.config/modex/wallpaper`: optional image or link.
 - `~/.local/state/modex/`: generated theme files and AI state.
 

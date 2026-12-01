@@ -166,7 +166,6 @@ Flickable {
                     }
 
                     // Web sources (clickable -> AiService.openUrl)
-                    CText { visible: wi.k === "sources"; text: "Sources"; px: 11; color: Pal.muted; maxW: wc.width }
                     Repeater {
                         model: wi.k === "sources" ? (wi.d.items || []) : []
                         Item {

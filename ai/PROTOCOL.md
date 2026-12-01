@@ -11,6 +11,10 @@ uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --quota
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --timers
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --clear-session
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --warm
+uv run ... modex_ai.py --memory | --routines | --index --status      # JSON listings, no quota
+uv run ... modex_ai.py --index                                       # update the search index
+uv run ... modex_ai.py --cron-run <routine id>                       # one unattended run (systemd timer)
+echo '{"approved":true}'                           | uv run ... modex_ai.py --continue <confirm id of kind "tool">
 echo '{"exit_code":0,"stdout":"...","stderr":""}' | uv run ... modex_ai.py --continue <confirm id>
 echo '{"declined":true}'                          | uv run ... modex_ai.py --continue <confirm id>
 ```
@@ -31,6 +35,11 @@ echo '{"declined":true}'                          | uv run ... modex_ai.py --con
   defaults). Only `http://` to a loopback address is accepted, and no `*cloud` model. `MODEX_AI_LOCAL=0` turns it off.
 - Environment: `MODEX_AI_STREAM=0` turns streaming off.
 - `shell.json` `ai.city` sets the weather city used when none is named (`ai.perMinute`/`ai.perDay` can only lower the 10/min, 200/day caps).
+- `shell.json` `ai` also: `vault` (memory folder inside `$HOME`, default `~/Documents/Modex`), `history` (daily notes,
+  default `true`), `index` (extra folders to search, source and README files only, default `["~/modex"]`),
+  `autonomy` (`"high"` default, anything else means `"ask"`), `webSearch` (`"google"` default, or `"duckduckgo"`),
+  `routinesPerDay` (can only lower 8). `MODEX_VAULT` overrides the vault, `MODEX_NO_SYSTEMD=1` writes routine units
+  without calling systemctl.
 - Environment overrides: `MODEX_CONFIG_DIR` (`~/.config/modex`), `MODEX_STATE_DIR` (`~/.local/state/modex`), `GEMINI_API_KEY` (or `~/.config/modex/ai.env`).
 
 ## NDJSON Event Stream (stdout)
@@ -44,12 +53,26 @@ Every line on `stdout` is a single JSON object with a `"type"` field. Existing U
 | `delta` | `text: string` | A chunk of streamed model text (only for model turns, only if the SDK streams). Append to a live bubble. See "Streaming". |
 | `tool` | `icon: string`, `label: string` | Compact pill/badge for each executed tool action. |
 | `widget` | `kind: string`, `data: object` | **Structured rich widget** for custom UI rendering (see schemas below). Multiple widgets may be emitted per turn. |
-| `confirm` | `id: string`, `command: string`, `reason: string`, `ttlSec: int` | The turn is paused (nothing was run). Ask the user; then run the command yourself if approved and call `--continue <id>`. Valid once, for `ttlSec` (600) seconds. |
+| `confirm` | `id: string`, `command: string`, `reason: string`, `ttlSec: int`, `kind: "command" \| "tool"` | The turn is paused (nothing was run). Ask the user; then run the command yourself if approved and call `--continue <id>`. Valid once, for `ttlSec` (600) seconds. |
 | `response` | `text: string` | Final natural-language answer, always the COMPLETE text. When deltas were shown, replace the streamed bubble with it. |
 | `error` | `text: string` | Friendly error message (secrets and API keys are always redacted). |
 | `quota` | `minuteLeft: int`, `dayLeft: int`, `resetSec: int` | Updated rate-limit counters after every Gemini API call (or `--quota`). |
 
+## Listings
+
+Each prints one line and exits.
+
+- `--memory`: `{"type":"memory","history":bool,"vault":path,"count":n,"notes":[{note,kind,path,lines[]}]}`
+- `--routines`: `{"type":"routines","jobs":[{id,name,schedule,prompt,enabled,created,last_run}],"suggestions":[{name,schedule,prompt}],"runsToday":n,"runsPerDay":n}`
+- `--index --status`: `{"type":"index","roots":[{path,mode}],"files":n,"updated":ts,"complete":bool,"running":bool,"bytes":n}`
+- `--index` prints `{"type":"index","ok":true,"running":bool,"files":n,"changed":n,"removed":n,"complete":bool}`
+  (`running: true`, nothing else, when another run holds the lock).
+
 ## Confirm and continue
+
+`kind: "tool"` is an action of the assistant itself (asked after content from outside was read). `command` is a one-line
+description starting with `#`; the UI must not run it. On a click it sends `{"approved":true}` to `--continue` and the
+backend performs the stored action exactly once; anything else counts as declined. `kind: "command"` works as below.
 
 State-changing shell commands (and any read of private files) do not run. The backend emits
 
@@ -250,6 +273,46 @@ World clocks and unit conversions use the existing `card` widget.
 
 ---
 
+### 8. `kind: "sources"`
+Emitted once, just before `response`, when the answer used web pages (Google Search citations, `web_search`,
+`read_page`).
+
+```json
+{"type":"widget","kind":"sources","data":{"items":[{"title":"kernel.org","url":"https://..."}]}}
+```
+At most 8, https only, no user name in the address. Google's citation addresses are redirect links; `title` is then the
+site name. Show them as plain text and open one in the browser only on a click.
+
+`search_knowledge` uses the `files` widget for the documents its snippets come from.
+
+---
+
+## Memory, search, web, routines
+
+- **Memory vault**: Markdown notes in `People/`, `Projects/`, `Preferences/`, `Facts/`, joined by `[[links]]`, index
+  `Modex.md`, daily questions and answers in `Daily/`, routine results in `Routines/`. Tools `remember`, `recall`,
+  `forget`. Lines Modex writes end in `^m-<hash>`; only unchanged lines of its own are ever removed. The model gets
+  the notes matching the question (700 characters), never the whole vault. Old `ai-notes.json` is imported once.
+- **Search** (`search_knowledge`): SQLite FTS5 in `$MODEX_STATE_DIR/ai-knowledge.db` (0600) over Documents, Downloads,
+  the vault, `ai.index` folders, to-dos and calendar; PDFs through `pdftotext`. Updated in a background process when
+  older than 10 minutes. Hidden, secret-looking, linked, binary, build and vendor files are skipped.
+- **Web**: cloud turns send `{"type":"google_search"}` instead of `web_search` (checked to work with function tools for
+  both models); a refusal falls back to the DuckDuckGo tool. `read_page` reads one public https page.
+- **Routines** (`routine` tool): systemd user timers `modex-cron-<id>`. A run has reading tools only, no confirm, no
+  session, counts against the quota, at most 8 runs a day; result as notification and vault note.
+
+## Autonomy and the taint rule
+
+- In `high` mode `run_shell_command` also runs ONE plain command from a fixed list (`ai/autonomy.py`): `xdg-open`,
+  niri window and workspace actions (not close, spawn or quit), `playerctl`, `wpctl` volume and mute, `brightnessctl set`,
+  `nmcli radio`/connection up/down, `bluetoothctl` power/connect, `systemctl --user start|stop|restart`, `mkdir`,
+  `touch`, `cp`/`mv` without overwriting, `git -C DIR add|commit` (hooks off, plain repository config only). Paths
+  stay inside `$HOME`, nothing hidden or secret; writes also stay out of `~/modex` and `PATH` folders.
+- Once a turn, the resumed session or the shared history holds outside content (web, page, file search, knowledge,
+  clipboard, screen, command output, media titles), every change asks first (`confirm`), including `open_url`,
+  `remember`, new `read_page` addresses and pointer clicks and typing. `/new` or 5 quiet minutes clear it.
+- Window titles and the playing track in the desktop context do not count as outside content.
+
 ## Capabilities Summary
 
 - **Local Fast-Path ($0 API cost, <50ms)**:
@@ -270,10 +333,11 @@ World clocks and unit conversions use the existing `card` widget.
   - On-demand `capture_screen` / `capture_window` via native `niri msg action screenshot-screen` (downscaled JPEG for low token cost)
   - Mouse & keyboard (`mouse_move`, `mouse_click`, `mouse_scroll`, `mouse_drag`, `type_text`, `press_keys`) auto-detecting `ydotool` / `dotool` / `wtype`
 - **Action errors**: `error` is a short sentence in the user's language that names the fix (missing program and package, stopped service, missing permission; for ydotool `modex-ctl fix-ydotool`). The local fast path shows it as an `error` event; the model is told to relay it
-  - Terminal guard: `type_text`, `press_keys`, clicks and drags are refused while the focused window is a terminal (Alacritty, foot, kitty, ghostty, wezterm, konsole, gnome-terminal, xterm, ...) or cannot be determined; the model is told to use `run_shell_command`. The check is repeated right before the input is sent. No other confirmation is needed.
-- **Other tools** (all validated, argv only, no shell): `open_url` (http/https via xdg-open), `find_files`, `open_file`, `window_action` (close/fullscreen/maximize/move to workspace; close only when exactly one window matches), `set_brightness` (`modex-ctl brightness N`, falls back to `brightnessctl` if installed), `set_preset`, `focus_mode`, `notes` (remember/forget/list short facts in `ai-notes.json`, only on request, never secrets, sent as context), `todo`, `get_time`, `convert_units`, `set_timer` with `message` (reminders).
+  - Terminal guard: `type_text`, `press_keys`, clicks and drags are refused while the focused window is a terminal (Alacritty, foot, kitty, ghostty, wezterm, konsole, gnome-terminal, xterm, ...) or cannot be determined; the model is told to use `run_shell_command`. The check is repeated right before the input is sent. Another confirmation is needed only under the taint rule (a captured screen counts).
+- **Other tools** (all validated, argv only, no shell): `open_url` (http/https via xdg-open), `find_files`, `open_file`, `window_action` (close/fullscreen/maximize/move to workspace; close only when exactly one window matches), `set_brightness` (`modex-ctl brightness N`, falls back to `brightnessctl` if installed), `set_preset`, `focus_mode`, `todo`, `get_time`, `convert_units`, `set_timer` with `message` (reminders).
 - **Web safety**: web search and weather use https only, responses are size-capped, redirects to non-http(s) or private/loopback/link-local hosts are refused, result URLs are filtered and text is stripped of HTML. Results are marked untrusted for the model.
 - **Tiered Shell Execution**:
   - Read-only commands (`ls`, `cat`, `df`, `ps`, `git status`, `pacman -Q`, etc.) run automatically
-  - Commands that change state or read private files (`rm`, `sudo`, redirects, installs, `~/.ssh`, `.env`, ...) emit `confirm` and wait for `--continue`
+  - Listed everyday changes run automatically (see "Autonomy and the taint rule")
+  - Other commands that change state or read private files (`rm`, `sudo`, redirects, installs, `~/.ssh`, `.env`, ...) emit `confirm` and wait for `--continue`
   - Catastrophic commands (`rm -rf /`, `mkfs`, fork bombs) are hard-blocked
