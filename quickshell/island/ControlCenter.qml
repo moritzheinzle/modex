@@ -9,7 +9,8 @@ import "../components/kit"
 // (Wi-Fi, Bluetooth, Sound, Display, Focus, Power) that slide in inside the same island.
 Item {
     id: cc
-    readonly property string page: Island.ccPage === "" ? "main" : Island.ccPage
+    // the chosen page, else the one a hover opens for this icon (bluetooth, brightness, focus), else the overview
+    readonly property string page: { const p = Island.ccPage; return (p !== "" && !p.startsWith("v-")) ? p : (Island.hoverPages[Ui.openId] || "main"); }
     readonly property string hl: Ui.openId
     property real sampleVol: 0.6
     property real sampleBright: 0.7
@@ -44,7 +45,7 @@ Item {
     }
     Binding { target: Connect; property: "btPageOpen"; value: cc.page === "bt" && cc.visible }
     Component.onCompleted: { Connect.refreshWifi(); Connect.refreshBt(); Connect.refreshOutputs(); }
-    function go(p) { Island.ccPage = p === "main" ? "" : p; Ui.pinned = true; }   // a click inside is intent: the panel stays until clicked away; pages change height under the pointer
+    function go(p) { Island.setCcPage(p); Ui.pinned = true; }   // a click inside is intent: the panel stays until clicked away; pages change height under the pointer
     function darkLight() {
         const pair = { glass: "glass-light", "glass-light": "glass", obsidian: "paper", paper: "obsidian", midnight: "sand", sand: "midnight", slate: "paper" };
         if (!Connect.fake) Settings.setTheme(pair[Settings.theme] || (Theme.light ? "obsidian" : "paper"));
@@ -83,7 +84,7 @@ Item {
                         RowLayout { Layout.fillWidth: true; spacing: Theme.s2
                             SliderBar { Layout.fillWidth: true; icon: Connect.fake ? "\uf028" : Sys.volGlyph; value: cc.vol; highlighted: cc.hl === "volume"
                                 onMoved: v => { if (Connect.fake) cc.sampleVol = v; else Sys.setVolume(v); }; onIconClicked: if (!Connect.fake) Sys.toggleMute() }
-                            Btn { Layout.preferredWidth: Theme.sp(30); Layout.preferredHeight: Theme.sp(44); onClicked: cc.go("sound"); Glyph { anchors.centerIn: parent; text: "\uf054"; font.pixelSize: Theme.fsSmall } } }
+                            Btn { Layout.preferredWidth: Theme.sp(30); Layout.preferredHeight: Theme.sp(44); onClicked: cc.go("v-sound"); Glyph { anchors.centerIn: parent; text: "\uf054"; font.pixelSize: Theme.fsSmall } } }
                         SliderBar { visible: Sys.brightAvail || Connect.fake; Layout.fillWidth: true; icon: "\uf185"; value: cc.bright; highlighted: cc.hl === "brightness"
                             onMoved: v => { if (Connect.fake) cc.sampleBright = v; else Sys.setBrightness(v); } }
                         Rectangle { visible: Sys.hasBattery; Layout.fillWidth: true; implicitHeight: Theme.sp(40); radius: Theme.corner(Theme.tile) * 0.7; color: Theme.chip; border.width: cc.hl === "battery" ? 2 : 0; border.color: Theme.text
@@ -152,10 +153,10 @@ Item {
                                 Label { id: bl; anchors.centerIn: parent; text: modelData.connected ? "Disconnect" : (modelData.paired ? "Connect" : (modelData.pairing ? "Pairing" : "Pair")); font.pixelSize: Theme.fsSmall; color: modelData.connected ? Theme.text : Theme.accentText; elide: Text.ElideNone } } } } }
             } }
 
-        // ---------------- Sound
-        Item { property string pageId: "sound"; implicitHeight: sndCol.implicitHeight; implicitWidth: parent ? parent.width : 0
+        // ---------------- Sound devices (inputs and all outputs); the everyday sound view is a focused view of its own
+        Item { property string pageId: "audio"; implicitHeight: sndCol.implicitHeight; implicitWidth: parent ? parent.width : 0
             ColumnLayout { id: sndCol; width: parent.width; spacing: Theme.s2
-                Back { title: "Sound" }
+                Back { title: "Sound devices" }
                 Label { text: "Output"; color: Theme.muted; font.pixelSize: Theme.fsSmall }
                 Repeater { model: Connect.sinks
                     Rectangle { required property var modelData; Layout.fillWidth: true; implicitHeight: Theme.sp(36); radius: Theme.corner(Theme.tile) * 0.5

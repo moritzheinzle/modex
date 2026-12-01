@@ -200,8 +200,6 @@ Item {
                 Label { id: hb; anchors.centerIn: parent; text: "History " + AiService.history.length; font.pixelSize: Theme.fsSmall; color: parent.active ? Theme.accentText : Theme.text; elide: Text.ElideNone } }
             Btn { Layout.preferredWidth: nb.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(26); onClicked: { AiService.newChat(); Island.spotView = "search"; }
                 Label { id: nb; anchors.centerIn: parent; text: "New chat"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone } }
-            Btn { visible: AiService.busy; Layout.preferredWidth: cb.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(26); onClicked: AiService.cancel()
-                Label { id: cb; anchors.centerIn: parent; text: "Cancel"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone } }
             Btn { visible: !AiService.busy; Layout.preferredWidth: Theme.sp(34); Layout.preferredHeight: Theme.sp(26); onClicked: Island.spotView = "search"
                 Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.fsSmall } } }
     }

@@ -7,12 +7,13 @@ import Quickshell.Io
 Singleton {
     id: root
 
+    // used until modex-theme has written a state file: the Liquid Islands look (glass), never a dark solid theme
     readonly property var builtin: ({
-        id: "obsidian", name: "Obsidian", light: false,
-        surface: "#0E1011", surfaceAlt: "#16191B", text: "#E9EEEC", muted: "#9AA6A3", chip: "#1FFFFFFF", chipHover: "#33FFFFFF",
-        rim: "#1AFFFFFF", accent: "#7FC4B0", good: "#7FD6A0", warn: "#E5B567", bad: "#E57B7B",
-        radius: 14, gap: 8, blur: false, shadow: true, windowOpacity: 1,
-        wall: ["#243B44", "#4D6A63", "#B08A62"]
+        id: "glass", name: "Glass", light: false,
+        surface: "#7A1A2226", surfaceAlt: "#6616202B", text: "#FFFFFF", muted: "#EBFFFFFF", chip: "#2EFFFFFF", chipHover: "#47FFFFFF",
+        rim: "#70FFFFFF", accent: "#FFFFFF", good: "#8FF0A8", warn: "#FFD97A", bad: "#FFC2BC",
+        radius: 18, gap: 10, blur: true, shadow: true, windowOpacity: 0.92,
+        wall: ["#243b44", "#4d6a63", "#b08a62"]
     })
     property var d: builtin
     property var direct: null
@@ -68,7 +69,7 @@ Singleton {
     readonly property real densK: Settings.density === "compact" ? 0.88 : Settings.density === "roomy" ? 1.14 : 1
     readonly property int gap: Math.round(d.gap !== undefined ? d.gap : 8)
     readonly property var wall: (Array.isArray(d.wall) && d.wall.length >= 2) ? d.wall : builtin.wall
-    readonly property string themeId: d.id || "obsidian"
+    readonly property string themeId: d.id || "glass"
 
     readonly property int dur: Settings.animation === 0 || Settings.motionStyle === "none" ? 0 : (Settings.motionStyle === "snappy" ? 90 : (Settings.animation === 1 ? 160 : 260))
     readonly property bool motion: Settings.animation > 0 && Settings.motionStyle !== "none"

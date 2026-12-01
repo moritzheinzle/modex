@@ -31,8 +31,7 @@ Item {
             Label { Layout.fillWidth: true; visible: AiService.minuteLeft >= 0; color: Theme.muted; font.pixelSize: Theme.fsSmall
                 text: AiService.minuteLeft + " left this minute, " + AiService.dayLeft + " today" + (AiService.model !== "" ? "  ·  " + AiService.model : "") }
             Item { Layout.fillWidth: true; visible: AiService.minuteLeft < 0 }
-            Btn { visible: AiService.busy; Layout.preferredWidth: Theme.sp(70); Layout.preferredHeight: Theme.sp(26); onClicked: AiService.cancel()
-                Label { anchors.centerIn: parent; text: "Cancel"; font.pixelSize: Theme.fsSmall } } }
+        }
         NotifBadge { Layout.fillWidth: true; visible: Notifs.toast !== null && !c.answerOnly }
     }
     MouseArea { visible: c.answerOnly; anchors.fill: parent; z: -1; onClicked: Island.answerShow = false }

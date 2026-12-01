@@ -17,6 +17,9 @@ Singleton {
     property var tools: []            // {icon,label}
     property string confirmCmd: ""
     property string confirmReason: ""
+    property string confirmId: ""        // set when the backend wants the command result back (--continue <id>)
+    property string status: ""           // short progress line while busy (status events)
+    property string lastPrompt: ""
     property int minuteLeft: -1
     property int dayLeft: -1
     property string runOutput: ""
@@ -38,6 +41,19 @@ Singleton {
     readonly property var icons: ["clear", "partly-cloudy", "cloudy", "fog", "rain", "snow", "thunderstorm"]
     readonly property var ops: ["evaluate", "integral", "definite_integral", "derivative", "limit", "solve", "simplify", "factor", "expand"]
     function icon(x) { return icons.indexOf(x) >= 0 ? x : "cloudy"; }
+    // files the assistant lists open only when the path is absolute, inside $HOME, free of ".." and of control characters, and still exists when clicked
+    function okPath(p) {
+        if (typeof p !== "string" || p.length > 600 || p.charAt(0) !== "/" || /[\u0000-\u001f\u007f]/.test(p)) return false;
+        if (p.split("/").some(x => x === "..")) return false;
+        return Settings.home !== "" && p.indexOf(Settings.home + "/") === 0;
+    }
+    function baseName(p) { return p.slice(p.lastIndexOf("/") + 1); }
+    function openFile(p) {
+        if (!okPath(p) || test) return;
+        opener.command = ["sh", "-c", "[ -e \"$1\" ] && exec xdg-open \"$1\"", "sh", p];
+        opener.running = true;
+    }
+    Process { id: opener }
     function timerOf(t) {
         if (!t || typeof t !== "object") return null;
         const ends = num(t.endsAt, 0, 4102444800, 0);
@@ -64,6 +80,14 @@ Singleton {
             }
             const t = timerOf(d);
             return t ? { kind: kind, data: { status: "one", timers: [t] } } : null;
+        }
+        case "list": {
+            const items = Array.isArray(d.items) ? d.items.slice(0, 30).filter(x => x && typeof x === "object").map(x => ({ text: str(x.text, 160), sub: str(x.sub, 120), done: x.done === true })) : [];
+            return { kind: kind, data: { title: str(d.title, 60), items: items } };
+        }
+        case "files": {
+            const items = Array.isArray(d.items) ? d.items.slice(0, 30).filter(x => x && typeof x === "object" && okPath(x.path)).map(x => ({ name: str(x.name, 120) || baseName(x.path), path: x.path, kind: str(x.kind, 16) })) : [];
+            return { kind: kind, data: { items: items } };
         }
         case "math": {
             const num_ = d.numeric === null || d.numeric === undefined ? "" : str(String(d.numeric), 60);
@@ -104,9 +128,27 @@ Singleton {
     readonly property var runningTimers: timers.filter(t => t.status === "running" && t.endsAt > nowSec - 1)
     function timerLeft(t) { return Math.max(0, Math.ceil(t.endsAt - nowSec)); }
     function fmtLeft(s) { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h > 0 ? h + ":" + (m < 10 ? "0" : "") + m : m) + ":" + (x < 10 ? "0" : "") + x; }
-    // one-second tick, only while a timer runs; the remaining time always comes from the end date, so it cannot drift
-    Timer { interval: 1000; repeat: true; running: root.runningTimers.length > 0; triggeredOnStart: true; onTriggered: root.nowSec = Date.now() / 1000 }
-    function removeTimer(id) { timers = timers.filter(t => t.id !== id); widgets = widgets.filter(w => w.key !== "timer:" + id); }
+    // Finished timers that are ringing: the centre island expands for each until it is dismissed. A timer only rings when it was
+    // seen running and its end passed while the shell was up (a stale timer from an old answer never rings).
+    property var ringing: []             // [{id,label,durationSec}]
+    property var dismissed: ({})
+    function dismissTimer(id) {
+        ringing = ringing.filter(t => t.id !== id);
+        const m = Object.assign({}, dismissed); m[id] = true; dismissed = m;
+    }
+    function checkRing() {
+        const add = [];
+        for (const t of timers) {
+            if (t.status !== "running" || t.endsAt > nowSec || t.endsAt < nowSec - 5) continue;
+            if (dismissed[t.id] || ringing.some(r => r.id === t.id)) continue;
+            add.push({ id: t.id, label: t.label, durationSec: t.durationSec });
+        }
+        if (add.length > 0) ringing = ringing.concat(add);
+    }
+    // one-second tick, only while a timer runs (or just ended); the remaining time always comes from the end date, so it cannot drift
+    Timer { interval: 1000; repeat: true; running: root.timers.some(t => t.status === "running" && t.endsAt > root.nowSec - 2.5); triggeredOnStart: true
+        onTriggered: { root.nowSec = Date.now() / 1000; root.checkRing(); } }
+    function removeTimer(id) { ringing = ringing.filter(t => t.id !== id); timers = timers.filter(t => t.id !== id); widgets = widgets.filter(w => w.key !== "timer:" + id); }
 
     function handle(line) {
         let e; try { e = JSON.parse(line); } catch (x) { return; }
@@ -115,12 +157,18 @@ Singleton {
         case "route": model = str(e.model, 60); break;
         case "tool": tools = tools.concat([{ icon: str(e.icon, 4), label: str(e.label, 60) }]).slice(-12); break;
         case "widget": addWidget(e.kind, e.data); break;
-        case "confirm": confirmCmd = String(e.command || ""); confirmReason = str(e.reason, 300); break;
-        case "response": response = str(e.text, 8000); Island.answerReady(); break;
+        case "confirm": confirmCmd = String(e.command || "").slice(0, 4000); confirmReason = str(e.reason, 300); confirmId = typeof e.id === "string" ? str(e.id, 64).replace(/[^A-Za-z0-9_.-]/g, "") : ""; break;
+        case "status": status = str(e.text, 120); break;
+        case "delta": if (typeof e.text === "string") { pendingDelta += str(e.text, 2000); if (!deltaTimer.running) deltaTimer.start(); } break;
+        case "response": pendingDelta = ""; response = str(e.text, 8000); status = ""; Island.answerReady(); break;
         case "error": error = str(e.text, 600); break;
         case "quota": minuteLeft = num(e.minuteLeft, 0, 1e6, -1); dayLeft = num(e.dayLeft, 0, 1e7, -1); break;
         }
     }
+    // streamed text is gathered and shown at most ten times a second, so the answer grows smoothly instead of jumping
+    property string pendingDelta: ""
+    function flushDelta() { if (pendingDelta !== "") { response = (response + pendingDelta).slice(0, 8000); pendingDelta = ""; } }
+    Timer { id: deltaTimer; interval: 100; repeat: true; running: false; onTriggered: { root.flushDelta(); if (!root.busy && root.pendingDelta === "") stop(); } }
     function pushHistory() {
         if (prompt === "" || (response === "" && widgets.length === 0 && error === "")) return;
         history = history.concat([{ prompt: prompt, response: response, widgets: widgets, tools: tools, model: model, error: error }]).slice(-20);
@@ -130,29 +178,57 @@ Singleton {
         prompt = h.prompt; response = h.response; widgets = h.widgets; tools = h.tools; model = h.model; error = h.error; confirmCmd = "";
     }
     function newChat() { cancel(); prompt = ""; response = ""; error = ""; tools = []; widgets = []; confirmCmd = ""; runOutput = ""; nextFresh = true; }
-    function ask(text) {
+    // how the assistant is started: the venv python when it exists (fast), else uv
+    property bool hasVenv: false
+    Process { running: !root.test; command: ["test", "-x", Settings.aiDir + "/.venv/bin/python"]; onExited: code => root.hasVenv = code === 0 }
+    function base() { return hasVenv ? [Settings.aiDir + "/.venv/bin/python", script] : [Settings.uvPath, "run", "--project", Settings.aiDir, script]; }
+    // runs in its own session; the first line it prints is the group id, so cancel can end the whole child tree
+    function wrap(argv) { return ["setsid", "sh", "-c", "echo \"$$\"; exec \"$@\"", "sh"].concat(argv); }
+    property int pgid: 0
+    function killTree() {
+        if (pgid > 1) { reaper.command = ["kill", "-TERM", "--", "-" + pgid]; reaper.running = true; }
+        pgid = 0;
+    }
+    Process { id: reaper }
+    Component.onDestruction: killTree()
+    function ask(text, noHistory) {
         const t = text.trim();
         if (t === "" || busy) return;
-        pushHistory();
+        if (!noHistory) pushHistory();
         const fresh = nextFresh; nextFresh = false;
-        prompt = t.slice(0, 2000); response = ""; error = ""; tools = []; confirmCmd = ""; runOutput = ""; model = ""; widgets = [];
+        prompt = t.slice(0, 2000); lastPrompt = prompt; response = ""; error = ""; tools = []; confirmCmd = ""; confirmId = ""; runOutput = ""; model = ""; widgets = []; status = ""; pendingDelta = "";
         busy = true;
         if (test) { fake.start(t); return; }
         const arg = t.charAt(0) === "-" ? " " + t : t;
-        proc.command = [Settings.uvPath, "run", "--project", Settings.aiDir, script].concat(fresh ? ["--new"] : [], [arg]);
+        proc.command = wrap(base().concat(fresh ? ["--new"] : [], [arg]));
         proc.running = true;
     }
-    function cancel() { if (proc.running) proc.running = false; fake.stop(); busy = false; }
+    function retry() { if (lastPrompt !== "" && !busy) ask(lastPrompt, true); }
+    function cancel() { killTree(); if (proc.running) proc.running = false; if (cont.running) cont.running = false; fake.stop(); flushDelta(); busy = false; status = ""; }
     function refreshQuota() { if (test) { minuteLeft = 9; dayLeft = 190; return; } if (!busy && !qproc.running) qproc.running = true; }
     function runConfirmed() {
         if (confirmCmd === "") return;
-        if (test) { runOutput = "(test mode: not run)"; confirmCmd = ""; return; }
+        if (test) { runOutput = "(test mode: not run)"; confirmCmd = ""; confirmId = ""; return; }
+        runner.cmdId = confirmId; runner.flags = 0; runner.out = ""; runner.err = ""; runner.code = -1;
         runner.command = ["sh", "-c", confirmCmd];
         runOutput = "";
-        confirmCmd = "";
+        confirmCmd = ""; confirmId = "";
         runner.running = true;
     }
-    function declineConfirm() { confirmCmd = ""; runOutput = "Cancelled"; }
+    function declineConfirm() {
+        const id = confirmId;
+        confirmCmd = ""; confirmId = ""; runOutput = "Cancelled";
+        if (id !== "") sendContinue(id, { declined: true });
+    }
+    // gives the finished (or declined) command back to the assistant so it can finish its answer
+    function sendContinue(id, obj) {
+        if (test || busy) return;
+        cont.payload = JSON.stringify(obj);
+        cont.command = wrap(base().concat(["--continue", id]));
+        busy = true; status = "";
+        cont.stdinEnabled = true;
+        cont.running = true;
+    }
 
     // ---- test mode (MODEX_TEST=1): never spawns the assistant; canned events exercise the whole path
     function testEvent(obj) { handle(JSON.stringify(obj)); }
@@ -190,21 +266,46 @@ Singleton {
     Process {
         id: proc
         environment: root.env
-        stdout: SplitParser { onRead: l => root.handle(l) }
-        onExited: (code, status) => {
-            if (root.busy && code !== 0 && root.response === "" && root.error === "") root.error = "The assistant stopped unexpectedly (exit " + code + ").";
-            root.busy = false;
-        }
+        stdout: SplitParser { onRead: l => root.line(l) }
+        onExited: (code, st) => root.finished(code)
+    }
+    Process {
+        id: cont
+        property string payload: ""
+        environment: root.env
+        stdinEnabled: true
+        stdout: SplitParser { onRead: l => root.line(l) }
+        onStarted: { write(payload + "\n"); stdinEnabled = false; }
+        onExited: (code, st) => root.finished(code)
+    }
+    // a line from a child: its group id first, then events
+    function line(l) { if (/^[0-9]{1,9}$/.test(l)) { pgid = parseInt(l); return; } handle(l); }
+    function finished(code) {
+        flushDelta();
+        if (busy && code !== 0 && response === "" && error === "") error = "The assistant stopped unexpectedly (exit " + code + ").";
+        busy = false; status = ""; pgid = 0;
     }
     Process {
         id: qproc
-        command: [Settings.uvPath, "run", "--project", Settings.aiDir, root.script, "--quota"]
+        command: root.base().concat(["--quota"])
         environment: root.env
         stdout: SplitParser { onRead: l => root.handle(l) }
     }
     Process {
         id: runner
-        stdout: StdioCollector { onStreamFinished: root.runOutput = (root.runOutput + text).slice(-2000) }
-        stderr: StdioCollector { onStreamFinished: if (text) root.runOutput = (root.runOutput + text).slice(-2000) }
+        property string cmdId: ""
+        property int flags: 0
+        property string out: ""
+        property string err: ""
+        property int code: -1
+        stdout: StdioCollector { onStreamFinished: { runner.out = text; runner.flags |= 1; runner.done(); } }
+        stderr: StdioCollector { onStreamFinished: { runner.err = text; runner.flags |= 2; runner.done(); } }
+        onExited: (c, st) => { runner.code = c; runner.flags |= 4; runner.done(); }
+        function done() {
+            if (flags !== 7) return;
+            flags = 0;
+            root.runOutput = (runner.out + runner.err).slice(-2000);
+            if (cmdId !== "") root.sendContinue(cmdId, { exit_code: code, stdout: out.slice(-20000), stderr: err.slice(-20000) });
+        }
     }
 }

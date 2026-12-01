@@ -5,8 +5,9 @@ import Quickshell.Io
 import "../services"
 
 // The island state machine. One place decides what each output's island shows.
-// Priority: user-opened (launcher, ai, settings) > confirm > drop > notification/answer > osd
-//           > media (hover) > hub (hover) > activity > idle.
+// Priority: user-opened (launcher, ai, settings) > confirm > drop > timer (finished) > notification/answer > osd
+//           > media (hover on the art) > activity > idle.
+// The hub lives in the LEFT island now (Ui.openId "hub", side "left"); the centre never opens it.
 // Transient events (osd, notification, answer) wait their turn and the island returns to the previous state.
 // Only the focused output (or the output the user opened something on) reacts to events.
 Singleton {
@@ -28,6 +29,8 @@ Singleton {
     property bool mediaOpen: false
     property string mediaScreen: ""
     property string hoverScreen: ""      // output whose island the pointer is over
+    property int hoverWs: -1             // workspace id whose dot the pointer is on (the left panel highlights it)
+    property bool panelFresh: false      // a side panel is opening from rest: its rows stagger in (RiseIn), once
     readonly property bool paused: hoverScreen !== ""
 
     // continuous phases, animated only while something shows them
@@ -59,13 +62,13 @@ Singleton {
         const ev = s === evScreen && userState === "";
         if (ev && AiService.attention) return "confirm";
         if ((dragScreen === s) || (dropHold && dropScreen === s)) return "drop";
+        if (ev && AiService.ringing.length > 0) return "timer";
         if (ev) {
             if (Notifs.toast !== null && Settings.eventOn("notifications")) return "notification";
             if (answerShow) return "answer";
             if (osdItem !== null && osdItem.screen === s) return "osd";
         }
         if (mediaOpen && mediaScreen === s && Media.has) return "media";
-        if (Ui.openId === "hub" && Ui.openScreen === s) return "hub";
         return hasActivity ? "activity" : "idle";
     }
     // identifies the surface a keyboard grab belongs to
@@ -73,7 +76,7 @@ Singleton {
         + stateFor(Ui.openScreen !== "" ? Ui.openScreen : (userScreen !== "" ? userScreen : focusScreen))
     function exclusive(s) {
         const st = stateFor(s);
-        return st === "ai" || st === "launcher" || (Ui.kbd && st === "hub");
+        return st === "ai" || st === "launcher" || (Ui.kbd && Ui.openScreen === s && Ui.openId !== "" && Ui.openSide !== "centre");
     }
     readonly property bool kbdHeld: userState === "ai" || userState === "launcher" || Ui.kbd
     function describe() {
@@ -83,10 +86,18 @@ Singleton {
 
     property string settingsPage: "looks"
     // the two-column control center needs a wide output; narrower ones always use one column
-    function twoCol(scr) { return Settings.ccExpanded && scr !== undefined && scr !== null && scr.width >= 1100; }
+    // (a side panel never grows past its half of the bar, so two columns need a really wide output)
+    function twoCol(scr) { return Settings.ccExpanded && scr !== undefined && scr !== null && scr.width >= 1900; }
     property bool ccEditing: false       // control center tile edit mode
-    property string ccPage: ""           // control center detail page ("" = overview)
-    function pageFor(mod) { return ({ network: "wifi", bluetooth: "bt", volume: "sound", battery: "power", brightness: "display", notifications: "focus" })[mod] || ""; }
+    // Control center page chosen by a click or IPC ("main" | wifi | bt | sound | display | focus | power). It belongs to the
+    // icon that was open when it was chosen: moving to another icon drops it, so hover always shows that icon's own view.
+    property string ccPageSet: ""
+    property string ccPageFor: ""
+    readonly property string ccPage: ccPageFor === Ui.openId ? ccPageSet : ""
+    function setCcPage(p) { ccPageSet = p === "" ? "" : p; ccPageFor = Ui.openId; }
+    // pages that a hover alone opens (the icons without a focused view of their own)
+    readonly property var hoverPages: ({ bluetooth: "bt", brightness: "display", focus: "focus" })
+    function mediaPeek(s) { mediaScreen = s; mediaOpen = true; mediaPeekTimer.restart(); }
     property var bdStates: ({})
     function setBackdropState(name, t) { const m = Object.assign({}, bdStates); m[name] = t; bdStates = m; }
     property var layouts: ({})
@@ -96,62 +107,49 @@ Singleton {
     // Pure: plain numbers in, plain numbers out (also exercised by the test-only layoutCheck IPC).
     // p: { W, m (outer margin), gap, connected, L:[width per level 0..4], R:[...], C (wanted centre width), cmin,
     //      expand: "left"|"right"|"", ew (wanted width of the expanded side), lockL, lockR (levels, -1 = free) }
-    // Sides compact level by level (title shortens, title hides, labels hide, single pill) when the centre grows;
-    // the centre yields (down to cmin) when a side expands; the expanded island always wins.
+    // The centre island is ALWAYS centred: its midpoint is exactly W/2 in every state (its width keeps the parity of W).
+    // Sides adapt to what is left of each half: avail = (W - cw) / 2 - m - gap. A resting side takes the first compaction
+    // level (labels, fewer modules, one pill) that fits. An expanded side keeps its resting top row (locked level) and its
+    // panel grows downwards; its width is limited to its own half, so it can never push the centre or touch it.
     function layoutFor(p) {
-        const g = p.gap, avail = p.W - 2 * p.m, top = 4;
-        let ll = p.lockL >= 0 ? p.lockL : 0, rl = p.lockR >= 0 ? p.lockR : 0;
-        const lwAt = () => p.L[Math.min(ll, p.L.length - 1)], rwAt = () => p.R[Math.min(rl, p.R.length - 1)];
-        let lw = lwAt(), rw = rwAt(), cw = Math.max(p.cmin, p.C);
-        if (p.expand === "left") lw = Math.max(lw, p.ew);
-        if (p.expand === "right") rw = Math.max(rw, p.ew);
-        const total = () => lw + cw + rw + (lw > 0 ? g : 0) + (rw > 0 ? g : 0);
-        const sideExp = p.expand === "left" || p.expand === "right";
-        for (let guard = 40; total() > avail + 0.01 && guard > 0; guard--) {
-            const canL = p.lockL < 0 && ll < top && lw > 0 && p.expand !== "left";
-            const canR = p.lockR < 0 && rl < top && rw > 0 && p.expand !== "right";
-            if (sideExp) {
-                if (cw > p.cmin) cw = Math.max(p.cmin, cw - (total() - avail));
-                else if (canL) { ll++; lw = lwAt(); }
-                else if (canR) { rl++; rw = rwAt(); }
-                else break;
-            } else {
-                if (canL && (!canR || lw >= rw)) { ll++; lw = lwAt(); }
-                else if (canR) { rl++; rw = rwAt(); }
-                else if (cw > p.cmin) cw = Math.max(p.cmin, cw - (total() - avail));
-                else break;
-            }
-        }
-        let over = total() - avail;
-        if (over > 0.01) {                       // last resort: never leave the output
-            const takeC = Math.min(over, cw); cw -= takeC; over -= takeC;
-            const fixL = p.expand === "left", fixR = p.expand === "right";
-            const sl = fixL ? 0 : lw, sr = fixR ? 0 : rw, st = sl + sr;
-            if (over > 0.01 && st > 0) { const t = Math.min(over, st); lw -= t * sl / st; rw -= t * sr / st; over -= t; }
-            if (over > 0.01) { if (fixL) lw = Math.max(0, lw - over); else if (fixR) rw = Math.max(0, rw - over); }
-        }
-        const lx = p.m;
-        let rx = p.W - p.m - rw;
-        const minx = lx + lw + (lw > 0 ? g : 0), maxx = rx - (rw > 0 ? g : 0) - cw;
-        let cx = Math.max(minx, Math.min(maxx, Math.round(p.W / 2 - cw / 2)));
-        if (maxx < minx) cx = minx;
+        const g = p.gap, W = p.W, m = p.m;
+        const last = a => a.length ? a[a.length - 1] : 0;
+        const sideMin = Math.max(last(p.L), last(p.R));
+        const reserve = sideMin > 0 ? m + g + sideMin : m;
+        let cw = Math.round(Math.min(Math.max(p.cmin, p.C), Math.max(0, W - 2 * reserve)));
+        cw -= (W - cw) % 2;                                // same parity as W: cx is an integer and the midpoint is exactly W/2
+        const cx = (W - cw) / 2;
+        const avail = Math.max(0, cx - m - (p.connected ? 0 : g));
+        const pick = (arr, lock) => {
+            if (lock >= 0) return Math.min(lock, arr.length - 1);
+            for (let l = 0; l < arr.length; l++) if (arr[l] <= avail + 0.01) return l;
+            return Math.max(0, arr.length - 1);
+        };
+        const ll = pick(p.L, p.lockL), rl = pick(p.R, p.lockR);
+        let lw = Math.min(p.L[ll] || 0, avail), rw = Math.min(p.R[rl] || 0, avail);
+        if (p.expand === "left") lw = Math.min(Math.max(lw, p.ew), avail);
+        if (p.expand === "right") rw = Math.min(Math.max(rw, p.ew), avail);
+        const lx = m;
+        let rx = W - m - rw;
         if (p.connected) {                       // one bar: sides stretch up to the centre bulge
-            lw = Math.max(0, cx - lx); rx = cx + cw; rw = Math.max(0, p.W - p.m - rx);
+            lw = Math.max(0, cx - lx); rx = cx + cw; rw = Math.max(0, W - m - rx);
         }
-        return { lx: lx, lw: lw, ll: ll, cx: cx, cw: cw, rx: rx, rw: rw, rl: rl };
+        return { lx: lx, lw: lw, ll: ll, cx: cx, cw: cw, rx: rx, rw: rw, rl: rl, avail: avail };
     }
     // test-only: "ok N" or the first violated invariant across output widths and scales
     function layoutCheck() {
         let n = 0;
         for (const W of [1280, 1440, 1920]) for (const k of [0.85, 1, 1.3]) for (const conn of [false, true]) for (const exp of ["", "left", "right"])
         for (const C of [100, 150, 330, 460, 560, 640]) for (const lk of [-1, 0, 2]) {
-            const sc = x => Math.round(x * k), gap = conn ? 0 : 8;
-            const p = { W: W, m: conn ? 0 : sc(12), gap: gap, connected: conn, L: [sc(330), sc(260), sc(170), sc(120), sc(80)], R: [sc(300), sc(240), sc(190), sc(110), sc(70)],
+            const sc = x => Math.round(x * k), gap = conn ? 0 : sc(8);
+            const p = { W: W, m: conn ? 0 : sc(12), gap: gap, connected: conn, L: [sc(260), sc(200), sc(150), sc(100), sc(60)], R: [sc(190), sc(170), sc(120), sc(100), sc(40)],
                         C: sc(C), cmin: sc(100), expand: exp, ew: sc(420), lockL: exp === "left" ? lk : -1, lockR: exp === "right" ? lk : -1 };
             const r = layoutFor(p); n++;
             const e = 0.5, cEnd = r.cx + r.cw;
-            const bad = r.lx < p.m - e || r.rx + r.rw > W - p.m + e || r.cx < r.lx + r.lw + (r.lw > 0 ? gap : 0) - e || cEnd + (r.rw > 0 ? gap : 0) > r.rx + e
-                || r.cw < 0 || r.lw < 0 || r.rw < 0 || r.cw < Math.min(p.C, p.cmin) - e;
+            const bad = Math.abs(r.cx + r.cw / 2 - W / 2) > 1 || r.lx < p.m - e || r.rx + r.rw > W - p.m + e
+                || r.cx < r.lx + r.lw + (r.lw > 0 ? gap : 0) - e || cEnd + (r.rw > 0 ? gap : 0) > r.rx + e
+                || r.cw < 0 || r.lw < 0 || r.rw < 0 || r.cw < Math.min(p.C, p.cmin) - 1.5
+                || (exp === "left" && r.lw > r.avail + e) || (exp === "right" && r.rw > r.avail + e);
             if (bad) return "violation " + JSON.stringify({ W: W, k: k, conn: conn, exp: exp, C: C, lk: lk, r: r });
         }
         return "ok " + n;
@@ -202,6 +200,7 @@ Singleton {
         onTriggered: root.answerShow = false }
     Timer { id: dropTimer; interval: 6000; running: root.dropHold && root.dragScreen === "" && !root.paused
         onTriggered: root.dropHold = false }
+    Timer { id: mediaPeekTimer; interval: 4000; onTriggered: if (root.hoverScreen !== root.mediaScreen) root.mediaOpen = false }
     Timer { id: mediaTimer; interval: 250; onTriggered: if (root.hoverScreen !== root.mediaScreen) root.mediaOpen = false }
     Process { id: copyProc }
 

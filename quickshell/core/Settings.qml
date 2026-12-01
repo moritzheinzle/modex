@@ -22,14 +22,15 @@ Singleton {
     readonly property var layoutAlias: ({ tabs: "notch", capsules: "islands" })
     readonly property var materials: ["liquid", "frosted", "solid", "black", "paper", "outline", "bevel", "platinum"]
     readonly property var motions: ["liquid", "snappy", "none"]
-    readonly property var refractions: ["off", "wallpaper", "windows"]
+    // "windows" (live capture of the windows behind) crashed the shell on screen changes: old configs map to "wallpaper"
+    readonly property var refractions: ["off", "wallpaper"]
     readonly property var statusStyles: ["icons", "rings", "bars", "minimal"]
     readonly property var widgetKinds: ["weather", "timer", "math", "system", "card"]
     readonly property var ccTileIds: ["wifi", "bt", "focus", "theme", "night", "power", "mic", "shot", "awake", "display", "weather", "timers", "calendar", "media"]
     readonly property var shapes: ["pill", "round", "soft", "rectangle"]
     readonly property var densities: ["compact", "normal", "roomy"]
     readonly property var builtinPresets: [
-        { id: "liquid-islands", name: "Liquid Islands", layout: "islands", theme: "glass", material: "liquid", shape: "pill", density: "normal", dock: false },
+        { id: "liquid-islands", name: "Liquid Islands", layout: "islands", theme: "glass", material: "liquid", shape: "pill", density: "normal", dock: false, status: "rings" },
         { id: "liquid-light", name: "Liquid Light", layout: "islands", theme: "glass-light", material: "liquid", shape: "pill", density: "normal", dock: false },
         { id: "black-island", name: "Black Island", layout: "island-only", theme: "midnight", material: "black", shape: "pill", density: "normal", dock: false },
         { id: "black-dock", name: "Black Dock", layout: "dock", theme: "midnight", material: "black", shape: "round", density: "normal", dock: true },
@@ -62,10 +63,10 @@ Singleton {
         theme: "glass", layout: "islands", material: "liquid", shape: "pill", density: "normal", dock: false, dockAutohide: false, dockPinned: [], userPresets: [], borderWidth: -1, motionStyle: "liquid", topGap: 10, islandWidth: 150, islandScale: 1, spring: 1, notifSeconds: 5, accent: "", scale: 1, radius: -1, animation: 1,
         clock24: true, showSeconds: false,
         left: ["workspaces", "title"], center: ["clock"],
-        right: ["tray", "cpu", "ram", "disk", "temp", "volume", "network", "battery", "notifications"],
+        right: ["tray", "volume", "network", "battery", "notifications"],
         hub: ["ask", "calendar", "notifications", "system", "media", "shelf"],
         refraction: "wallpaper", refractStrength: 0.6, dispersion: 0.35, glassTint: 0.5, blurLook: 0.35,
-        statusStyle: "icons", spotlightMerge: true, hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
+        statusStyle: "rings", spotlightMerge: true, mediaHover: true, hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
         barOpacity: 1, wallpaper: "", ai: { perMinute: 10, perDay: 200 }, osd: true, focusMinutes: 25
     })
 
@@ -113,13 +114,14 @@ Singleton {
         const a = (c.ai && typeof c.ai === "object") ? c.ai : {};
         o.ai = { perMinute: Math.round(num(a.perMinute, 1, 600, d.ai.perMinute)), perDay: Math.round(num(a.perDay, 1, 100000, d.ai.perDay)) };
         o.osd = bool(c.osd, d.osd);
-        o.refraction = refractions.indexOf(c.refraction) >= 0 ? c.refraction : d.refraction;
+        o.refraction = c.refraction === "windows" ? "wallpaper" : (refractions.indexOf(c.refraction) >= 0 ? c.refraction : d.refraction);
         o.refractStrength = num(c.refractStrength, 0, 1, d.refractStrength);
         o.dispersion = num(c.dispersion, 0, 1, d.dispersion);
         o.glassTint = num(c.glassTint, 0, 1, d.glassTint);
         o.blurLook = num(c.blurLook, 0, 1, d.blurLook);
         o.statusStyle = statusStyles.indexOf(c.statusStyle) >= 0 ? c.statusStyle : d.statusStyle;
         o.spotlightMerge = bool(c.spotlightMerge, d.spotlightMerge);
+        o.mediaHover = bool(c.mediaHover, d.mediaHover);
         o.hubWidget = widgetKinds.indexOf(c.hubWidget) >= 0 ? c.hubWidget : "";
         o.ccExpanded = bool(c.ccExpanded, d.ccExpanded);
         o.focusSleepMute = bool(c.focusSleepMute, d.focusSleepMute);
@@ -168,6 +170,29 @@ Singleton {
     readonly property var hub: v.hub
     readonly property real barOpacity: v.barOpacity
     readonly property string wallpaper: v.wallpaper
+    // The wallpaper as a real file path: "~/" is expanded; a path without an extension is accepted when exactly one image with that
+    // stem exists next to it. "" while unresolved, so no image ever tries to open a missing file.
+    readonly property var imageExt: ["png", "jpg", "jpeg", "webp", "bmp", "gif", "svg", "avif", "jxl"]
+    readonly property string wallExpanded: { const w = wallpaper.trim(); return w.startsWith("~/") ? home + w.slice(1) : w; }
+    readonly property bool wallHasExt: imageExt.indexOf(wallExpanded.slice(wallExpanded.lastIndexOf(".") + 1).toLowerCase()) >= 0
+    property string wallFound: ""
+    readonly property string wallpaperFile: wallExpanded === "" ? "" : (wallHasExt ? wallExpanded : (wallFound.startsWith(wallExpanded + ".") ? wallFound : ""))
+    function findWall() {
+        wallFound = "";
+        const w = wallExpanded, i = w.lastIndexOf("/");
+        if (w === "" || wallHasExt || !w.startsWith("/") || /[*?\[\]\\]/.test(w.slice(i + 1))) return;
+        wallFind.running = false;
+        wallFind.hits = [];
+        wallFind.command = ["find", w.slice(0, i + 1), "-maxdepth", "1", "-type", "f", "-name", w.slice(i + 1) + ".*"];
+        wallFind.running = true;
+    }
+    onWallExpandedChanged: findWall()
+    Process {
+        id: wallFind
+        property var hits: []
+        stdout: SplitParser { onRead: l => { if (root.imageExt.indexOf(l.slice(l.lastIndexOf(".") + 1).toLowerCase()) >= 0) wallFind.hits = wallFind.hits.concat([l]); } }
+        onExited: root.wallFound = hits.length === 1 ? hits[0] : ""
+    }
     readonly property var ai: v.ai
     readonly property bool osd: v.osd
     readonly property string refraction: v.refraction
@@ -177,6 +202,7 @@ Singleton {
     readonly property real blurLook: v.blurLook
     readonly property string statusStyle: v.statusStyle
     readonly property bool spotlightMerge: v.spotlightMerge
+    readonly property bool mediaHover: v.mediaHover          // hovering the media art in the centre island expands the media card
     readonly property string hubWidget: v.hubWidget
     readonly property bool ccExpanded: v.ccExpanded
     readonly property bool focusSleepMute: v.focusSleepMute
@@ -312,6 +338,8 @@ Singleton {
         set("hub", a);
     }
 
+    readonly property int schema: 1
+    Process { id: writer; stdinEnabled: true; onStarted: { write(root.lastWritten); stdinEnabled = false; } }
     Process { id: mk; command: ["mkdir", "-p", root.configDir]; running: true }
     Process {
         id: checkScript
@@ -328,8 +356,12 @@ Singleton {
         id: saveTimer
         interval: 400
         onTriggered: {
-            root.lastWritten = JSON.stringify(root.cfg, null, 2) + "\n";
-            file.setText(root.lastWritten);
+            // crash safe: write a temp file next to it, then rename over the real one; schema version kept in the file
+            const out = Object.assign({}, root.cfg, { version: root.schema });
+            root.lastWritten = JSON.stringify(out, null, 2) + "\n";
+            writer.command = ["sh", "-c", "cat > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "sh", root.configDir + "/shell.json"];
+            writer.stdinEnabled = true;
+            writer.running = true;
         }
     }
     function parse(t) {

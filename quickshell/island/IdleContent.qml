@@ -24,10 +24,15 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 48; visible: status === Image.Ready }
             Glyph { anchors.centerIn: parent; text: ""; font.pixelSize: Theme.sp(11); color: Theme.muted; visible: Media.art === "" }
-            HoverHandler { onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) } }
+            HoverHandler { enabled: Settings.mediaHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) } }
         // assistant timers: a small progress ring and the live countdown (the end date drives it, so it cannot drift)
         Row { id: tmr; visible: AiService.runningTimers.length > 0; spacing: Theme.sp(5); anchors.verticalCenter: parent.verticalCenter
             readonly property var t: AiService.runningTimers.length > 0 ? AiService.runningTimers[0] : null
+            // the last 10 seconds pulse softly (the only animation here, and only while it counts down)
+            readonly property bool urgent: t !== null && AiService.timerLeft(t) <= 10 && AiService.timerLeft(t) > 0
+            SequentialAnimation on opacity { running: tmr.urgent && tmr.visible && c.visible && Theme.motion; loops: Animation.Infinite
+                NumberAnimation { to: 0.45; duration: 420; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 420; easing.type: Easing.InOutSine } }
+            onUrgentChanged: if (!urgent) opacity = 1
             Ring { width: Theme.sp(18); height: width; thickness: Theme.sp(2.4); anchors.verticalCenter: parent.verticalCenter; animate: false
                 value: tmr.t ? AiService.timerLeft(tmr.t) / tmr.t.durationSec : 0; color: Theme.accent }
             Label { text: tmr.t ? AiService.fmtLeft(AiService.timerLeft(tmr.t)) : ""; color: Theme.accent; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideNone }
@@ -47,7 +52,7 @@ Item {
             readonly property string trackKey: Media.title + "|" + c.playing
             onTrackKeyChanged: { recent = true; calm.restart(); }
             Timer { id: calm; interval: 4000; onTriggered: bars.recent = false }
-            HoverHandler { id: barsHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) }
+            HoverHandler { id: barsHover; enabled: Settings.mediaHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) }
             // bars slide inside a clipped cell with render-thread animators: no per-frame JS on the GUI thread
             Repeater { model: 4
                 Item { required property int index

@@ -20,7 +20,7 @@ Item {
     function m(t) { return ql === "" || t.toLowerCase().indexOf(ql) >= 0; }
     readonly property var pages: [
         { id: "looks", icon: "\uf1fc", label: "Looks", keys: ["layout", "material", "shape", "density", "radius", "borderWidth", "accent", "scale", "barOpacity", "dock", "dockAutohide", "theme", "refraction", "refractStrength", "dispersion", "glassTint", "blurLook", "statusStyle"] },
-        { id: "islands", icon: "", label: "Islands", keys: ["topGap", "islandWidth", "islandScale", "spring", "events", "spotlightMerge"] },
+        { id: "islands", icon: "", label: "Islands", keys: ["topGap", "islandWidth", "islandScale", "spring", "events", "spotlightMerge", "mediaHover"] },
         { id: "motion", icon: "", label: "Motion", keys: ["animation", "motionStyle"] },
         { id: "modules", icon: "", label: "Bar and modules", keys: ["left", "center", "right", "clock24", "showSeconds"] },
         { id: "control", icon: "", label: "Control center", keys: ["hub", "focusMinutes"] },
@@ -142,6 +142,9 @@ Item {
                 Section { title: "Spotlight and assistant"; desc: "Mod+Space and Mod+D open the same field."; visible: c.m("spotlight assistant launcher ask merge separate")
                     SettingRow { label: "One field for apps and the assistant"; desc: "Apps, windows, settings and the calculator answer instantly; anything else is asked. Turn off to keep launcher and assistant separate."
                         Toggle { checked: Settings.spotlightMerge; onToggled: v => Settings.set("spotlightMerge", v) } } }
+                Section { title: "Media"; desc: "The centre island opens nothing by hovering, except this."; visible: c.m("media hover album art player")
+                    SettingRow { label: "Expand the media card on hover"; desc: "Hover the album art in the centre island to open the player card."
+                        Toggle { checked: Settings.mediaHover; onToggled: v => Settings.set("mediaHover", v) } } }
                 Section { title: "Shown in the island"; desc: "Which events may pop into the island."; visible: c.m("events volume brightness microphone battery wi-fi bluetooth workspace theme focus notification")
                     Repeater { model: Settings.eventKeys
                         SettingRow { required property string modelData; label: Settings.eventNames[modelData]; Toggle { checked: Settings.events[modelData] !== false; onToggled: v => Settings.setEvent(modelData, v) } } }
@@ -181,7 +184,7 @@ Item {
             // ================= Control center and hub
             ColumnLayout { visible: c.pg === "control" || c.searching; Layout.fillWidth: true; spacing: Theme.s3
                 Label { visible: c.searching; text: "Control center"; font.weight: Font.DemiBold; color: Theme.muted }
-                Section { title: "Hub cards"; desc: "Cards in the centre island hub. Drag to reorder or drop on Hidden."; visible: c.m("hub cards calendar media system shelf ask")
+                Section { title: "Hub cards"; desc: "Cards in the hub that opens from the left island, after the workspaces. Drag to reorder or drop on Hidden."; visible: c.m("hub cards calendar media system shelf ask")
                     ReorderLanes { Layout.fillWidth: true; kind: "hub" } }
                 Section { title: "Focus"; desc: "Used by the Focus tile and the timer."; visible: c.m("focus minutes timer")
                     SettingRow { label: "Focus length"; desc: "Minutes of the focus timer."; resettable: Settings.focusMinutes !== 25; onReset: Settings.set("focusMinutes", 25)

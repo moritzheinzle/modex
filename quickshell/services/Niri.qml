@@ -49,11 +49,16 @@ Singleton {
     }
     function syncOutput() { for (const w of workspaces) if (w.is_focused && w.output) focusedOutput = w.output; }
 
+    // The event stream restarts with a growing delay (1 s .. 30 s) when niri or the tool goes away, and stops with the shell.
+    property int backoff: 1000
     Process {
+        id: stream
         command: ["niri", "msg", "-j", "event-stream"]
         running: true
-        stdout: SplitParser { onRead: l => { try { root.handle(JSON.parse(l)); } catch (e) {} } }
+        stdout: SplitParser { onRead: l => { root.backoff = 1000; try { root.handle(JSON.parse(l)); } catch (e) {} } }
+        onExited: { restart.interval = root.backoff; root.backoff = Math.min(30000, root.backoff * 2); restart.start(); }
     }
+    Timer { id: restart; onTriggered: stream.running = true }
     Process { id: act }
     function run(args) { act.command = ["niri", "msg", "action"].concat(args); act.running = true; }
     function focusWindow(id) { run(["focus-window", "--id", String(id)]); }

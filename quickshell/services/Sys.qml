@@ -104,20 +104,31 @@ Singleton {
     function stepVolume(d) { setVolume(volume + d); }
     function toggleMute() { if (audioReady) sink.audio.muted = !sink.audio.muted; }
 
-    // --- brightness (brightnessctl)
+    // --- brightness: read from /sys/class/backlight, set through logind (no helper needed); brightnessctl only as a fallback
     property bool brightAvail: false
     property real brightness: 0
+    property string blName: ""
+    property int blMax: 0
     function readBright() { brRead.running = true; }
     Process {
         id: brRead
-        command: ["sh", "-c", "command -v brightnessctl >/dev/null 2>&1 && brightnessctl -m"]
+        command: ["sh", "-c", "d=$(ls -d /sys/class/backlight/* 2>/dev/null | head -n 1); if [ -n \"$d\" ]; then echo \"sys,$(basename \"$d\"),$(cat \"$d/brightness\"),$(cat \"$d/max_brightness\")\"; elif command -v brightnessctl >/dev/null 2>&1; then brightnessctl -m; fi"]
         stdout: StdioCollector { onStreamFinished: {
             const f = text.trim().split(",");
-            if (f.length >= 5) { root.brightAvail = true; root.brightness = parseInt(f[3]) / 100; } else root.brightAvail = false;
+            if (f[0] === "sys" && f.length >= 4 && parseInt(f[3]) > 0) {
+                root.blName = f[1]; root.blMax = parseInt(f[3]); root.brightAvail = true; root.brightness = parseInt(f[2]) / root.blMax;
+            } else if (f.length >= 5) { root.blName = ""; root.brightAvail = true; root.brightness = parseInt(f[3]) / 100; }
+            else root.brightAvail = false;
         } }
     }
     Process { id: brSet }
-    Timer { id: brDebounce; interval: 120; onTriggered: { brSet.command = ["brightnessctl", "-q", "set", Math.round(root.brightness * 100) + "%"]; brSet.running = true; } }
+    Timer { id: brDebounce; interval: 120; onTriggered: {
+        const pct = Math.round(root.brightness * 100);
+        const raw = root.blMax > 0 ? Math.max(1, Math.round(root.brightness * root.blMax)) : 0;
+        brSet.command = ["sh", "-c", "[ \"$2\" -gt 0 ] && busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetBrightness ssu backlight \"$1\" \"$2\" >/dev/null 2>&1 || brightnessctl -q set \"$3%\" >/dev/null 2>&1",
+                         "sh", root.blName, String(raw), String(pct)];
+        if (!Connect.fake) brSet.running = true;
+    } }
     function setBrightness(v) {
         if (!brightAvail) return;
         brightness = Math.max(0.01, Math.min(1, v));

@@ -38,7 +38,7 @@ Item {
                 GradientStop { position: 1; color: Theme.wall[Math.min(2, Theme.wall.length - 1)] } } }
         Image { id: wimg; anchors.fill: parent; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop
             sourceSize.width: Math.round(bd.sw / 4); sourceSize.height: Math.round(bd.sh / 4)
-            source: bd.on && Settings.wallpaper !== "" ? "file://" + Settings.wallpaper : ""
+            source: bd.on && Settings.wallpaperFile !== "" ? "file://" + Settings.wallpaperFile : ""
             onStatusChanged: if (status === Image.Ready) bd.refreshWall() }
     }
     ShaderEffectSource {

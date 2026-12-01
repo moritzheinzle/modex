@@ -52,7 +52,7 @@ compiled with qsb, both .frag and .qsb committed): translucent tint, gradient ri
 window margin, pointer specular by binding, blur region and input mask limited to the visible shape; solid themes use the
 same component with the effects turned down.
 core/Island.qml decides the island state per output. Priority: launcher/ai/settings (user) > confirm > drop >
-notification/answer > osd > media (hover) > hub (hover) > activity > idle. Events only show on the focused output (or the
+timer (finished) > notification/answer > osd > media (hover on the art, Settings.mediaHover) > activity > idle. Events only show on the focused output (or the
 output the user opened something on); a notification during ai/launcher shows as a one-line badge. Hover pauses transient
 timers. Hub opens instantly on hover, closes 250 ms after leaving. Dropping files: Hold (shelf), Copy path, Ask AI (name and
 path only are put into the prompt, never contents).
@@ -93,3 +93,22 @@ and mute only if enabled, optional auto end). Always Fused is hidden (not good e
 
 ## Test-only IPC (MODEX_TEST=1; the assistant is faked, nothing is spawned)
 testWidget(kind) testEvent(json) testClearWidgets spotFill(text) spotEnter spotMode backdropState ccEdit ccTiles ccAction focusState.
+
+## Layout, left hub, status views (current)
+- The centre island is always centred: its midpoint is exactly W/2 in every state (Island.layoutFor, checked by the layoutCheck IPC).
+  Sides get (W - centre)/2 - margin - gap, compact by level (labels, fewer modules, one pill) and an expanded side panel overlays
+  downwards inside its own half; it never moves or touches the centre.
+- The centre opens nothing by hovering. It expands for spotlight/AI/launcher, settings, confirm, drop, notifications, osd, AI answer,
+  finished timers (dismiss) and, from hovering the album art, media. A running timer is a ring plus countdown at rest (last 10 s pulse).
+- Hovering the LEFT island opens the hub in place: workspaces with their windows, then the cards (Settings.hub order). toggleHub and
+  toggleCalendar open it pinned. Height is at most 70 % of the output and scrolls inside.
+- Right island: tray, volume, network, battery, notifications, gear (rings, about 22 px pitch). Hovering an icon opens one focused view
+  (sound, network, battery, notifications, tray, system); a soft pill slides under the icons, the panel morphs between views, a page
+  indicator and the "Control center" button switch to the full grid. Opening: 60 ms from rest, instant between icons, 120 ms when the
+  pointer travels down; closing 250 ms after leaving the island. Gear click opens settings.
+- Settings: `version` (schema, 1), `mediaHover`, `statusStyle` default rings; `refraction` "windows" is mapped to "wallpaper" (it crashed on
+  screen changes). Wallpaper accepts "~/..." and an extension-less path when exactly one image with that stem exists.
+- AI events (all optional, ignored when absent): delta{text} appends, status{text}, response replaces; widgets list{title,items[{text,sub,done}]}
+  and files{items[{name,path,kind}]} (open via xdg-open, absolute existing path under $HOME only); confirm may carry id: after the command the
+  shell runs `<backend> --continue <id>` and writes {"exit_code","stdout","stderr"} (or {"declined":true}) to its stdin.
+- Brightness: /sys/class/backlight + logind SetBrightness, brightnessctl only as fallback; `modex-ctl brightness up|down|N`.

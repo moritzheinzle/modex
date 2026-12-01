@@ -33,6 +33,10 @@ Item {
     PointHandler { id: ph; acceptedButtons: Qt.LeftButton; grabPermissions: PointerHandler.ApprovesTakeOverByAnything }
     property real pressAmt: ph.active ? (g.height < 90 ? 1 : 0.35) : 0
     Behavior on pressAmt { enabled: Theme.motion; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+    // The glow follows the pointer only while it is over this surface. Off the surface nothing is bound to the pointer, so no
+    // frame is requested for it (the window repaints in full on any uniform change).
+    property vector2d ptr: Qt.vector2d(0, 0)
+    Binding { target: g; property: "ptr"; value: Qt.vector2d(hh.point.position.x, hh.point.position.y); when: hh.hovered; restoreMode: Binding.RestoreNone }
     property real glowAmt: hh.hovered ? 1 : 0
     Behavior on glowAmt { enabled: Theme.motion; NumberAnimation { duration: 180 } }
 
@@ -47,7 +51,7 @@ Item {
         property vector4d tint: g.v4(g.tint)
         property vector4d rimColor: g.v4(g.rimColor)
         property vector4d shadowColor: g.shadowOn || Theme.hardShadow > 0 ? g.v4(Theme.shadowColor) : Qt.vector4d(0, 0, 0, 0)
-        property vector2d pointer: Qt.vector2d(hh.point.position.x, hh.point.position.y)
+        property vector2d pointer: g.ptr
         property real glow: g.glowAmt
         property real glassAmt: g.glass
         property real rimAmt: g.rimAmt

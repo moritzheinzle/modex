@@ -19,6 +19,9 @@ Usage: modex-ctl <command> [args]
   bar <layout|cycle>     styles: $BARS   (alias: layout)
   calendar | launcher | media | settings | hub | dismiss
   osd <volume|brightness|mic|power|network|bluetooth|workspace|theme|focus> [0..1]
+  brightness <up|down|0-100>   backlight (works without the shell and without brightnessctl)
+  doctor                check tools, versions, config, links and the running shell (read-only, prints fixes)
+  restart               restart the shell (qs -c modex)
   state                 island state as "state|output|kbd"
   assistant [prompt]
   custom <title> [subtitle] [icon] [durationMs]
@@ -75,7 +78,71 @@ case "$CMD" in
     settings)  ipc_call toggleSettings ;;
     dismiss)   ipc_call dismiss ;;
     hub)       ipc_call toggleHub ;;
+    doctor)
+        bad=0
+        ok()   { printf '  ok    %s\n' "$*"; }
+        warn() { printf '  WARN  %s\n' "$*"; }
+        fail() { printf '  FAIL  %s\n' "$*"; bad=1; }
+        CFG="${MODEX_CONFIG_DIR:-$HOME/.config/modex}"; STATE="${MODEX_STATE_DIR:-$HOME/.local/state/modex}"
+        echo "Tools"
+        for t in qs niri; do command -v "$t" >/dev/null 2>&1 && ok "$t: $("$t" --version 2>&1 | head -n 1)" || fail "$t not found. Install quickshell / niri."; done
+        for t in "nmcli:Wi-Fi in the control center (networkmanager)" "bluetoothctl:Bluetooth (bluez-utils)" "wl-copy:copy buttons (wl-clipboard)" "busctl:brightness through logind (systemd)" "playerctl:media keys" "python3:theme tool"; do
+            n=${t%%:*}; why=${t#*:}; command -v "$n" >/dev/null 2>&1 && ok "$n" || warn "$n missing: $why"
+        done
+        command -v brightnessctl >/dev/null 2>&1 && ok "brightnessctl (fallback only)" || ok "brightnessctl not needed (logind is used)"
+        if [ -x "$HOME/modex/ai/.venv/bin/python" ]; then ok "assistant: ~/modex/ai/.venv/bin/python"; elif command -v uv >/dev/null 2>&1; then ok "assistant: uv (slower start)"; else warn "assistant: neither ~/modex/ai/.venv nor uv found"; fi
+        [ -d /sys/class/backlight ] && [ -n "$(ls /sys/class/backlight 2>/dev/null)" ] && ok "backlight: $(ls /sys/class/backlight | head -n 1)" || warn "no backlight device (brightness slider is hidden)"
+        echo "Config"
+        for f in "$CFG/shell.json" "$STATE/theme.json"; do
+            if [ ! -e "$f" ]; then warn "$f missing (defaults are used; run 'modex-theme refresh' for theme.json)"
+            elif python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d,dict)' "$f" 2>/dev/null; then ok "$f is valid JSON"
+            else fail "$f is not valid JSON. Fix or delete it; the shell keeps its defaults meanwhile."; fi
+        done
+        if [ -e "$CFG/shell.json" ]; then python3 - "$CFG/shell.json" <<'PY' || true
+import json, sys
+d = json.load(open(sys.argv[1])) if True else {}
+v = d.get("version") if isinstance(d, dict) else None
+print("  ok    schema version %s" % v if v else "  WARN  no schema version yet (it is added on the next settings change)")
+PY
+        fi
+        echo "Links"
+        for l in "$HOME/.config/quickshell/modex" "$HOME/.config/niri/modex-shell.kdl" "$HOME/.local/bin/modex-ctl"; do
+            if [ -L "$l" ] && [ -e "$l" ]; then ok "$l -> $(readlink "$l")"
+            elif [ -L "$l" ]; then fail "$l is a dangling link. Re-run the installer or: ln -sfn <repo>/... $l"
+            elif [ -e "$l" ]; then ok "$l (a regular file or directory)"
+            else warn "$l missing"; fi
+        done
+        echo "Shell"
+        if command -v qs >/dev/null 2>&1 && st=$(qs -c modex ipc call modex islandState 2>&1); then ok "running: $st"; else fail "shell not running. Start it: modex-ctl restart"; fi
+        exit $bad
+        ;;
+    restart)
+        command -v qs >/dev/null 2>&1 || die "qs (quickshell) not found in PATH"
+        qs -c modex kill >/dev/null 2>&1 || true
+        sleep 0.5
+        nohup qs -c modex >/dev/null 2>&1 &
+        echo "restarted"
+        ;;
     state)     ipc_call islandState ;;
+    brightness)
+        [ $# -ge 1 ] || die "brightness needs up, down or a percentage 0-100"
+        d=$(ls -d /sys/class/backlight/* 2>/dev/null | head -n 1 || true)
+        [ -n "$d" ] || die "no backlight found in /sys/class/backlight"
+        name=$(basename "$d"); max=$(cat "$d/max_brightness"); cur=$(cat "$d/brightness")
+        pct=$(( (cur * 100 + max / 2) / max ))
+        case "$1" in
+            up) pct=$((pct + 5)) ;;
+            down) pct=$((pct - 5)) ;;
+            ''|*[!0-9]*) die "brightness needs up, down or a percentage 0-100" ;;
+            *) pct=$1 ;;
+        esac
+        [ "$pct" -ge 1 ] || pct=1; [ "$pct" -le 100 ] || pct=100
+        raw=$(( (max * pct + 50) / 100 )); [ "$raw" -ge 1 ] || raw=1
+        busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetBrightness ssu backlight "$name" "$raw" >/dev/null 2>&1 \
+            || { command -v brightnessctl >/dev/null 2>&1 && brightnessctl -q set "${pct}%" >/dev/null 2>&1; } || die "could not set brightness (logind refused and brightnessctl is missing)"
+        qs -c modex ipc call modex showOsd brightness "$(awk -v p="$pct" 'BEGIN{printf "%.2f", p/100}')" >/dev/null 2>&1 || true
+        echo "brightness=$pct"
+        ;;
     osd)
         [ $# -ge 1 ] || die "osd needs <kind> [value 0..1]"
         case "${2:--1}" in -1|0|1|0.*|.[0-9]*) ;; *) die "value must be between 0 and 1" ;; esac

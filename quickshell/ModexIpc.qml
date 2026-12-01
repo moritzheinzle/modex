@@ -16,6 +16,17 @@ Item {
         Island.reset();
         Ui.pin(id, s, sw(s) / 2); return "open";
     }
+    function toggleHub() {
+        const s = scr();
+        if (Ui.isOpen("hub", s) && Ui.pinned && Island.userState === "") { Ui.dismiss(); return "closed"; }
+        Island.reset();
+        Ui.pin("hub", s, 0, "left"); return "open";
+    }
+    // "main" | wifi | bt | audio | display | focus | power (control center pages) or sound | net | power | notifs | tray | sys (focused views)
+    function viewKeyFor(page) {
+        const m = { sound: "v-sound", net: "v-net", wifi: "wifi", battery: "v-power", notifs: "v-notifs", tray: "v-tray", sys: "v-sys", power: "power" };
+        return page === "" ? "main" : (m[page] || page);
+    }
     IpcHandler {
         target: "modex"
         function setTheme(id: string): string { Settings.setTheme(id); return "theme=" + Settings.theme; }
@@ -26,19 +37,20 @@ Item {
         function cycleBarStyle(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.layout; }
         function setLayout(id: string): string { Settings.setBarStyle(id); return "barStyle=" + Settings.layout; }
         function cycleLayout(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.layout; }
-        function toggleCalendar(): string { return "calendar=" + root.toggleOn("clock"); }
-        function toggleHub(): string { const s = root.scr(); if (Ui.isOpen("hub", s) && Ui.pinned) { Ui.dismiss(); return "hub=closed"; } Island.reset(); Ui.pin("hub", s, root.sw(s) / 2); return "hub=open"; }
-        // control center on the right island, optionally on a detail page: wifi | bt | sound | display | focus | power
+        // the hub lives in the left island: both open it there (pinned, like a click)
+        function toggleCalendar(): string { return "calendar=" + root.toggleHub(); }
+        function toggleHub(): string { return "hub=" + root.toggleHub(); }
+        // control center on the right island, optionally on a page or a focused view (see viewKeyFor)
         function toggleControlCenter(page: string): string {
-            const s = root.scr();
-            if (Ui.isOpen("network", s) && Ui.pinned && Ui.openSide === "right" && Island.ccPage === (page === "main" ? "" : page)) { Ui.dismiss(); return "controlCenter=closed"; }
+            const s = root.scr(), want = root.viewKeyFor(page);
+            if (Ui.openSide === "right" && Ui.openScreen === s && Ui.pinned && Island.userState === "" && Island.ccPage === want) { Ui.dismiss(); return "controlCenter=closed"; }
             Island.reset();
             const id = Settings.right.indexOf("network") >= 0 ? "network" : (Settings.right.length > 0 ? Settings.right[0] : "");
             if (id === "") return "no status modules";
-            Ui.pin(id, s, 0, "right"); Island.ccPage = (page === "main" || page === "") ? "" : page; return "controlCenter=open";
+            Ui.pin(id, s, 0, "right"); Island.setCcPage(want); return "controlCenter=open";
         }
         function settingsPage(id: string): string { if (!root.test) return "test mode off"; Island.settingsPage = id; return "page=" + id; }
-        function toggleMedia(): string { return "media=" + root.toggleOn("media"); }
+        function toggleMedia(): string { const s = root.scr(); if (Island.mediaOpen) { Island.mediaOpen = false; return "media=closed"; } Ui.closePanels(); Island.mediaPeek(s); return "media=open"; }
         function toggleSettings(): string { return "settings=" + root.toggleOn("settings"); }
         function toggleLauncher(): string {
             const s = root.scr();
@@ -64,6 +76,7 @@ Item {
             const k = kind.toLowerCase();
             const labels = { volume: "Volume", brightness: "Brightness", mic: "Microphone", power: "Battery", network: "Wi-Fi", bluetooth: "Bluetooth", workspace: "Workspace", theme: "Theme", focus: "Focus" };
             const v = isFinite(value) ? Math.max(-1, Math.min(1, value)) : -1;
+            if (k === "brightness") Sys.readBright();
             Island.osd(k, "", labels[k] || kind, v);
             return "osd=" + k;
         }
@@ -76,8 +89,12 @@ Item {
             if (!root.test) return "test mode off";
             const s = root.scr();
             if (id === "") { Ui.closePanels(); return "hover=none"; }
-            Ui.hover(id, s, 0, Settings.left.indexOf(id) >= 0 ? "left" : "right"); return "hover=" + id;
+            if (Settings.left.indexOf(id) >= 0 || id === "hub") Ui.hover("hub", s, 0, "left"); else Ui.hover(id, s, 0, "right");
+            return "hover=" + id;
         }
+        // test-only: pick a status view (sound | net | battery | notifs | tray | sys | main | wifi ...) on the open right panel
+        function statusView(page: string): string { if (!root.test) return "test mode off"; Island.setCcPage(root.viewKeyFor(page)); return "view=" + Island.ccPage; }
+        function uiState(): string { return root.test ? [Ui.openId, Ui.openSide, Ui.openScreen, Ui.pinned, Ui.overScreen, Ui.dragging, Island.ccPage].join("|") : "test mode off"; }
         function backdropState(): string { return root.test ? (Island.bdStates[root.scr()] || "none") : "test mode off"; }
         // test-only: push a canned widget (weather|timer|math|system|card) or a raw JSON event through the same validation path as the backend
         function testWidget(kind: string): string { if (!root.test) return "test mode off"; const d = AiService.testSet(kind); if (!d) return "unknown kind"; AiService.testEvent({ type: "widget", kind: kind, data: d }); return "widgets=" + AiService.widgets.length; }

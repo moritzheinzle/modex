@@ -1,6 +1,7 @@
 import QtQuick
 import "../core"
 // A row of bar modules at one compaction level. widths[l] is what the row needs at level l.
+// The right island uses a tight pitch (about 22 px per icon); hotId marks the icon the sliding highlight sits under.
 Row {
     id: r
     property var ids: []
@@ -10,14 +11,22 @@ Row {
     property string side: "left"
     property int level: 0
     property int rev: 0
+    property string hotId: ""
     height: Theme.bar
-    spacing: Theme.spacing
+    spacing: side === "right" ? Theme.sp(Settings.density === "roomy" ? 3 : 1) : Theme.spacing
     function widthFor(l) {
         let w = 0, n = 0;
         for (let i = 0; i < rep.count; i++) { const it = rep.itemAt(i); if (!it) continue; const x = it.widthAt(l); if (x > 0) { w += x; n++; } }
-        return n > 0 ? w + (n - 1) * Theme.spacing : 0;
+        return n > 0 ? w + (n - 1) * spacing : 0;
     }
-    readonly property var widths: { r.rev; r.ids; Theme.spacing; return [0, 1, 2, 3, 4].map(l => widthFor(l)); }
+    readonly property var widths: { r.rev; r.ids; r.spacing; return [0, 1, 2, 3, 4].map(l => widthFor(l)); }
+    // the visible item whose module is hotId (reactive to the id and to modules appearing or changing size)
+    readonly property Item hotItem: {
+        r.rev; r.width;
+        if (r.hotId === "") return null;
+        for (let i = 0; i < rep.count; i++) { const it = rep.itemAt(i); if (it && it.visible && it.popKey === r.hotId) return it; }
+        return null;
+    }
     Repeater { id: rep; model: r.ids
         ModuleItem { required property string modelData; modId: modelData; screenObj: r.screenObj; compact: r.compact; plain: r.plain; side: r.side; level: r.level }
         onItemAdded: r.rev++

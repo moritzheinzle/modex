@@ -6,10 +6,11 @@ import "../services"
 import "../components"
 import "../bar"
 
-// All three islands of one output in one window (namespace modex-island): left (workspaces, title),
-// centre (the dynamic island) and right (status). Each is a MorphIsland; one reactive layout function
-// (Island.layoutFor) places them so they never overlap and make room for each other. The window buffer is
-// pre-sized before an island grows and shrinks only after the animation; it never resizes mid-morph.
+// All three islands of one output in one window (namespace modex-island): left (workspaces, title; opens the hub),
+// centre (the dynamic island) and right (status; opens one focused view per icon). Each is a MorphIsland; one reactive
+// layout function (Island.layoutFor) places them: the centre is ALWAYS centred, the sides adapt to their half and an
+// expanded side overlays downwards without ever moving the centre. The window buffer is pre-sized before an island grows
+// and shrinks only after the animation; it never resizes mid-morph.
 PanelWindow {
     id: win
     required property var scr
@@ -48,7 +49,7 @@ PanelWindow {
     readonly property bool gate: !needTall || height >= tallNeed - 0.5
 
     Backdrop { id: bd; scr: win.scr; originY: 0
-        wantCapture: win.needTall || win.openSide !== "" || win.st === "hub" || win.st === "media" || win.st === "drop" || win.st === "confirm" }
+        wantCapture: win.needTall || win.openSide !== "" || win.st === "media" || win.st === "drop" || win.st === "confirm" }
     mask: Region {
         Region { item: isL.maskItem }
         Region { item: isC.maskItem }
@@ -62,7 +63,7 @@ PanelWindow {
 
     // ---- centre content size
     readonly property var slotFor: ({ idle: sIdle, activity: sIdle, osd: sOsd, notification: sNotif, media: sMedia, ai: sAi, answer: sAnswer,
-                                      launcher: sLauncher, drop: sDrop, confirm: sConfirm, hub: sHub, settings: sSettings })
+                                      launcher: sLauncher, drop: sDrop, confirm: sConfirm, timer: sTimer, settings: sSettings })
     readonly property var curItem: { const s = slotFor[st]; return s && s.item ? s.item : null; }
     readonly property real cWant: curItem ? curItem.implicitWidth : Theme.sp(Settings.islandWidth)
     readonly property real cHWant: Math.min(maxIslandH, curItem ? curItem.implicitHeight : rowH) + (conn && (st === "idle" || st === "activity") ? Theme.sp(8) : 0)
@@ -70,22 +71,25 @@ PanelWindow {
     // ---- sides
     readonly property bool userOpen: Island.userState !== "" || st === "settings"
     readonly property string openSide: (!userOpen && Ui.openScreen === name && detail.valid(Ui.openId, Ui.openSide) && sidesOn) ? Ui.openSide : ""
-    readonly property real detW: detail.wantW + 2 * padS
+    readonly property real padR: Theme.sp(8)                 // the right island hugs its tight icon row
+    readonly property real detW: detail.wantW + 2 * (openSide === "right" ? padR : padS)
     readonly property real detH: detail.wantH
-    function padded(a) { return a.map(w => w > 0 ? w + 2 * padS : 0); }
-    readonly property var wL: sidesOn ? padded(rowL.widths) : [0, 0, 0, 0, 0]
-    readonly property var wR: sidesOn ? padded(rowR.widths) : [0, 0, 0, 0, 0]
+    function padded(a, pad) { return a.map(w => w > 0 ? w + 2 * pad : 0); }
+    readonly property var wL: sidesOn ? padded(rowL.widths, padS) : [0, 0, 0, 0, 0]
+    readonly property var wR: sidesOn ? padded(rowR.widths, padR) : [0, 0, 0, 0, 0]
     readonly property real gapX: conn ? 0 : Theme.sp(8)
     readonly property real marginX: (Island.islandLike) ? Theme.islandSide : 0
     readonly property var base: ({ W: width, m: marginX, gap: gapX, connected: conn, L: wL, R: wR, C: cWant, cmin: Theme.sp(112), expand: "", ew: 0, lockL: -1, lockR: -1 })
     readonly property var restLay: Island.layoutFor(base)
     readonly property var lay: Island.layoutFor(Object.assign({}, base, { expand: openSide, ew: detW,
         lockL: openSide === "left" ? restLay.ll : -1, lockR: openSide === "right" ? restLay.rl : -1 }))
-    readonly property bool dimSides: st === "ai" || st === "launcher" || st === "settings" || st === "hub" || st === "drop" || st === "confirm" || st === "media"
+    readonly property bool dimSides: st === "ai" || st === "launcher" || st === "settings" || st === "drop" || st === "confirm" || st === "media"
 
     readonly property string layText: "l:" + Math.round(lay.lx) + "," + Math.round(lay.lw) + "," + lay.ll + "|c:" + Math.round(lay.cx) + "," + Math.round(lay.cw)
         + "|r:" + Math.round(lay.rx) + "," + Math.round(lay.rw) + "," + lay.rl + "|" + Math.round(width) + "|" + st
     onLayTextChanged: Island.setLayoutText(name, layText)
+    // panel body limits: the hub may use 70 % of the output (it scrolls inside), status views the whole free height
+    readonly property real bodyCap: maxIslandH - rowH - 2 * padS
     MorphIsland {
         id: isL
         edge: "left"; backdrop: bd; ty: win.topY; gate: win.gate
@@ -109,8 +113,24 @@ PanelWindow {
         dim: win.dimSides && win.openSide !== "right" ? 0.97 : 1
         visible: win.sidesOn
         readonly property bool revealR: hovered || win.openSide === "right"
-        ModuleRow { id: rowR; x: isR.surf.width - width - win.padS; y: (win.rowH - Theme.bar) / 2; ids: Settings.right.concat(["__gear"]); screenObj: win.scr; side: "right"; level: win.lay.rl
-            opacity: win.hair && !isR.revealR ? 0 : 1; Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: Theme.dur } } }
+        // the icon row and the one soft pill that slides (spring) under it to the hovered icon; both live in a holder that
+        // is pinned to the right edge, so the pill never lags behind the row while the island widens
+        Item { id: rowHolderR; x: isR.surf.width - width - win.padR; y: (win.rowH - Theme.bar) / 2; width: rowR.width; height: Theme.bar
+            opacity: win.hair && !isR.revealR ? 0 : 1; Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: Theme.dur } }
+            Rectangle { id: hl
+                readonly property Item hot: rowR.hotItem
+                readonly property bool lit: hot !== null && win.openSide === "right"
+                readonly property bool warm: opacity > 0.05
+                y: Theme.sp(3); height: parent.height - Theme.sp(6); radius: height / 2
+                color: Theme.chipHover; opacity: lit ? 1 : 0
+                Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: 140 } }
+                Behavior on x { enabled: Theme.motion && hl.warm; SpringAnimation { spring: 4.2; damping: 0.32; epsilon: 0.4 } }
+                Behavior on width { enabled: Theme.motion && hl.warm; SpringAnimation { spring: 4.2; damping: 0.32; epsilon: 0.4 } }
+                // follows the hovered icon while there is one; when none is hovered it stays where it was and fades out
+                Binding { target: hl; property: "x"; value: hl.hot ? hl.hot.x + Theme.sp(1) : 0; when: hl.hot !== null; restoreMode: Binding.RestoreNone }
+                Binding { target: hl; property: "width"; value: hl.hot ? hl.hot.width - Theme.sp(2) : 0; when: hl.hot !== null; restoreMode: Binding.RestoreNone } }
+            ModuleRow { id: rowR; ids: Settings.right.concat(["__gear"]); screenObj: win.scr; side: "right"; level: win.lay.rl
+                hotId: win.openSide === "right" ? Ui.openId : "" } }
     }
     // the one detail view, shown in whichever side island is open
     SideDetail {
@@ -118,9 +138,10 @@ PanelWindow {
         side: win.openSide === "right" ? "right" : "left"
         pid: win.openSide !== "" ? Ui.openId : ""
         screenObj: win.scr
-        order: Settings.left.concat(Settings.right)
-        parent: win.openSide === "right" ? isR.surf : isL.surf
-        x: win.openSide === "right" ? parent.width - width - win.padS : win.padS
+        maxW: Math.max(0, win.restLay.avail - 2 * (win.openSide === "right" ? win.padR : win.padS))
+        capH: win.openSide === "left" ? Math.min(win.bodyCap, win.scr.height * 0.7 - win.rowH - 2 * win.padS) : win.bodyCap
+        parent: win.openSide === "right" ? isR.inner : isL.inner
+        x: win.openSide === "right" ? parent.width - width - win.padR : win.padS
         y: win.rowH + win.padS
         opacity: win.openSide !== "" ? 1 : 0
         visible: opacity > 0.01
@@ -132,7 +153,8 @@ PanelWindow {
         edge: "centre"; backdrop: bd; ty: win.topY; gate: win.gate
         tx: win.lay.cx; tw: win.lay.cw; th: win.cHWant
         flatTL: Island.attached; flatTR: Island.attached
-        tint: win.st === "idle" || win.st === "activity" || win.st === "osd" ? Theme.surface : Theme.panel
+        // at rest the only hover feedback is a faint brightening (and the glass glow that follows the pointer)
+        tint: win.restHover ? Qt.tint(Theme.surface, "#1CFFFFFF") : (win.st === "idle" || win.st === "activity" || win.st === "osd" ? Theme.surface : Theme.panel)
         rimAmt: Island.rimActive && win.name === Island.evScreen ? (AiService.busy ? 1 : 0.6) : 0
         Behavior on rimAmt { enabled: Theme.motion; NumberAnimation { duration: 400 } }
 
@@ -145,14 +167,11 @@ PanelWindow {
         Slot { id: sLauncher; st: win.st; sw: isC.surf.width; names: ["launcher"]; sourceComponent: Component { SpotlightContent { scrName: win.name; maxH: win.maxIslandH } } }
         Slot { id: sDrop; st: win.st; sw: isC.surf.width; names: ["drop"]; sourceComponent: Component { DropContent { scrName: win.name } } }
         Slot { id: sConfirm; st: win.st; sw: isC.surf.width; names: ["confirm"]; sourceComponent: Component { ConfirmContent {} } }
-        Slot { id: sHub; st: win.st; sw: isC.surf.width; names: ["hub"]; sourceComponent: Component { HubContent { scrName: win.name } } }
+        Slot { id: sTimer; st: win.st; sw: isC.surf.width; names: ["timer"]; sourceComponent: Component { TimerContent {} } }
         Slot { id: sSettings; st: win.st; sw: isC.surf.width; names: ["settings"]; sourceComponent: Component { SettingsContent { maxH: win.maxIslandH } } }
 
 
-        TapHandler {
-            enabled: win.st === "idle" || win.st === "activity" || win.st === "osd"
-            onTapped: { if (win.st === "osd") Island.osdItem = null; else Ui.toggle("hub", win.name, isC.surf.x + isC.surf.width / 2, "centre"); }
-        }
+        TapHandler { enabled: win.st === "osd"; onTapped: Island.osdItem = null }
         DropArea {
             id: dropArea
             anchors.fill: parent
@@ -172,21 +191,23 @@ PanelWindow {
 
     Item { id: keys; focus: true; Keys.onEscapePressed: Ui.dismiss() }
 
-    // ---- pointer: hub opens instantly on hover over the resting centre, closes 250 ms after leaving
+    // ---- pointer: the centre opens nothing by hovering (media only from its art, see IdleContent); the left island opens the hub
+    // and each right icon its view, via Ui.hoverIntent (60 ms from rest, instant between icons); all close 250 ms after leaving
     readonly property bool hov: isC.hovered
+    readonly property bool restHover: hov && (st === "idle" || st === "activity")
     onHovChanged: {
         if (hov) Island.hoverScreen = name; else if (Island.hoverScreen === name) Island.hoverScreen = "";
         if (st === "media") { if (hov) Island.mediaIn(name); else Island.mediaOut(); }
     }
+    readonly property bool leftWanted: isL.hovered && sidesOn && Island.userState === "" && st !== "settings"
+    onLeftWantedChanged: {
+        if (leftWanted) Ui.hoverIntent("hub", name, isL.surf.x + isL.surf.width / 2, "left");
+        else { Ui.cancelIntent("hub"); if (Ui.isOpen("hub", name) && Ui.openSide === "left") Ui.leave(); }
+    }
     readonly property bool sideHov: isL.hovered || isR.hovered
-    onOpenSideChanged: if (openSide === "") { Island.ccPage = ""; Island.ccEditing = false; }
+    onOpenSideChanged: if (openSide === "") { Island.setCcPage(""); Island.ccEditing = false; Island.hoverWs = -1; }
     readonly property bool overOpen: (openSide === "left" && isL.hovered) || (openSide === "right" && isR.hovered)
     // the pointer is over the island that hosts the open detail: keep it; leaving starts the 250 ms close timer.
     // (Hovering the OTHER side island does not keep a detail open, so it can never get stuck.)
     onOverOpenChanged: { if (overOpen) { Ui.overScreen = name; Ui.keep(); } else if (Ui.overScreen === name) { Ui.overScreen = ""; if (openSide !== "") Ui.leave(); } }
-    readonly property bool hubWanted: hov && (st === "idle" || st === "activity" || st === "hub")
-    onHubWantedChanged: Qt.callLater(() => {
-        if (hubWanted) Ui.hover("hub", name, isC.surf.x + isC.surf.width / 2, "centre");
-        else if (Ui.isOpen("hub", name)) Ui.leave();
-    })
 }

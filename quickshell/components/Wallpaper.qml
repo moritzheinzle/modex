@@ -21,5 +21,5 @@ PanelWindow {
             GradientStop { position: 1; color: Theme.wall[Math.min(2, Theme.wall.length - 1)] } } }
     Image { id: img; anchors.fill: parent; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop
         sourceSize.width: win.scr.width; sourceSize.height: win.scr.height
-        source: Settings.wallpaper !== "" ? "file://" + Settings.wallpaper : "" }
+        source: Settings.wallpaperFile !== "" ? "file://" + Settings.wallpaperFile : "" }
 }

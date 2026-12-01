@@ -23,6 +23,7 @@ Item {
     property real rimAmt: 0
     property Item backdrop: null
     property alias surf: surf
+    property alias inner: inner          // clipped to the surface while it morphs
     property alias hovered: surf.hovered
     default property alias content: inner.data
     readonly property bool animating: moveTimer.running
@@ -62,6 +63,7 @@ Item {
         bl: mi.flatBL ? 0 : radius
         br: mi.flatBR ? 0 : radius
         tint: mi.tint
+        Behavior on tint { enabled: Theme.motion; ColorAnimation { duration: 160 } }
         rimAmt: mi.rimAmt
         opacity: 0.55 + 0.45 * ((mi.dim - 0.97) / 0.03)
         scale: mi.dim
