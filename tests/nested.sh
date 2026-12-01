@@ -10,7 +10,7 @@ mkdir -p "$out/cfg" "$out/state" "$out/home/.config/quickshell"
 if [ "$which" = current ]; then target=(-p "$root/quickshell-current")
 else ln -sfn "$root/quickshell" "$out/home/.config/quickshell/modex"; target=(-c modex); fi
 [ -e "$out/cfg/shell.json" ] || echo '{"theme":"glass"}' > "$out/cfg/shell.json"
-MODEX_STATE_DIR="$out/state" MODEX_CONFIG_DIR="$out/cfg" MODEX_NO_GSETTINGS=1 "$root/scripts/modex-theme" apply glass --out "$out/state" >/dev/null 2>&1 || true
+MODEX_STATE_DIR="$out/state" MODEX_CONFIG_DIR="$out/cfg" MODEX_NO_GSETTINGS=1 "$root/scripts/modex-theme" apply "${MODEX_NESTED_THEME:-glass}" --out "$out/state" >/dev/null 2>&1 || true
 cat > "$out/inside.sh" <<INNER
 #!/usr/bin/env bash
 exec >"$out/inside.log" 2>&1
@@ -30,6 +30,8 @@ niri msg action quit --skip-confirmation
 INNER
 chmod +x "$out/inside.sh"
 printf 'spawn-at-startup "%s"\nhotkey-overlay { skip-at-startup; }\nscreenshot-path null\n' "$out/inside.sh" > "$out/niri.kdl"
+# the shell's blur layer rule, so the nested session shows blur like the live one
+printf 'layer-rule {\n    match namespace="^modex-(bar|island|dock|panel)"\n    background-effect { xray false; }\n}\n' >> "$out/niri.kdl"
 timeout "${MODEX_NESTED_TIMEOUT:-90}" dbus-run-session niri -c "$out/niri.kdl" > "$out/niri.log" 2>&1 || true
 cat "$out/inside.log" 2>/dev/null || echo "the nested session produced no log (see $out/niri.log)"
 echo "--- QML warnings and errors"

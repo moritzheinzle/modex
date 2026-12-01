@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""One JSON line of system load every few seconds, for the performance panel. Runs only while the panel is open.
+
+Reads /proc and /sys only and spawns nothing. MODEX_PROC overrides /proc for tests.
+"""
+import json
+import os
+import sys
+import time
+
+PROC = os.environ.get("MODEX_PROC", "/proc")
+HZ = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+
+
+def read(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def cores():
+    out = []
+    for line in read(f"{PROC}/stat").splitlines():
+        p = line.split()
+        if p and p[0].startswith("cpu") and p[0] != "cpu":
+            v = [int(x) for x in p[1:9]]
+            out.append((sum(v), v[3] + v[4]))
+    return out
+
+
+def procs():
+    out = {}
+    for pid in os.listdir(PROC):
+        if not pid.isdigit():
+            continue
+        try:
+            s = read(f"{PROC}/{pid}/stat")
+            end = s.rindex(")")
+            rest = s[end + 2:].split()
+            out[pid] = (s[s.index("(") + 1:end], int(rest[11]) + int(rest[12]), int(rest[21]) * PAGE)
+        except (OSError, ValueError, IndexError):
+            continue
+    return out
+
+
+def memory():
+    kb = {}
+    for line in read(f"{PROC}/meminfo").splitlines():
+        k, _, v = line.partition(":")
+        if v.split():
+            kb[k] = int(v.split()[0])
+    return {"swapUsed": (kb.get("SwapTotal", 0) - kb.get("SwapFree", 0)) / 1048576,
+            "swapTotal": kb.get("SwapTotal", 0) / 1048576}
+
+
+def top(old, new, seconds, n=5):
+    """CPU in percent of one core, like top; memory in MB."""
+    rows = []
+    for pid, (name, ticks, rss) in new.items():
+        if pid in old and old[pid][0] == name:
+            clean = "".join(c for c in name if c.isprintable())[:32]
+            rows.append({"name": clean, "cpu": round(max(0, ticks - old[pid][1]) * 100 / HZ / seconds, 1), "mem": round(rss / 1048576)})
+    rows.sort(key=lambda r: (r["cpu"], r["mem"]), reverse=True)
+    return rows[:n]
+
+
+def sample(c0, c1, p0, p1, seconds):
+    disk = os.statvfs("/")
+    total = disk.f_blocks * disk.f_frsize
+    used = total - disk.f_bfree * disk.f_frsize
+    return {"cores": [round(100 * (1 - (i1 - i0) / (t1 - t0))) if t1 > t0 else 0 for (t0, i0), (t1, i1) in zip(c0, c1)],
+            "load": [float(x) for x in read(f"{PROC}/loadavg").split()[:3]],
+            "disk": {"used": used / 1073741824, "total": total / 1073741824},
+            "swap": memory(), "procs": top(p0, p1, seconds)}
+
+
+def main():
+    interval = 2.0
+    c0, p0, t0 = cores(), procs(), time.monotonic()
+    wait = 0.6
+    while True:
+        time.sleep(wait)
+        c1, p1, t1 = cores(), procs(), time.monotonic()
+        p1.pop(str(os.getpid()), None)
+        print(json.dumps(sample(c0, c1, p0, p1, max(0.1, t1 - t0))), flush=True)
+        c0, p0, t0, wait = c1, p1, t1, interval
+        if "--once" in sys.argv:
+            return
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (BrokenPipeError, KeyboardInterrupt):
+        pass
