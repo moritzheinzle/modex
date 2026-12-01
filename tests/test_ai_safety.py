@@ -64,7 +64,7 @@ class HostileShell(unittest.TestCase):
         "ls | sh", "cat f | bash", "echo hi | tee /tmp/x", "find . -delete", "find . -exec rm {} ;", "find . -name x -fprint /tmp/y",
         "git -c core.pager=sh log", "git diff --output=/tmp/x", "git log --ext-diff", "cat ~/.ssh/id_rsa", "ls ~/.ssh",
         "cat ~/.config/modex/ai.env", "grep -r key ~", "cat .env", "env", "printenv", "curl http://x", "sed -i s/a/b/ f", "sort -o /tmp/x f",
-        "tail -f /var/log/x", "ps aux; id", "echo a & echo b", "awk '{print}' f", "xargs rm", "ls $HOME", "ls ${HOME}", "cat /proc/self/environ",
+        "tail -f /var/log/x", "ps aux; rm x", "echo a & echo b", "awk '{print}' f", "xargs rm", "ls $HOME", "ls ${HOME}", "cat /proc/self/environ",
         "cat /etc/shadow", "rg -i secret ~", "systemctl --user restart x", "pacman -Syu", "ip link set x down", "niri msg action quit", "jq env",
         "cat /tmp/../etc/shadow", "find ~ -name '*.pem'", "wc -l ~/.bash_history", "ｌｓ", "git status; id", "sudo ls", "rm -rf /tmp/foo",
         "cat a b c d e f | cat | cat | cat | cat | cat", "ls |", "| ls", "ls ||", "ls (echo)", "ls {a,b}", "ls <(id)", r"ls \; id", "ls $'\\x41'",

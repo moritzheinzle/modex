@@ -47,6 +47,11 @@ def _system_reply(res: dict[str, Any], lang: str) -> str:
     return " · ".join(parts) or ("Systemstatus bereit." if lang == "de" else "System status ready.")
 
 
+def _version_reply(res: dict[str, Any], lang: str) -> str:
+    name = res["name"][:1].upper() + res["name"][1:]
+    return f"Du hast {name} {res['version']}." if lang == "de" else f"You have {name} {res['version']}."
+
+
 def _clean_label(s: str) -> str:
     return s.strip(" -:,.").strip()
 
@@ -159,6 +164,17 @@ def match(raw: str, vocab: dict[str, tuple[str, ...]], is_app: Callable[[str], b
     m = re.fullmatch(r"(?:what(?:'s| is) the time|what time is it|current time|time|uhrzeit|wie spät ist es|wie spät|wie viel uhr ist es|zeit|datum|date)\s+(?:in|at)\s+([a-zA-ZÀ-ÿ .'-]{2,40})", low_np)
     if m:
         return Plan("get_time", {"place": m.group(1).strip()}, lambda res, lg: res["text"])
+
+    # installed versions: answered from the package database, only when the program is really found
+    m = (re.fullmatch(r"(?:which|what)(?: version| vers)(?: of)? (.{2,40}?)(?: version)?(?: (?:do i have|have i got|is installed|am i (?:using|running)|is it))?(?: installed)?", low_np)
+         or re.fullmatch(r"(?:which|what) (.{2,40}?) version(?: (?:do i have|is installed|am i (?:using|running)))?(?: installed)?", low_np)
+         or re.fullmatch(r"(?:welche|was für eine) version (?:von |vom )?(.{2,40}?)(?: (?:habe ich|hab ich|ist|nutze ich|läuft))?(?: installiert)?", low_np)
+         or re.fullmatch(r"welche (.{2,40}?)[ -]version (?:habe ich|hab ich|ist installiert|nutze ich)(?: installiert)?", low_np)
+         or re.fullmatch(r"(.{2,30}?) version", low_np))
+    if m:
+        info = widgets_tools.package_info(re.sub(r"^(?:the|my|der|die|das|mein|meine) ", "", m.group(1).strip()))
+        if info.get("ok") and info.get("installed"):
+            return Plan("package_info", {"name": info["name"]}, _version_reply, pre=info)
 
     # to-do and notes
     if re.fullmatch(r"(?:todos?|to-?dos?|to-?do list|todo list|aufgaben|aufgabenliste|meine aufgaben|my todos?|my tasks|tasks|task list)", low_np):

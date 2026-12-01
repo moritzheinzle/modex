@@ -12,6 +12,7 @@ import secrets
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -572,6 +573,103 @@ def _parse_pipeline(cmd: str) -> list[list[str]] | None:
     return segs if all(segs) and len(segs) <= 5 else None
 
 
+def _split_list(cmd: str) -> list[tuple[str, str]] | None:
+    """Split `a && b || c; d` at unquoted operators into (operator before it, pipeline text)."""
+    if re.search(r"[\x00-\x1f\x7f`$\\]", cmd):
+        return None
+    out: list[tuple[str, str]] = []
+    op, cur, quote, i = "", "", "", 0
+    while i < len(cmd):
+        ch = cmd[i]
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif cmd[i:i + 2] in ("&&", "||") or ch == ";":
+            step = 1 if ch == ";" else 2
+            out.append((op, cur.strip()))
+            op, cur, i = cmd[i:i + step], "", i + step
+            continue
+        else:  # throwing away or merging error output changes nothing
+            m = re.match(r"\s2>\s?(?:/dev/null|&1)(?=\s|$|[|;&])", cmd[i:])
+            if m:
+                i += m.end()
+                continue
+        cur += ch
+        i += 1
+    out.append((op, cur.strip()))
+    if quote or len(out) > 6 or not all(c for _, c in out):
+        return None
+    return out
+
+
+def _parse_list(cmd: str) -> list[tuple[str, list[list[str]]]] | None:
+    parts = _split_list(cmd)
+    if parts is None:
+        return None
+    parsed = [(op, _parse_pipeline(c)) for op, c in parts]
+    return None if any(p is None for _, p in parsed) else [(op, p) for op, p in parsed if p is not None]
+
+
+def _system_program(name: str) -> bool:
+    """A program installed by the system: root owned, not writable by others, not setuid, not a shell or runner."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", name) or name in (
+            "sudo", "su", "doas", "pkexec", "env", "xargs", "nohup", "reboot", "poweroff", "halt", "shutdown", "init", "telinit", "xinit") or name.startswith("start"):
+        return False
+    try:
+        st = os.stat(os.path.realpath("/usr/bin/" + name))
+    except OSError:
+        return False
+    return stat.S_ISREG(st.st_mode) and st.st_uid == 0 and not st.st_mode & (stat.S_IWGRP | stat.S_IWOTH | stat.S_ISUID | stat.S_ISGID)
+
+
+# exact read-only forms of system tools: command -> allowed argument lists (regex over the joined arguments)
+_READ_FORMS = {
+    "journalctl": r"(?:(?:--user|--no-pager|-b|-k|-e|-r|-n ?\d+|-p ?[a-z0-9.]+|-u ?[\w@.-]+|--since[ =](?:today|yesterday|\d{4}-\d\d-\d\d(?: \d\d:\d\d(?::\d\d)?)?|\d+ ?[a-z]+ ago))(?: |$))+",
+    "nmcli": r"(?:-t )?(?:dev|device|general|radio)(?: status)?|(?:-t )?(?:con|connection) show(?: --active)?",
+    "bluetoothctl": r"show|devices(?: (?:Connected|Paired))?|info [0-9A-F:]{17}",
+    "wpctl": r"status|get-volume @DEFAULT_AUDIO_(?:SINK|SOURCE)@",
+    "pactl": r"info|get-default-(?:sink|source)|list short \w+|list \w+ short",
+    "timedatectl": r"|status", "hostnamectl": r"|status", "localectl": r"|status", "loginctl": r"|list-sessions",
+    "systemd-analyze": r"|blame|critical-chain", "sensors": r"", "lsmod": r"", "findmnt": r"", "acpi": r"-?[a-zA-Z]*",
+    "upower": r"-e|-d|-i [\w/]+", "flatpak": r"list(?: --app)?|info [\w.]+", "fc-list": r"", "fwupdmgr": r"get-devices",
+    "powerprofilesctl": r"get|list", "playerctl": r"status|metadata|-l", "getconf": r"\w+", "nproc": r"", "lsb_release": r"-a",
+    "hostname": r"", "groups": r"", "locale": r"", "vmstat": r"", "xdg-mime": r"query default [\w./+-]+", "xdg-settings": r"get [\w-]+",
+    "checkupdates": r"", "yay": r"-Q[a-z]*(?: [\w@.+-]+)*", "paru": r"-Q[a-z]*(?: [\w@.+-]+)*",
+}
+
+
+def package_info(name: str) -> dict[str, Any]:
+    """Installed version of a program: package name, then the package owning a command, then a flatpak."""
+    n = re.sub(r"\s+", "-", name.strip().lower())
+    if not re.fullmatch(r"[a-z0-9][a-z0-9@._+-]{0,60}", n):
+        return {"ok": False, "error": "invalid name"}
+    env = {k: v for k, v in os.environ.items() if not _SECRET_ENV_RE.search(k)} | {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+
+    def out(*argv: str) -> str:
+        try:
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=4, stdin=subprocess.DEVNULL, env=env)
+            return r.stdout.strip() if r.returncode == 0 else ""
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    got = out("pacman", "-Q", "--", n)
+    if not got and os.path.exists("/usr/bin/" + n):
+        owner = out("pacman", "-Qqo", "--", "/usr/bin/" + n)
+        got = out("pacman", "-Q", "--", owner) if re.fullmatch(r"[a-z0-9@._+-]+", owner or "") else ""
+    if not got:
+        for suffix in ("-bin", "-git", "-desktop"):
+            got = got or out("pacman", "-Q", "--", n + suffix)
+    if got:
+        pkg, _, ver = got.partition(" ")
+        short = re.sub(r"^\d+:", "", ver)
+        return {"ok": True, "installed": True, "name": pkg, "version": re.sub(r"-[\d.]+$", "", short), "full_version": ver, "source": "pacman"}
+    for line in out("flatpak", "list", "--app", "--columns=name,application,version").splitlines():
+        f = line.split("\t")
+        if len(f) >= 3 and n in (f[0].lower().replace(" ", "-"), f[1].lower(), f[1].lower().rsplit(".", 1)[-1]):
+            return {"ok": True, "installed": True, "name": f[0], "version": f[2], "full_version": f[2], "source": "flatpak"}
+    return {"ok": True, "installed": False, "name": n}
+
+
 def _touches_secret(tok: str) -> bool:
     val = tok.split("=", 1)[1] if tok.startswith("-") and "=" in tok else tok
     p = os.path.expanduser(val)
@@ -593,6 +691,12 @@ def _segment_ok(argv: list[str], first: bool) -> bool:
         return False
     flags = [a for a in args if a.startswith("-") and a != "-"]
     plain = [a for a in args if not a.startswith("-")]
+    if args == ["--version"]:
+        return _system_program(exe)  # only ever prints text for installed system programs
+    if exe in _READ_FORMS:
+        return not any(_touches_secret(a) for a in args) and bool(re.fullmatch(_READ_FORMS[exe], " ".join(args)))
+    if exe == "systemctl" and args[:1] == ["--failed"]:
+        return len(args) == 1
     grep_like = exe in ("grep", "egrep", "fgrep")
     # grep's first plain argument is the search text, not a file, unless the pattern came from an option
     pattern_opt = any(re.match(r"-[a-zA-Z]*[ef]|--(?:regexp|file)|--$", f) for f in flags)
@@ -649,9 +753,10 @@ def classify_shell_command(cmd: str) -> str:
     s = cmd.strip()
     if not s or _CATASTROPHIC_RE.search(s):
         return "blocked"
-    segs = _parse_pipeline(s)
-    if segs is None or not all(_segment_ok(a, i == 0) for i, a in enumerate(segs)):
+    parts = _parse_list(s)
+    if parts is None or not all(_segment_ok(a, i == 0) for _, segs in parts for i, a in enumerate(segs)):
         return "confirm"
+    segs = [a for _, p in parts for a in p]
     # wildcards may reach private files: look at what they really match
     if any(_touches_secret(t) for a in segs if a[0] in _FILE_ARGS for t in _expand(a)[1:]):
         return "confirm"
@@ -673,21 +778,30 @@ def _expand(argv: list[str]) -> list[str]:
 
 def run_safe_shell(cmd: str, timeout: float = 8.0) -> dict[str, Any]:
     """Execute a command classified as 'safe', without a shell. Checked again here, after expansion."""
-    segs = _parse_pipeline(cmd.strip())
-    if classify_shell_command(cmd) != "safe" or segs is None:
+    parts = _parse_list(cmd.strip())
+    if classify_shell_command(cmd) != "safe" or parts is None:
         return {"ok": False, "error": "Command needs confirmation."}
-    argvs = [_expand(a) for a in segs]
-    if any(_touches_secret(t) for a in argvs if a[0] in _FILE_ARGS for t in a[1:]):
+    lists = [(op, [_expand(a) for a in segs]) for op, segs in parts]
+    if any(_touches_secret(t) for _, argvs in lists for a in argvs if a[0] in _FILE_ARGS for t in a[1:]):
         return {"ok": False, "error": "That would read private data; propose the command so the user can confirm."}
     env = {k: v for k, v in os.environ.items() if not _SECRET_ENV_RE.search(k)}
-    data, code, err = b"", 0, ""
+    # system programs only (no same-named scripts from the home folder), and nothing may open a window or pager
+    env.update(PATH="/usr/bin:/bin", QT_QPA_PLATFORM="offscreen", PAGER="cat", SYSTEMD_PAGER="cat", GIT_PAGER="cat", TERM="dumb")
+    for k in ("DISPLAY", "WAYLAND_DISPLAY"):
+        env.pop(k, None)
+    data, code, err, full = b"", 0, "", b""
     end = time.monotonic() + timeout
     try:
-        for a in argvs:
-            res = subprocess.run(a, input=data, capture_output=True, env=env, timeout=max(0.1, end - time.monotonic()))
-            data, code = res.stdout[:4_000_000], res.returncode
-            err += res.stderr.decode("utf-8", "replace")
-        return {"ok": code == 0, "exit_code": code, "stdout": data.decode("utf-8", "replace").strip()[:3000], "stderr": err.strip()[:1000]}
+        for op, argvs in lists:
+            if (op == "&&" and code != 0) or (op == "||" and code == 0):
+                continue
+            data = b""
+            for a in argvs:
+                res = subprocess.run(a, input=data, capture_output=True, env=env, timeout=max(0.1, end - time.monotonic()))
+                data, code = res.stdout[:4_000_000], res.returncode
+                err += res.stderr.decode("utf-8", "replace")
+            full = (full + data)[:4_000_000]
+        return {"ok": code == 0, "exit_code": code, "stdout": full.decode("utf-8", "replace").strip()[:3000], "stderr": err.strip()[:1000]}
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": f"Command timed out after {timeout}s"}
     except Exception as exc:
