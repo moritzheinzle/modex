@@ -266,7 +266,7 @@ PanelWindow {
         on: win.aiOn; margin: win.glowM; motion: Theme.motion; light: Theme.light; level: AiInput.level
         mood: AiInput.recording ? "listening" : AiService.busy ? "thinking" : AiService.response !== "" ? "answer" : "idle" }
 
-    NoticeDrop { id: notice; anchors.fill: parent; scrName: win.name; allowed: win.sidesOn && win.openSide !== "right" && win.cRest
+    NoticeDrop { id: notice; anchors.fill: parent; scrName: win.name; allowed: win.sidesOn && win.openSide !== "right"
         source: Qt.rect(isR.surf.x, isR.surf.y, isR.surf.width, isR.surf.height) }
 
     Item { id: keys; focus: true; Keys.onEscapePressed: Ui.dismiss() }

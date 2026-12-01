@@ -39,7 +39,7 @@ them for another user.
 | Mod+Ctrl+Space | ask by voice: press, speak, press again (Esc cancels) |
 | Mod+A | ask about the selected text |
 | Mod+S, Mod+Alt+Comma | settings |
-| Mod+Shift+C | calendar |
+| Mod+Shift+C | calendar (islands: also opens by hovering the clock on the left) |
 | Mod+Alt+M | media |
 | Mod+Shift+T | next theme |
 | Mod+Shift+S | switch between islands and Current |

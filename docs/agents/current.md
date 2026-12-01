@@ -41,8 +41,9 @@ notifications out of pictures and `pose` to open any panel).
 Hovering the resting time (`rest: minimal` only; click on it still opens the time panel) hangs up to four activity drops
 from the top (`line/SplitDrops.qml`, own field for `line.frag`; beyond three activities a "+N" drop). Gauges are
 `g0..g4` in `line.frag` (`g4`: the assistant's travelling light), switched by `gauges`; the timer light no longer needs
-the line. Offers use the drop slot (`panels/Suggest.qml`). Assistant settings are `ui/AiPrefs.qml`. See
-[islands.md](islands.md) for the shared keys and test IPC.
+the line. One visual per change: no volume or brightness light while the sound panel is open, no timer light while
+split, no assistant light while the assistant (with its `AiGlow`) is open. Offers use the drop slot (`panels/Suggest.qml`). Assistant settings are `ui/AiPrefs.qml`. See
+[islands.md](islands.md) for the shared keys, test IPC and the shared visuals (`shared/ui/`).
 
 ## Design rules (user's words)
 

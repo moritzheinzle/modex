@@ -44,13 +44,35 @@ A new singleton or type needs a line in the folder's `qmldir` where one exists.
 answers what they need in `host/Host.qml`. Shared files import only `../host`; a new `Host.` member must be added to
 both shells (`tests/test_shared.py`).
 
+## Clock, stats, resting island
+
+- Left island: `clock`, `workspaces`, `stats`, `title`. `IslandWindow.leftHot` maps the pointer to the panel: clock to
+  `views/ClockView.qml` (calendar, events, to-dos, timers, known weather), stats to `views/StatsView.qml`, else the hub.
+- `Sys` reads CPU, memory and temperature slowly for the bar; `scripts/modex-stats` (reads /proc only) runs just while
+  the stats panel is open.
+- Resting centre: activities, else `core/Glance.qml` (event within the hour, weather under 90 min old, to-do with
+  `due` today, notifications, a timed-out screenshot/download offer; setting `centerRest`: `glance` or `line`).
+- `shell.json` version 2 moved clock and stats left once (`Settings.migrate`); unknown keys are kept.
+
+## One visual per change
+
+Volume, brightness, mic and workspace show in the centre OSD (not while a right panel already shows the slider).
+`Island.dropKinds` (network, bluetooth, power, theme, focus) flow out of the right island (`island/NoticeDrop.qml`);
+without side islands they use the centre. Edge lights are off by default and only show what the island does not.
+
+## Shared visuals
+
+`shared/ui/` (both shells, no shell imports): `Bar.qml` is the only bar/slider/meter style, `RoundImage.qml` for
+rounded pictures (`clip` cannot), `AiGlow.qml` + `aiglow.frag` around the assistant (leave `margin` room in the window).
+
 ## Hover split, edge lights, offers
 
 - Hovering the centre (60 ms, back 250 ms after leaving, click pins) splits it into drops, one per activity:
   `Island.splitOrder`/`splitLayout`, `IslandWindow` (spring `sep`, mask, blur), `SplitContent`, `SplitShape` with
-  `shaders/group.frag`. While `splitOn` is true the hover-on-art media peek is off. Test: IPC `splitTest kinds open`.
-- `island/EdgeGauges.qml`: edge lights (volume, brightness, battery, timer, assistant), fed by `Island.gauged`, empty input
-  mask, namespace `modex-gauge`.
+  `shaders/group.frag`. There is no clock drop and no split without an activity. Keep the shader blend
+  tiny while drops overlap (a large one swells past the blur region and shows as a plate); freeze a frame with IPC
+  `testSep 0.5` (-1 releases). While `splitOn` is true the hover-on-art media peek is off. Test: IPC `splitTest kinds open`.
+- `island/EdgeGauges.qml`: optional edge lights, fed by `Island.gauged`, empty input mask, namespace `modex-gauge`.
 - `shared/Suggest.qml` runs `scripts/modex-suggest watch` (local rules, no model) and shows one offer while
   `Host.suggestFree`. Test: IPC `testSuggest <json>`.
 - Shared top-level `shell.json` keys for both shells: `splitOn`, `splitKinds`, `gauges`, `suggest` (lists of enabled

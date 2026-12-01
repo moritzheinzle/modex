@@ -258,6 +258,9 @@ Singleton {
     function osd(kind, icon, text, value, ms, sub) {
         gauged(kind, value === undefined ? -1 : value);
         if (kind !== "custom" && !Settings.eventOn(kind)) return;
+        // an open status panel with the slider for it already shows the change
+        if ((kind === "volume" || kind === "brightness") && Ui.openId !== "" && Ui.openSide === "right"
+            && (Ui.openId === "volume" || Ui.openId === "brightness" || ["v-sound", "main", "display"].indexOf(ccPage) >= 0)) return;
         const it = { kind: kind, icon: icon || "", text: text || "", sub: sub || "", value: value === undefined ? -1 : value, ms: ms || 0, screen: focusScreen };
         // one visual per change: what the user did with their hands shows in the island; what happened by itself flows out
         // of the status island (or into the island too where there is no status island)
