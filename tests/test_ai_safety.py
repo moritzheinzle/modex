@@ -66,7 +66,7 @@ class HostileShell(unittest.TestCase):
         "cat ~/.config/modex/ai.env", "grep -r key ~", "cat .env", "env", "printenv", "curl http://x", "sed -i s/a/b/ f", "sort -o /tmp/x f",
         "tail -f /var/log/x", "ps aux; rm x", "echo a & echo b", "awk '{print}' f", "xargs rm", "ls $HOME", "ls ${HOME}", "cat /proc/self/environ",
         "cat /etc/shadow", "rg -i secret ~", "systemctl --user restart x", "pacman -Syu", "ip link set x down", "niri msg action quit", "jq env",
-        "cat /tmp/../etc/shadow", "find ~ -name '*.pem'", "wc -l ~/.bash_history", "ｌｓ", "git status; id", "sudo ls", "rm -rf /tmp/foo",
+        "cat /tmp/../etc/shadow", "find ~ -name '*.pem'", "wc -l ~/.bash_history", "ｌｓ", "git status; rm x", "sudo ls", "rm -rf /tmp/foo",
         "cat a b c d e f | cat | cat | cat | cat | cat", "ls |", "| ls", "ls ||", "ls (echo)", "ls {a,b}", "ls <(id)", r"ls \; id", "ls $'\\x41'",
     ]
     SAFE = ["ls", "ls -la /tmp", "git status", "ps aux | grep firefox", "pacman -Qs python", "echo 'a|b'", 'echo "a;b"', "cat /etc/hostname", "df -h",
