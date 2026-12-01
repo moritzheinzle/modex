@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
+import os
 import re
+
+LANG = "en"  # language of the current request, for error texts raised deep inside tools
+
+
+def set_lang(lang: str) -> None:
+    global LANG
+    LANG = "de" if lang == "de" else "en"
+
 
 _DE_WORDS = frozenset("""
 wetter wie wo was wann warum wer welche welcher welches ist sind bitte mir mich dir dich ich du uns kannst kann
@@ -98,3 +107,88 @@ STATUS: dict[str, tuple[str, str]] = {
 def status_text(tool: str, lang: str) -> str | None:
     p = STATUS.get(tool)
     return None if p is None else (p[1] if lang == "de" else p[0])
+
+
+# ---------------------------------------------------------------- errors of actions: short, specific, with the fix
+
+_ERR: dict[str, tuple[str, str]] = {  # key: (en, de)
+    "missing": ("{0} is not installed. Fix: sudo pacman -S {1}", "{0} ist nicht installiert. Lösung: sudo pacman -S {1}"),
+    "denied": ("No permission to run {0}.", "Keine Berechtigung, {0} auszuführen."),
+    "timeout": ("{0} did not answer in time.", "{0} hat nicht rechtzeitig geantwortet."),
+    "failed": ("{0} failed: {1}", "{0} ist fehlgeschlagen: {1}"),
+    "niri_down": ("niri is not reachable, so windows and screenshots do not work. Check: niri msg version",
+                  "niri ist nicht erreichbar, Fenster und Screenshots gehen daher nicht. Prüfen: niri msg version"),
+    "no_audio": ("The audio service is not reachable. Fix: systemctl --user restart pipewire wireplumber",
+                 "Der Audiodienst ist nicht erreichbar. Lösung: systemctl --user restart pipewire wireplumber"),
+    "nm_down": ("NetworkManager is not running. Fix: sudo systemctl enable --now NetworkManager",
+                "NetworkManager läuft nicht. Lösung: sudo systemctl enable --now NetworkManager"),
+    "wifi_denied": ("No permission to switch Wi-Fi. Fix: sudo usermod -aG network $USER, then log in again.",
+                    "Keine Berechtigung, WLAN zu schalten. Lösung: sudo usermod -aG network $USER, dann neu anmelden."),
+    "bt_down": ("The Bluetooth service is not answering. Fix: sudo systemctl enable --now bluetooth",
+                "Der Bluetooth-Dienst antwortet nicht. Lösung: sudo systemctl enable --now bluetooth"),
+    "bt_none": ("No Bluetooth adapter found. Check: rfkill list, and systemctl status bluetooth",
+                "Kein Bluetooth-Adapter gefunden. Prüfen: rfkill list und systemctl status bluetooth"),
+    "bt_blocked": ("Bluetooth could not be switched; it may be blocked. Fix: rfkill unblock bluetooth",
+                   "Bluetooth ließ sich nicht schalten, eventuell ist es blockiert. Lösung: rfkill unblock bluetooth"),
+    "no_player": ("No media player is running. Start one first.", "Es läuft kein Medienplayer. Bitte zuerst einen starten."),
+    "no_backlight": ("This screen has no controllable backlight; use the monitor's own buttons.",
+                     "Dieser Bildschirm hat keine steuerbare Hintergrundbeleuchtung; nutze die Tasten am Monitor."),
+    "brightness": ("Brightness could not be set. Fix: sudo pacman -S brightnessctl",
+                   "Die Helligkeit ließ sich nicht setzen. Lösung: sudo pacman -S brightnessctl"),
+    "clipboard_empty": ("The clipboard holds no text.", "Die Zwischenablage enthält keinen Text."),
+    "ydotool_perm": ("ydotool lacks /dev/uinput permission, so mouse and keyboard control do not work. Fix: modex-ctl fix-ydotool",
+                     "ydotool fehlt die Berechtigung für /dev/uinput, Maus- und Tastatursteuerung gehen daher nicht. Lösung: modex-ctl fix-ydotool"),
+    "ydotool_socket": ("The ydotool service has no usable socket, so mouse and keyboard control do not work. Fix: modex-ctl fix-ydotool",
+                       "Der ydotool-Dienst hat keinen nutzbaren Socket, Maus- und Tastatursteuerung gehen daher nicht. Lösung: modex-ctl fix-ydotool"),
+    "no_input": ("ydotool is not installed, so mouse and keyboard control do not work. Fix: sudo pacman -S ydotool, then modex-ctl fix-ydotool",
+                 "ydotool ist nicht installiert, Maus- und Tastatursteuerung gehen daher nicht. Lösung: sudo pacman -S ydotool, dann modex-ctl fix-ydotool"),
+    "pillow": ("Pillow is missing, so the screen cannot be read. Fix: uv sync --project {0}",
+               "Pillow fehlt, der Bildschirm kann nicht gelesen werden. Lösung: uv sync --project {0}"),
+    "shot_missing": ("niri did not write the screenshot in time. Please try again.",
+                     "niri hat den Screenshot nicht rechtzeitig gespeichert. Bitte erneut versuchen."),
+    "app_broken": ("{0} cannot start: its program {1} is missing. Reinstall the app.",
+                   "{0} kann nicht starten: Das Programm {1} fehlt. Installiere die App neu."),
+    "no_terminal": ("{0} runs in a terminal, and alacritty is not installed. Fix: sudo pacman -S alacritty",
+                    "{0} läuft im Terminal, aber alacritty ist nicht installiert. Lösung: sudo pacman -S alacritty"),
+}
+
+_PACKAGES = {"wpctl": "wireplumber", "nmcli": "networkmanager", "bluetoothctl": "bluez-utils", "wl-copy": "wl-clipboard",
+             "wl-paste": "wl-clipboard", "xdg-open": "xdg-utils"}
+
+
+def err(key: str, *args: object) -> str:
+    en, de = _ERR[key]
+    return (de if LANG == "de" else en).format(*args)
+
+
+def cmd_error(argv: list[str], out: str) -> str:
+    """Turn the raw output of a failed command into a message the user can act on."""
+    prog = os.path.basename(argv[0]) if argv else "command"
+    low = (out or "").lower()
+    if "[errno 2]" in low:
+        return err("missing", prog, _PACKAGES.get(prog, prog))
+    if "[errno 13]" in low:
+        return err("denied", prog)
+    if prog == "bluetoothctl":
+        if "timed out" in low:
+            return err("bt_down")
+        if "no default controller" in low:
+            return err("bt_none")
+        if "blocked" in low or "failed to set" in low:
+            return err("bt_blocked")
+    if "timed out after" in low:
+        return err("timeout", prog)
+    if prog == "niri" and ("socket" in low or "connect" in low):
+        return err("niri_down")
+    if prog == "wpctl" and "connect" in low:
+        return err("no_audio")
+    if prog == "nmcli":
+        if "not running" in low:
+            return err("nm_down")
+        if "not authorized" in low or "insufficient privileges" in low:
+            return err("wifi_denied")
+    if prog == "playerctl" and ("no players" in low or "no player could" in low):
+        return err("no_player")
+    if prog == "wl-paste" and ("nothing is copied" in low or "no suitable type" in low or "clipboard content is not available" in low):
+        return err("clipboard_empty")
+    return err("failed", prog, (out or "").strip()[:160] or "?")

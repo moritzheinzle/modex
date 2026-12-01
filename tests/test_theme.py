@@ -1,3 +1,4 @@
+import _isolate  # noqa: F401,I001  (scratch HOME and state; must come first)
 import json
 import os
 import re

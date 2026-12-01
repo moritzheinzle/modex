@@ -28,6 +28,10 @@ Gemini also writes code here, and once asked to leave `ai/` alone during a shell
 - Read-only commands run by themselves; changing commands and private-file reads emit `confirm` and the backend
   never runs them; destructive ones are blocked. The user does not want to confirm every action, so widen the
   automatic set only for commands that are provably read-only, with a test in `tests/test_ai_safety.py`.
+- Both models share the saved session. Up to 10 tool hops (12 with GUI tools).
+- GUI tools and the big model only for real screen reading or control (`_GUI_RE`; cases in `tests/test_ai_comm.py`).
+- A failed action returns a short error with the fix, in the user's language: texts and the command-to-message
+  mapping are in `i18n.py` (`err`, `cmd_error`); both `run_cmd` helpers use it.
 - The AI should look things up (for example an installed version) and answer with the finding.
 - Input typing and clicking are refused when a terminal, or an unknown window, has focus.
 - Messages and mail are drafts the user sends.

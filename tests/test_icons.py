@@ -1,4 +1,5 @@
 """Icon set checks: every icon renders, is centred on its 24 px box, every name and old glyph code point in the shell is covered."""
+import _isolate  # noqa: F401,I001  (scratch HOME and state; must come first)
 import io
 import json
 import re

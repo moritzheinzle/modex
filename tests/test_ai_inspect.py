@@ -1,4 +1,5 @@
 """The assistant may look things up in the background; anything that could change or leak something may not."""
+import _isolate  # noqa: F401,I001  (scratch HOME and state; must come first)
 import sys
 import unittest
 from pathlib import Path

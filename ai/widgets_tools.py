@@ -20,6 +20,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
+import i18n
 import netsafe
 import state_io
 from desktop_ctrl import run_cmd
@@ -412,27 +413,31 @@ def media_control(action: str) -> dict[str, Any]:
     if action not in ("play-pause", "play", "pause", "next", "previous", "status"):
         return {"ok": False, "error": "action must be play-pause, play, pause, next, previous, or status"}
     if not shutil.which("playerctl"):
-        return {"ok": False, "error": "playerctl is not installed"}
+        return {"ok": False, "error": i18n.err("missing", "playerctl", "playerctl")}
     if action == "status":
         ok_s, st = run_cmd(["playerctl", "status"])
         _, meta = run_cmd(["playerctl", "metadata", "--format", "{{artist}} - {{title}}"])
-        return {"ok": ok_s, "status": st or "Stopped", "track": meta}
+        if ok_s:
+            return {"ok": True, "status": st or "Stopped", "track": meta}
+        if st == i18n.err("no_player"):
+            return {"ok": True, "status": "Stopped", "track": "", "note": st}
+        return {"ok": False, "error": st[:400]}
     ok, out = run_cmd(["playerctl", action])
-    return {"ok": ok, "action": action, **({} if ok else {"error": out[:200]})}
+    return {"ok": ok, "action": action, **({} if ok else {"error": out[:400]})}
 
 
 def clipboard_read() -> dict[str, Any]:
     if not shutil.which("wl-paste"):
-        return {"ok": False, "error": "wl-paste is not installed"}
+        return {"ok": False, "error": i18n.err("missing", "wl-paste", "wl-clipboard")}
     ok, out = run_cmd(["wl-paste", "--no-newline"], timeout=2.0)
-    return {"ok": ok, "text": out[:2000]} if ok else {"ok": False, "error": out[:200] or "clipboard empty"}
+    return {"ok": ok, "text": out[:2000]} if ok else {"ok": False, "error": out[:400]}
 
 
 def clipboard_write(text: str) -> dict[str, Any]:
     if not shutil.which("wl-copy"):
-        return {"ok": False, "error": "wl-copy is not installed"}
+        return {"ok": False, "error": i18n.err("missing", "wl-copy", "wl-clipboard")}
     ok, out = run_cmd(["wl-copy"], stdin_text=text, timeout=2.0)
-    return {"ok": ok, "length": len(text)} if ok else {"ok": False, "error": out[:200]}
+    return {"ok": ok, "length": len(text)} if ok else {"ok": False, "error": out[:400]}
 
 
 # ---------------------------------------------------------------- lightweight web search

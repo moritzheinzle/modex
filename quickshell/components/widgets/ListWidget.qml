@@ -21,5 +21,6 @@ WidgetBase {
                     Label { width: parent.width; text: modelData.text; font.pixelSize: w.fsBody; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: modelData.done ? 0.55 : 1; font.strikeout: modelData.done }
                     Label { width: parent.width; visible: modelData.sub !== ""; text: modelData.sub; color: Theme.muted; font.pixelSize: w.fsLabel; wrapMode: Text.Wrap; elide: Text.ElideNone } } } }
         Label { width: parent.width; visible: w.rows.length === 0; text: "Nothing to show"; color: Theme.muted }
+        Label { width: parent.width; visible: (wd.footer || "") !== ""; topPadding: Theme.sp(8); text: wd.footer || ""; color: Theme.muted; font.pixelSize: w.fsMicro }
     }
 }

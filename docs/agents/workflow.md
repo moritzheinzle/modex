@@ -8,7 +8,8 @@ HOME=$H MODEX_STATE_DIR=$H/state MODEX_CONFIG_DIR=$H/config MODEX_NO_GSETTINGS=1
   ai/.venv/bin/python -m unittest discover -s tests
 ```
 
-On 2026-12-01: 170 tests, 2 skipped, about 12 s. Tests use a fake model client and spend no quota. A new worktree
+Tests use a fake model client and spend no quota. Every test module must have `import _isolate` as its first
+import (scratch HOME and `MODEX_*`, no session sockets); `tests/test_isolation.py` enforces it. A new worktree
 has no `ai/.venv`; point to the one in `~/modex/ai/.venv`.
 
 ## Shells

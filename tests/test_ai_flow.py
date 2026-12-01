@@ -1,5 +1,6 @@
 """Turn flow: confirm pause and --continue, dangling calls, stale ids, streaming, quota. No network, fake clients."""
 
+import _isolate  # noqa: F401,I001  (scratch HOME and state; must come first)
 import contextlib
 import io
 import json
@@ -273,9 +274,11 @@ class ConfirmAndContinue(Base):
 class DanglingCalls(Base):
     def test_max_hops_error_and_quota_stop_never_save_a_session(self):
         client = FakeClient([reply([call("toggle_mute", {})], rid="loop")])
-        code, ev = self.main(["mute it again and again"], client)
+        roomy = ai.Quota(self.state / "roomy.json", 50, 200)
+        with contextlib.redirect_stdout(io.StringIO()):
+            ai.main(["mute it again and again"], client_factory=lambda k: client, quota=roomy)
         self.assertIsNone(self.session())
-        self.assertEqual(len(client.calls), 5)
+        self.assertEqual(len(client.calls), ai.MAX_HOPS + 1)
         client = FakeClient([reply([call("toggle_mute", {})], rid="x"), RuntimeError("boom")])
         self.main(["do it"], client)
         self.assertIsNone(self.session())
@@ -296,7 +299,7 @@ class DanglingCalls(Base):
 
     def test_run_turn_returns_none_for_unclean_endings(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            r = ai.run_turn(FakeClient([reply([call("toggle_mute", {})], rid="loop")]), self.quota, ai.MODEL_FAST, "x", {})
+            r = ai.run_turn(FakeClient([reply([call("toggle_mute", {})], rid="loop")]), ai.Quota(self.state / "r.json", 50, 200), ai.MODEL_FAST, "x", {})
             ok = ai.run_turn(FakeClient([reply(text="fine", rid="z")]), self.quota, ai.MODEL_FAST, "x", {})
         self.assertIsNone(r)
         self.assertEqual(ok, "z")

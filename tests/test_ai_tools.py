@@ -1,5 +1,6 @@
 """Tools: terminal guard, urls/files, windows, notes, to-dos, units, clocks, timers, weather, web safety."""
 
+import _isolate  # noqa: F401,I001  (scratch HOME and state; must come first)
 import contextlib
 import io
 import json

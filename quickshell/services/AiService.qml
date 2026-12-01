@@ -83,11 +83,13 @@ Singleton {
         }
         case "list": {
             const items = Array.isArray(d.items) ? d.items.slice(0, 30).filter(x => x && typeof x === "object").map(x => ({ text: str(x.text, 160), sub: str(x.sub, 120), done: x.done === true })) : [];
-            return { kind: kind, data: { title: str(d.title, 60), items: items } };
+            return { kind: kind, data: { title: str(d.title, 80), footer: str(d.footer, 80), items: items } };
         }
         case "files": {
-            const items = Array.isArray(d.items) ? d.items.slice(0, 30).filter(x => x && typeof x === "object" && okPath(x.path)).map(x => ({ name: str(x.name, 120) || baseName(x.path), path: x.path, kind: str(x.kind, 16) })) : [];
-            return { kind: kind, data: { items: items } };
+            const raw = Array.isArray(d.files) ? d.files : (Array.isArray(d.items) ? d.items : []);
+            const items = raw.slice(0, 30).filter(x => x && typeof x === "object" && okPath(x.path)).map(x => ({
+                name: str(x.name, 120) || baseName(x.path), path: x.path, dir: str(x.dir, 240), kind: str(x.kind, 16) }));
+            return { kind: kind, data: { query: str(d.query, 80), count: num(d.count, 0, 10000, items.length), truncated: d.truncated === true, items: items } };
         }
         case "math": {
             const num_ = d.numeric === null || d.numeric === undefined ? "" : str(String(d.numeric), 60);
@@ -102,8 +104,8 @@ Singleton {
                 hasBattery: hasBat, batteryPct: hasBat ? num(d.batteryPct, 0, 100, 0) : 0, batteryStatus: str(d.batteryStatus, 24) } };
         }
         case "card": {
-            const items = Array.isArray(d.items) ? d.items.slice(0, 12).filter(x => x && typeof x === "object").map(x => ({ label: str(x.label, 40), value: str(String(x.value === undefined ? "" : x.value), 80) })) : [];
-            return { kind: kind, data: { title: str(d.title, 60), subtitle: str(d.subtitle, 80), icon: str(d.icon, 4), items: items, footer: str(d.footer, 80) } };
+            const items = Array.isArray(d.items) ? d.items.slice(0, 12).filter(x => x && typeof x === "object").map(x => ({ label: str(x.label, 80), value: str(String(x.value === undefined ? "" : x.value), 200) })) : [];
+            return { kind: kind, data: { title: str(d.title, 120), subtitle: str(d.subtitle, 160), icon: str(d.icon, 4), items: items, footer: str(d.footer, 160) } };
         }
         }
         return null;
@@ -241,6 +243,10 @@ Singleton {
             timer: { id: "t-test-1", label: "Pasta", durationSec: 300, startedAt: now - 60, endsAt: now + 240, status: "running" },
             math: { operation: "definite_integral", input: "integrate x^2 from 0 to 1", result: "1/3", numeric: "0.3333333333", latex: "\\int_{0}^{1} x^{2}\\,dx = \\frac{1}{3}" },
             system: { load1: 0.84, cpuCount: 16, uptimeSec: 14230, ramUsedGb: 8.4, ramTotalGb: 32, ramPct: 26, diskUsedGb: 142.3, diskTotalGb: 930, diskPct: 15, batteryPct: 82, batteryStatus: "Discharging" },
+            files: { query: "report", count: 2, truncated: false, files: [
+                { name: "Report 2026.pdf", path: Settings.home + "/Documents/Report 2026.pdf", dir: Settings.home + "/Documents" },
+                { name: "report-draft.odt", path: Settings.home + "/Downloads/report-draft.odt", dir: Settings.home + "/Downloads" }] },
+            list: { title: "To-do", icon: "☑", footer: "1 open", items: [{ id: 1, text: "buy milk", done: false }, { id: 2, text: "call mom", done: true }] },
             card: { title: "USD to EUR", subtitle: "Approximate conversion", icon: "⇄", items: [{ label: "100 USD", value: "94.20 EUR" }, { label: "1 USD", value: "0.942 EUR" }], footer: "Updated today" }
         };
         return d[kind];
@@ -255,7 +261,7 @@ Singleton {
             const q = fake.q;
             root.testEvent({ type: "route", model: "local-fastpath", tier: "Fast" });
             let any = false;
-            for (const k of ["weather", "timer", "math", "system", "card"]) if (q.indexOf(k) >= 0) { root.testEvent({ type: "widget", kind: k, data: root.testSet(k) }); any = true; }
+            for (const k of ["weather", "timer", "math", "system", "card", "files", "list"]) if (q.indexOf(k) >= 0) { root.testEvent({ type: "widget", kind: k, data: root.testSet(k) }); any = true; }
             if (q.indexOf("evil") >= 0) root.testEvent({ type: "widget", kind: "weather", data: { location: "<b>x</b>".repeat(100), tempC: "hot", icon: "lava", forecast: "no" } });
             if (q.indexOf("unknown") >= 0) root.testEvent({ type: "widget", kind: "hologram", data: { a: 1 } });
             if (q.indexOf("confirm") >= 0) root.testEvent({ type: "confirm", command: "rm -rf ~/test", reason: "test" });

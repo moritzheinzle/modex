@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import _isolate  # noqa: F401,I001  (scratch HOME and state; must come first)
 import os
 import sys
 import tempfile
@@ -118,16 +119,36 @@ class CalendarTests(unittest.TestCase):
 
 
 class ComputerUseTests(unittest.TestCase):
-    def test_routing_for_comm_and_gui(self):
+    def test_comm_and_everyday_requests_are_not_gui(self):
         for p in (
-            "write a whatsapp message to Anna",
-            "schreib Anna auf WhatsApp dass ich später komme",
-            "send an email to bob@example.com",
-            "trag morgen um 15 Uhr einen Termin in den Kalender ein",
-            "reply to the telegram message",
+            "write a whatsapp message to Anna", "schreib Anna auf WhatsApp dass ich später komme",
+            "send an email to bob@example.com", "check my mail", "reply to the telegram message", "what's on my calendar",
+            "trag morgen um 15 Uhr einen Termin in den Kalender ein", "lock screen", "lock the screen", "sperr den Bildschirm",
+            "take a screenshot", "mach einen Screenshot", "turn on the screen", "set screen brightness to 40",
+            "Bildschirmhelligkeit auf 50", "close this window", "make firefox fullscreen", "what type of file is a pdf",
+            "drück mir die Daumen", "gib mir einen Tipp", "what is a good mouse", "look at my calendar", "schau in meine Mails",
+        ):
+            self.assertFalse(ai.wants_gui(p), p)
+            self.assertEqual(ai.route_model(p)[0], ai.MODEL_FAST, p)
+
+    def test_screen_reading_and_control_are_gui(self):
+        for p in (
+            "click the save button", "double-click the icon", "what's on my screen", "what is on the screen right now",
+            "look at my screen and explain the error", "read this dialog", "what does this window say", "what do you see",
+            "move the mouse to the top left", "scroll down", "press enter", "press ctrl+s", "hit the OK button",
+            "type hello world", "open firefox and type github.com", "fill in this form",
+            "klicke auf Speichern", "doppelklick auf das Symbol", "was ist auf meinem Bildschirm", "schau auf meinen bildschirm",
+            "lies mir das Fenster vor", "was steht da", "bewege die Maus nach links", "scrolle nach unten", "drück Enter",
+            "drücke auf OK", "tippe Hallo", "schreib das ins Suchfeld",
         ):
             self.assertTrue(ai.wants_gui(p), p)
             self.assertEqual(ai.route_model(p)[0], ai.MODEL_BALANCED, p)
+
+    def test_gui_tools_only_for_gui_requests(self):
+        core = {t["name"] for t in ai.tool_schemas(False)}
+        self.assertTrue({"compose_email", "compose_whatsapp", "calendar_event", "take_screenshot"} <= core)
+        self.assertFalse(core & ai.GUI_TOOLS)
+        self.assertEqual({t["name"] for t in ai.tool_schemas(True)} - core, ai.GUI_TOOLS)
 
     def test_wtype_press_keys_and_paste_mode(self):
         calls: list[list[str]] = []
@@ -225,15 +246,15 @@ class ComputerUseTests(unittest.TestCase):
             rc.assert_not_called()
             res = desktop_ctrl.mouse_click(10, 20)
             self.assertFalse(res["ok"])
-            self.assertIn("lacks /dev/uinput permission", res["error"])
+            self.assertIn("/dev/uinput permission", res["error"])
             self.assertIn("modex-ctl fix-ydotool", res["error"])
-            self.assertIn("polkit", res["error"])
-            self.assertIn("sudo setfacl -m u:$USER:rw /dev/uinput && systemctl --user restart ydotool", res["error"])
-            self.assertIn("sudo usermod -aG input $USER and re-login", res["error"])
-            self.assertIn("already in the input group", res["error"])
+            with mock.patch.object(desktop_ctrl.i18n, "LANG", "de"):
+                german = desktop_ctrl.mouse_click(10, 20)["error"]
+            self.assertIn("Berechtigung", german)
+            self.assertIn("modex-ctl fix-ydotool", german)
 
         with mock.patch.object(desktop_ctrl.shutil, "which", return_value=None):
-            self.assertEqual(desktop_ctrl._ydotool_error_hint(), desktop_ctrl.SETUP_HINT)
+            self.assertIn("sudo pacman -S ydotool", desktop_ctrl._ydotool_error_hint())
 
     def test_ydotool_autostart_when_uinput_writable(self):
         with mock.patch.object(desktop_ctrl, "_ydotool_autostart_attempted", False), \
@@ -259,7 +280,7 @@ class ComputerUseTests(unittest.TestCase):
             sl.assert_called_once_with(0.25)
             hint = desktop_ctrl._ydotool_error_hint()
             self.assertIn("modex-ctl fix-ydotool", hint)
-            self.assertIn("systemctl --user reset-failed ydotool", hint)
+            self.assertIn("socket", hint)
 
         # Falls back to dotool if ydotoold socket still unavailable
         with mock.patch.object(desktop_ctrl, "_ydotool_autostart_attempted", True), \

@@ -213,6 +213,7 @@ Emitted by `find_files` (names under `$HOME`; hidden/private folders, symlinks a
 {"type":"widget","kind":"files","data":{"query":"report","count":2,"truncated":false,
  "files":[{"name":"Report 2026.pdf","path":"/home/u/Documents/Report 2026.pdf","dir":"/home/u/Documents","size":10234,"mtime":1796071526}]}}
 ```
+- The UI reads `data.files` (`name`, `path`, `dir`); entries outside `$HOME` are dropped.
 - Opening a file is a separate action (`open_file`, only regular non-executable non-private files under `$HOME`). The UI may open `path` itself.
 
 ### 7. `kind: "list"`
@@ -238,12 +239,15 @@ World clocks and unit conversions use the existing `card` widget.
   - German equivalents: `wetter [in] Wien`, `timer 5 min Tee`, `lautstärke 40`, `stumm`, `öffne/starte firefox`, `rechne 2,5*3`, `akku`, `helligkeit 60`, `arbeitsbereich 3`, `nächster titel`, `erinnere mich in 20 Minuten an ...`, `merk dir ...`, `uhrzeit in Tokio`. Answers come back in the language of the question.
 - **Model Routing**:
   - Default: `gemini-3.5-flash-lite` (cheapest & fastest); only these two models can ever be called, never a fallback
-  - Escalated to `gemini-4-hydrogen`: requests about the screen, mouse/keyboard GUI control, explicit deep reasoning (analyze, debug, prove, ...), prompts over 400 chars, or `/deep`
-  - Tool schemas: the core set always; screen/pointer/keyboard tools are only offered when the prompt is about the screen
+  - Escalated to `gemini-4-hydrogen`: requests to read or control the screen, pointer or keyboard (German and English), explicit deep reasoning (analyze, debug, prove, ...), prompts over 400 chars, or `/deep`
+  - Tool schemas: the core set always (including compose, calendar and screenshot tools); screen/pointer/keyboard tools only for real screen reading or control requests
+  - Both models share one 5 minute session (`previous_interaction_id` continues across them); `--new` clears it
+  - Tool loop: at most 10 follow-up calls (12 for screen control); the quota still refuses before each call
   - Every API call (also streaming, retries without a stale id, and `--continue`) is counted BEFORE it is sent: 10/min, 200/day; SDK retries and auto-continuation are off
 - **Visual & Pointer Control**:
   - On-demand `capture_screen` / `capture_window` via native `niri msg action screenshot-screen` (downscaled JPEG for low token cost)
-  - Mouse & keyboard (`mouse_move`, `mouse_click`, `mouse_scroll`, `mouse_drag`, `type_text`, `press_keys`) auto-detecting `ydotool` / `dotool` / `wtype` with a clear setup hint if not installed yet
+  - Mouse & keyboard (`mouse_move`, `mouse_click`, `mouse_scroll`, `mouse_drag`, `type_text`, `press_keys`) auto-detecting `ydotool` / `dotool` / `wtype`
+- **Action errors**: `error` is a short sentence in the user's language that names the fix (missing program and package, stopped service, missing permission; for ydotool `modex-ctl fix-ydotool`). The local fast path shows it as an `error` event; the model is told to relay it
   - Terminal guard: `type_text`, `press_keys`, clicks and drags are refused while the focused window is a terminal (Alacritty, foot, kitty, ghostty, wezterm, konsole, gnome-terminal, xterm, ...) or cannot be determined; the model is told to use `run_shell_command`. The check is repeated right before the input is sent. No other confirmation is needed.
 - **Other tools** (all validated, argv only, no shell): `open_url` (http/https via xdg-open), `find_files`, `open_file`, `window_action` (close/fullscreen/maximize/move to workspace; close only when exactly one window matches), `set_brightness` (`modex-ctl brightness N`, falls back to `brightnessctl` if installed), `set_preset`, `focus_mode`, `notes` (remember/forget/list short facts in `ai-notes.json`, only on request, never secrets, sent as context), `todo`, `get_time`, `convert_units`, `set_timer` with `message` (reminders).
 - **Web safety**: web search and weather use https only, responses are size-capped, redirects to non-http(s) or private/loopback/link-local hosts are refused, result URLs are filtered and text is stripped of HTML. Results are marked untrusted for the model.

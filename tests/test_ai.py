@@ -1,3 +1,4 @@
+import _isolate  # noqa: F401,I001  (scratch HOME and state; must come first)
 import contextlib
 import io
 import json
@@ -145,11 +146,21 @@ class TurnTests(Base):
         self.assertEqual(len(client.calls), 1)
         self.assertEqual([e["type"] for e in ev if e["type"] != "quota"], ["confirm"])
 
-    def test_max_four_hops(self):
+    def test_max_hops(self):
+        self.quota = ai.Quota(Path(self.tmp.name) / "q5.json", 50, 200)
         client = FakeClient([reply([call("toggle_mute", {})])])
-        self.run_turn(client)
-        self.assertEqual(len(client.calls), 5)  # first call + 4 hops, then a clean stop
-        self.assertEqual(self.run_cmd.call_count, 4)
+        ev = self.run_turn(client)
+        self.assertEqual(ai.MAX_HOPS, 10)
+        self.assertGreaterEqual(ai.MAX_GUI_HOPS, ai.MAX_HOPS)
+        self.assertEqual(len(client.calls), 11)  # first call + 10 hops, then a clean stop
+        self.assertEqual(self.run_cmd.call_count, 10)
+        self.assertEqual(ev[-1]["type"], "response")
+
+    def test_quota_refuses_before_the_eleventh_call_of_a_minute(self):
+        client = FakeClient([reply([call("toggle_mute", {})])])
+        ev = self.run_turn(client)
+        self.assertEqual(len(client.calls), 10)
+        self.assertIn("error", [e["type"] for e in ev])
 
     def test_quota_stops_mid_loop_cleanly(self):
         q = ai.Quota(Path(self.tmp.name) / "q4.json", 1, 200)
@@ -210,12 +221,13 @@ class ToolTests(Base):
         d = Path(self.tmp.name) / "applications"
         d.mkdir()
         (d / "foo.desktop").write_text("[Desktop Entry]\nType=Application\nName=Foo\nExec=/usr/bin/foo --bar %U\n")
-        with mock.patch.dict(os.environ, {"XDG_DATA_HOME": self.tmp.name, "XDG_DATA_DIRS": "/nonexistent"}):
+        with mock.patch.dict(os.environ, {"XDG_DATA_HOME": self.tmp.name, "XDG_DATA_DIRS": "/nonexistent"}), \
+                mock.patch.object(ai.shutil, "which", return_value="/usr/bin/foo"):
             with contextlib.redirect_stdout(io.StringIO()):
                 res, _ = ai.execute_tool("launch_app", {"app_name": "foo"})
                 res2, _ = ai.execute_tool("launch_app", {"app_name": "bar"})
         self.assertTrue(res["ok"])
-        self.assertEqual(self.run_cmd.call_args.args[0], ["niri", "msg", "action", "spawn", "--", "/usr/bin/foo"])
+        self.assertEqual(self.run_cmd.call_args.args[0], ["niri", "msg", "action", "spawn", "--", "/usr/bin/foo", "--bar"])
         self.assertFalse(res2["ok"])
 
 

@@ -1,5 +1,6 @@
 """Safety and robustness: shell classifier, math sandbox, German fast paths, routing, NDJSON, main, SIGTERM."""
 
+import _isolate  # noqa: F401,I001  (scratch HOME and state; must come first)
 import contextlib
 import io
 import json
@@ -429,7 +430,7 @@ class Robustness(Base):
         (self.state / "ai-pending" / ("b" * 16 + ".json")).write_text("{")
         code, ev = events(ai.main, ["--quota"])
         self.assertEqual((code, ev[0]["type"], ev[0]["dayLeft"]), (0, "quota", 200))
-        self.assertIsNone(ai.load_session(ai.MODEL_FAST))
+        self.assertIsNone(ai.load_session())
         with mock.patch.object(wt, "_spawn_notifier", return_value=(None, None)):
             code, ev = events(ai.main, ["timer 2m"], client_factory=lambda k: None)
         self.assertEqual(code, 0)
