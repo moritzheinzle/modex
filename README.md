@@ -25,8 +25,8 @@ them for another user.
        OLLAMA_HOST=127.0.0.1:11435 ollama pull gemma4:e4b
 
 6. Pointer and keyboard control by the assistant needs ydotool: `systemctl --user enable --now ydotool`. If it cannot
-   open `/dev/uinput`, run `~/modex/scripts/modex-ctl fix-ydotool` (asks for root; lasts until reboot. Permanent:
-   `sudo usermod -aG input $USER`, then log in again).
+   open `/dev/uinput`, run `~/modex/scripts/modex-ctl fix-ydotool` as your normal user (not with
+   sudo). It asks for the password once, to install a narrow udev rule that stays after reboots.
 7. Check with `~/modex/scripts/modex-ctl doctor` (read only). It also looks for `~/.config/niri/modex-shell.kdl` and
    `~/.local/bin/modex-ctl`; the layout above does not need them, so those two warnings are harmless.
 

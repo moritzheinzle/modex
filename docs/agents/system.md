@@ -3,7 +3,8 @@
 ## Scripts
 
 - `scripts/modex-ctl` (bash): front end for shell IPC (the commands are listed in the README), plus `shell
-  islands|current|toggle|which`, `start`, `restart`, `brightness`, `doctor` (read-only), `fix-ydotool` (asks for root).
+  islands|current|toggle|which`, `start`, `restart`, `brightness`, `doctor` (read-only), `fix-ydotool` (run as the user; refuses root; elevates only to write
+  `/etc/udev/rules.d/70-uinput-uaccess.rules`; `MODEX_UINPUT`, `MODEX_UDEV_DIR` for tests).
 - `scripts/modex-suggest` (Python): `watch` prints one JSON offer per line (clipboard link, screenshot, battery,
   calendar, download); local rules only, seen ids kept hashed in `suggest-seen.json`. `MODEX_SCREENSHOTS`,
   `MODEX_DOWNLOADS`, `MODEX_POWER_SUPPLY` override the folders.

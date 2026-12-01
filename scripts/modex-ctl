@@ -25,7 +25,7 @@ Usage: modex-ctl <command> [args]
   osd <volume|brightness|mic|power|network|bluetooth|workspace|theme|focus> [0..1]
   brightness <up|down|0-100>   backlight (works without the shell and without brightnessctl)
   doctor                check tools, versions, config, links and the running shell (read-only, prints fixes)
-  fix-ydotool           grant /dev/uinput access and restart ydotool user daemon
+  fix-ydotool           allow /dev/uinput (udev rule) and restart ydotool; run as your user
   shell <islands|current|toggle|which>   choose the shell (key shell in shell.json), exactly one runs
   start                 start the configured shell unless one runs (used at login)
   restart               restart the configured shell
@@ -231,7 +231,7 @@ case "$CMD" in
             elif [ -w /dev/uinput ]; then
                 warn "ydotool: /dev/uinput is writable, but no accessible socket found. Run: modex-ctl fix-ydotool (or: systemctl --user restart ydotool)"
             else
-                warn "ydotool is installed but lacks /dev/uinput permission. Fix: modex-ctl fix-ydotool (or: sudo setfacl -m u:\$USER:rw /dev/uinput && systemctl --user restart ydotool; persistent: sudo usermod -aG input \$USER and re-login)."
+                warn "ydotool is installed but lacks /dev/uinput permission. Fix: modex-ctl fix-ydotool (run it as your user, not with sudo)."
             fi
         else
             warn "ydotool missing: AI mouse/keyboard control"
@@ -295,23 +295,36 @@ PY
         exit $bad
         ;;
     fix-ydotool)
+        if [ "$(id -u)" = 0 ]; then
+            die "do not run this as root or with sudo. Run it as your normal user: modex-ctl fix-ydotool (it asks for the password only for the one step that needs it)"
+        fi
         command -v ydotool >/dev/null 2>&1 || die "ydotool is not installed"
         command -v systemctl >/dev/null 2>&1 || die "systemctl not found"
-        [ -e /dev/uinput ] || die "/dev/uinput not found"
-        if [ ! -w /dev/uinput ]; then
-            u="${USER:-$(id -un)}"
-            command -v setfacl >/dev/null 2>&1 || die "setfacl not found (install acl)"
-            if command -v pkexec >/dev/null 2>&1; then
-                pkexec setfacl -m "u:$u:rw" /dev/uinput || die "failed to grant /dev/uinput permission via pkexec"
-            elif command -v sudo >/dev/null 2>&1; then
-                sudo setfacl -m "u:$u:rw" /dev/uinput || die "failed to grant /dev/uinput permission via sudo"
-            else
-                die "neither pkexec nor sudo found to set /dev/uinput ACL"
-            fi
-            [ -w /dev/uinput ] || die "/dev/uinput is still not writable after setfacl"
+        dev="${MODEX_UINPUT:-/dev/uinput}"
+        rule="${MODEX_UDEV_DIR:-/etc/udev/rules.d}/70-uinput-uaccess.rules"
+        text='KERNEL=="uinput", TAG+="uaccess", OPTIONS+="static_node=uinput"'
+        if [ ! -w "$dev" ] || [ "$(cat "$rule" 2>/dev/null || true)" != "$text" ]; then
+            # the only step that needs root: write the one udev rule and apply it
+            script='set -e
+modprobe uinput 2>/dev/null || true
+mkdir -p "$(dirname "$1")"
+printf "%s\n" "$2" > "$1.tmp"
+chmod 0644 "$1.tmp"
+mv -f "$1.tmp" "$1"
+udevadm control --reload-rules
+udevadm trigger --subsystem-match=misc --sysname-match=uinput
+udevadm settle --timeout=5 || true'
+            if [ -t 0 ] && command -v sudo >/dev/null 2>&1; then elev=sudo
+            elif command -v pkexec >/dev/null 2>&1; then elev=pkexec
+            elif command -v sudo >/dev/null 2>&1; then elev=sudo
+            else die "neither sudo nor pkexec found to install $rule"; fi
+            echo "Installing $rule (asks for your password)"
+            "$elev" sh -c "$script" sh "$rule" "$text" \
+                || die "could not install the udev rule: the password was wrong, the request was cancelled, or a step failed. Run modex-ctl fix-ydotool again"
+            [ -w "$dev" ] || die "the rule is installed, but $dev is not writable yet. Log out and in again (or reboot), then run modex-ctl fix-ydotool"
         fi
         systemctl --user reset-failed ydotool 2>/dev/null || true
-        systemctl --user restart ydotool || die "failed to restart ydotool user service"
+        systemctl --user restart ydotool || die "failed to restart the ydotool user service (check: journalctl --user -u ydotool)"
         ysock=""; n=20
         while [ "$n" -gt 0 ]; do
             ysock=$(ydotool_socket || true)
