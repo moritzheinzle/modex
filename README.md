@@ -39,7 +39,7 @@ them for another user.
 | Mod+Ctrl+Space | ask by voice: press, speak, press again (Esc cancels) |
 | Mod+A | ask about the selected text |
 | Mod+S, Mod+Alt+Comma | settings |
-| Mod+Shift+C | calendar (islands: also opens by hovering the clock on the left) |
+| Mod+Shift+C | calendar (islands: also opens by resting on the clock in the centre island) |
 | Mod+Alt+M | media |
 | Mod+Shift+T | next theme |
 | Mod+Shift+S | switch between islands and Current |
@@ -60,7 +60,8 @@ A screen region is asked about with the Screen button in the assistant or `modex
 
 ## What it does
 
-- Hovering the centre island (islands) or the resting time (Current) shows what is going on as separate drops.
+- Hovering the centre island (islands) or the resting time (Current) shows what is going on as separate drops. Resting on
+  the islands clock (or its drop) opens the calendar; a click keeps it.
 - Thin lights along the screen edges for volume, brightness, battery, timers and the assistant.
 - Quiet offers for a copied link, a new screenshot, low battery, an event soon or a finished download. Local rules only.
 - Assistant: local model first, then Gemini; memory as Markdown notes, file search, routines. It shows its steps, can be

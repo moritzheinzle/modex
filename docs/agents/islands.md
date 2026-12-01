@@ -21,7 +21,7 @@ A new singleton or type needs a line in the folder's `qmldir` where one exists.
 ## Who decides what
 
 - **`core/Island.qml`** is the state machine: `stateFor(screen)` picks each centre island's content. Priority:
-  launcher/AI/settings > confirm > drop > finished timer > notification > answer > OSD > split > media > offer > activity > idle.
+  launcher/AI/settings > confirm > drop > finished timer > calendar > notification > answer > OSD > split > media > offer > activity > idle.
   `layoutFor()` is pure geometry: the centre is always exactly centred and side islands never move it.
 - **`core/Ui.qml`** holds transient UI: which side panel is open, hover intent (60 ms from rest, 120 ms while
   moving down, 250 ms close), pins, drags and the keyboard grab (tied to the surface it was taken in).
@@ -46,13 +46,20 @@ both shells (`tests/test_shared.py`).
 
 ## Clock, stats, resting island
 
-- Left island: `clock`, `workspaces`, `stats`, `title`. `IslandWindow.leftHot` maps the pointer to the panel: clock to
-  `views/ClockView.qml` (calendar, events, to-dos, timers, known weather), stats to `views/StatsView.qml`, else the hub.
+- Defaults: left `workspaces`, `stats`, `ai`; centre `clock` ("16:48 · Tue 1 Dec"). `title` is opt-in.
+- Centre state `calendar` (`views/ClockView.qml`: calendar, events, to-dos, timers, known weather; `Island.openCalendar`).
+  One rule, resting on the clock opens it: the resting island (only its clock while there are activities and no split),
+  or the split's clock drop after 450 ms. A click on the resting island or the drop pins it, as do IPC `toggleCalendar`
+  and `Host.openCalendar`. It closes 250 ms after leaving; after Esc it waits until the pointer has left.
+- A clock the user places left still opens its panel there (`IslandWindow.leftHot`); stats open `views/StatsView.qml`,
+  anything else the hub.
 - `Sys` reads CPU, memory and temperature slowly for the bar; `scripts/modex-stats` (reads /proc only) runs just while
   the stats panel is open.
-- Resting centre: activities, else `core/Glance.qml` (event within the hour, weather under 90 min old, to-do with
-  `due` today, notifications, a timed-out screenshot/download offer; setting `centerRest`: `glance` or `line`).
-- `shell.json` version 2 moved clock and stats left once (`Settings.migrate`); unknown keys are kept.
+- Resting centre: activities, else `core/Glance.qml` beside the clock (event within the hour, weather under 90 min old,
+  to-do with `due` today, notifications, a timed-out screenshot/download offer; `centerRest`: `glance` or `line`, shown
+  as "Clock only").
+- `Settings.migrate` moves old layouts once per `shell.json` version (2: clock and stats left; 3: clock back to the
+  centre, title off the left island); unknown keys are kept.
 
 ## One visual per change
 
@@ -68,8 +75,9 @@ rounded pictures (`clip` cannot), `AiGlow.qml` + `aiglow.frag` around the assist
 ## Hover split, edge lights, offers
 
 - Hovering the centre (60 ms, back 250 ms after leaving, click pins) splits it into drops, one per activity:
-  `Island.splitOrder`/`splitLayout`, `IslandWindow` (spring `sep`, mask, blur), `SplitContent`, `SplitShape` with
-  `shaders/group.frag`. There is no clock drop and no split without an activity. Keep the shader blend
+  `Island.splitOrder`/`splitLayout` (clock drop exactly centred, at most 5 drops, overflow in further rows),
+  `IslandWindow` (spring `sep`, mask, blur), `SplitContent`, `SplitShape` with
+  `shaders/group.frag`. There is no split without an activity. Keep the shader blend
   tiny while drops overlap (a large one swells past the blur region and shows as a plate); freeze a frame with IPC
   `testSep 0.5` (-1 releases). While `splitOn` is true the hover-on-art media peek is off. Test: IPC `splitTest kinds open`.
 - `island/EdgeGauges.qml`: optional edge lights, fed by `Island.gauged`, empty input mask, namespace `modex-gauge`.

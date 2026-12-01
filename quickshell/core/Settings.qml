@@ -64,7 +64,7 @@ Singleton {
     readonly property var defaults: ({
         theme: "glass", layout: "islands", material: "liquid", shape: "pill", density: "normal", dock: false, dockAutohide: false, dockPinned: [], userPresets: [], borderWidth: -1, motionStyle: "liquid", topGap: 10, islandWidth: 150, islandScale: 1, spring: 1, notifSeconds: 5, accent: "", scale: 1, radius: -1, animation: 1,
         clock24: true, showSeconds: false,
-        left: ["clock", "workspaces", "stats", "title"], center: [], clockDate: true,
+        left: ["workspaces", "stats", "ai"], center: ["clock"], clockDate: true,
         right: ["tray", "volume", "network", "battery", "notifications"],
         hub: ["calendar", "events", "clipboard", "notifications", "system", "media", "shelf", "ask"],
         refraction: "wallpaper", refractStrength: 0.6, dispersion: 0.35, glassTint: 0.5, blurLook: 0.35,
@@ -108,6 +108,7 @@ Singleton {
         o.showSeconds = bool(c.showSeconds, d.showSeconds);
         const seen = [];
         o.left = list(c.left, allModules, d.left, seen);
+        if (!Array.isArray(c.center) && Array.isArray(c.right) && c.right.indexOf("clock") >= 0) seen.push("clock");
         o.center = list(c.center, allModules, d.center, seen);
         o.right = list(c.right, allModules, d.right, seen);
         o.hub = list(c.hub, allHub, d.hub, []);
@@ -173,7 +174,7 @@ Singleton {
     readonly property bool clock24: v.clock24
     readonly property bool showSeconds: v.showSeconds
     readonly property bool clockDate: v.clockDate
-    readonly property string centerRest: v.centerRest     // what the resting centre island says: "glance" or "line"
+    readonly property string centerRest: v.centerRest     // beside the resting clock: "glance", or "line" (clock only)
     readonly property var left: v.left
     readonly property var center: v.center
     readonly property var right: v.right
@@ -356,7 +357,7 @@ Singleton {
         set("hub", a);
     }
 
-    readonly property int schema: 2
+    readonly property int schema: 3
     Process { id: writer; stdinEnabled: true; onStarted: { write(root.lastWritten); stdinEnabled = false; } }
     Process { id: mk; command: ["mkdir", "-p", root.configDir]; running: true }
     Process {
@@ -382,21 +383,30 @@ Singleton {
             writer.running = true;
         }
     }
-    // Schema 2: the clock and the performance stats live in the left island. Applied once (the file then says version 2),
-    // so a clock the user later puts back into the centre stays there. Keys this shell does not know are kept.
+    // One-time layout moves, each applied to files older than its schema (the file then says the current version), so later
+    // choices by hand stay. Keys this shell does not know are kept.
+    //  2: the clock and the performance stats moved to the left island
+    //  3: the clock is back in the centre island (only if it still leads the left one), the window title left the left island
     function migrate(c) {
         const placed = ["left", "center", "right"].filter(k => Array.isArray(c[k]));
-        if (Number(c.version) >= 2 || placed.length === 0) return c;
+        if (Number(c.version) >= schema || placed.length === 0) return c;
         const o = Object.assign({}, c);
-        const old = ["cpu", "ram", "disk", "temp"];
-        let left = Array.isArray(c.left) ? c.left.filter(i => old.indexOf(i) < 0 && i !== "clock" && i !== "stats") : null;
-        if (Array.isArray(c.center)) o.center = c.center.filter(i => i !== "clock" && i !== "stats");
-        if (Array.isArray(c.right)) o.right = c.right.filter(i => old.indexOf(i) < 0 && i !== "clock" && i !== "stats");
-        if (left === null) left = ["workspaces", "title"];
-        const at = left.indexOf("workspaces");
-        left.splice(at + 1, 0, "stats");
-        o.left = ["clock"].concat(left);
-        o.version = 2;
+        if (!(Number(c.version) >= 2)) {
+            const old = ["cpu", "ram", "disk", "temp"];
+            let left = Array.isArray(c.left) ? c.left.filter(i => old.indexOf(i) < 0 && i !== "clock" && i !== "stats") : null;
+            if (Array.isArray(c.center)) o.center = c.center.filter(i => i !== "clock" && i !== "stats");
+            if (Array.isArray(c.right)) o.right = c.right.filter(i => old.indexOf(i) < 0 && i !== "clock" && i !== "stats");
+            if (left === null) left = ["workspaces", "title"];
+            const at = left.indexOf("workspaces");
+            left.splice(at + 1, 0, "stats");
+            o.left = ["clock"].concat(left);
+        }
+        if (Array.isArray(o.left)) {
+            const lead = o.left[0] === "clock";
+            if (lead) o.center = ["clock"].concat(Array.isArray(o.center) ? o.center.filter(i => i !== "clock") : []);
+            o.left = o.left.filter(i => i !== "title" && !(lead && i === "clock"));
+        }
+        o.version = schema;
         saveTimer.restart();
         return o;
     }

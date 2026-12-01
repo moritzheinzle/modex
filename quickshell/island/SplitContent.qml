@@ -4,7 +4,7 @@ import "../services"
 import "../components"
 import "../shared/ui"
 
-// The sub-islands of the split group: one Drop per activity. A drop's rectangle moves from the resting pill to its slot with the shared
+// The sub-islands of the split group: the clock in the middle and one Drop per activity. A drop's rectangle moves from the resting pill to its slot with the shared
 // spring `sep` (set by the window), content cross-fades in as the drop frees itself, staggered from the centre. Hovering a drop lifts it
 // a little and reveals its controls; a click on the group pins it. The shapes are drawn by SplitShape from the drops' rectangles.
 Item {
@@ -15,6 +15,8 @@ Item {
     property real originX: 0             // window x of the group box
     property real originY: 0
     property string scrName: ""
+    signal clockRested()                 // the pointer rested on the clock drop
+    signal clockTapped()
     readonly property int count: items.length
     readonly property var boxes: { const r = []; for (let i = 0; i < drops.count; i++) { const d = drops.itemAt(i); r.push(d ? Qt.vector4d(d.x, d.y, d.width, d.height) : Qt.vector4d(0, 0, 0, 0)); } return r; }
     visible: sep > 0.003
@@ -46,7 +48,7 @@ Item {
             Item { id: body; x: (dr.width - width) / 2; y: (dr.height - height) / 2; width: dr.modelData.w; height: dr.modelData.h
                 opacity: dr.reveal; visible: dr.reveal > 0.001; scale: dr.grow
                 Loader { anchors.fill: parent; anchors.margins: Theme.sp(14)
-                    sourceComponent: ({ music: musicC, timer: timerC, focus: focusC, ai: aiC, charging: chargeC, files: filesC, more: moreC })[dr.modelData.a.kind]
+                    sourceComponent: ({ clock: clockC, music: musicC, timer: timerC, focus: focusC, ai: aiC, charging: chargeC, files: filesC, more: moreC })[dr.modelData.a.kind]
                     property var act: dr.modelData.a
                     property bool hovered: dr.hov
                     property real bodyW: dr.modelData.w
@@ -56,6 +58,15 @@ Item {
 
     // ---- the drops
     readonly property color mute: Theme.muted
+    Component { id: clockC
+        Item {
+            id: ck
+            Column { anchors.centerIn: parent; spacing: Theme.sp(2)
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Clock.timeFull; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(26); font.weight: Font.Light; font.features: { "tnum": 1 }; textFormat: Text.PlainText }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Clock.dateShort; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); textFormat: Text.PlainText } }
+            Timer { interval: 450; running: hovered && sc.enabled && sc.sep > 0.95; onTriggered: sc.clockRested() }
+            MouseArea { anchors.fill: parent; anchors.margins: -Theme.sp(14); cursorShape: Qt.PointingHandCursor; onClicked: sc.clockTapped() }
+        } }
     Component { id: musicC
         Item { id: m
             readonly property bool demo: !Media.has

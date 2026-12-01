@@ -6,7 +6,7 @@ import "../services"
 
 // The one most useful thing for the resting centre island, from local data only (never asks for anything): an event that
 // starts within the hour, weather the assistant fetched recently, a to-do due today, waiting notifications, a screenshot
-// or download offer that timed out. kind "" means nothing to say: the island shows its quiet line.
+// or download offer that timed out. kind "" means nothing to say: the island shows only its clock.
 Singleton {
     id: g
     property var events: []              // today's {title, start "HH:mm"}

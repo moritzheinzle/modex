@@ -193,8 +193,8 @@ Item {
                 Section { title: "Clock"; desc: ""; visible: c.m("clock 24 hour seconds")
                     SettingRow { label: "24 hour clock"; desc: "Off shows AM and PM."; Toggle { checked: Settings.clock24; onToggled: v => Settings.set("clock24", v) } }
                     SettingRow { label: "Date beside the clock"; Toggle { checked: Settings.clockDate; onToggled: v => Settings.set("clockDate", v) } }
-                        SettingRow { label: "Resting island"; desc: "A glance shows the next event, fresh weather or waiting notifications; otherwise a quiet line."
-                            Segmented { options: [{ id: "glance", label: "Glance" }, { id: "line", label: "Line only" }]; current: Settings.centerRest; onPicked: id => Settings.set("centerRest", id) } }
+                        SettingRow { label: "Resting island"; desc: "A glance beside the clock shows the next event, fresh weather or waiting notifications, when there are any."
+                            Segmented { options: [{ id: "glance", label: "Glance" }, { id: "line", label: "Clock only" }]; current: Settings.centerRest; onPicked: id => Settings.set("centerRest", id) } }
                         SettingRow { label: "Show seconds"; desc: "Updates the clock every second."; Toggle { checked: Settings.showSeconds; onToggled: v => Settings.set("showSeconds", v) } } }
             }
 

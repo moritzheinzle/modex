@@ -20,7 +20,7 @@ Written atomically; invalid values fall back to defaults; unknown keys are kept.
 - Shared: `theme material shape density accent scale wallpaper shell` ("islands"|"current"), `splitOn` (bool),
   `splitKinds` (music timer focus ai charging files), `gauges` (volume brightness battery timer ai), `suggest` (link
   screenshot battery calendar download). A list holds the enabled kinds (islands default `gauges` to none).
-  `version` 2: clock and `stats` modules live in `left`.
+  `version` 3: `clock` defaults to `center`, `stats` to `left`.
 - Islands: `layout` (islands, island-only, connected, notch, frame, strip, hairline, dock; old `barStyle` is read), `topGap
   islandWidth islandScale spring radius borderWidth animation clock24 showSeconds left center right hub barOpacity osd
   events spotlightMerge mediaHover statusStyle clockDate centerRest ...`; the full list with ranges is `core/Settings.qml`.

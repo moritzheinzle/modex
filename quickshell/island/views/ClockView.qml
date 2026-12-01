@@ -5,14 +5,15 @@ import "../../services"
 import "../../components"
 import "../../panels"
 
-// The clock's panel: time and date, the month, timers and the weather the assistant already fetched (never asked for
+// The clock's panel (in the centre island, or in the left one when the clock is placed there): time and date, the month, timers and the weather the assistant already fetched (never asked for
 // here) on the left; upcoming events and to-dos on the right. Scrolls when the output is short.
 Item {
     id: v
     property var screenObj
     property real capH: Theme.sp(520)
     readonly property var wx: AiService.lastByKind.weather || null
-    implicitWidth: Theme.sp(560 * Settings.islandScale)
+    property real maxW: 100000
+    implicitWidth: Math.min(maxW, Theme.sp(560 * Settings.islandScale))
     readonly property bool two: width >= Theme.sp(460)
     implicitHeight: Math.min(capH, flick.contentHeight + Theme.s3 * 2)
     component Card: Rectangle { default property alias inner: holder.data; Layout.fillWidth: true; implicitHeight: holder.childrenRect.height + Theme.sp(20)

@@ -22,5 +22,5 @@ Singleton {
     readonly property var aiRaw: Settings.cfg.ai
     function setAi(o) { Settings.set("ai", o); }
     function ask(text) { Island.openAi(Island.focusScreen, text, true); }
-    function openCalendar() { Island.reset(); Ui.pin("calendar", Island.focusScreen, 0, "left"); }
+    function openCalendar() { Island.reset(); Island.openCalendar(Island.focusScreen, true); }
 }

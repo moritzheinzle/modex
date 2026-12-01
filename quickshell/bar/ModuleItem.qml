@@ -29,6 +29,7 @@ Item {
     TextMetrics { id: tmT; text: Niri.windowTitle; font.family: Theme.font; font.pixelSize: Theme.fs; font.weight: Font.Medium }
     TextMetrics { id: tmC; text: Clock.timeFull; font.family: Theme.font; font.pixelSize: Theme.fs + 1; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
     TextMetrics { id: tmD; text: Clock.dateShort; font.family: Theme.font; font.pixelSize: Theme.fsSmall }
+    TextMetrics { id: tmS; text: "·"; font.family: Theme.font; font.pixelSize: Theme.fsSmall }
     readonly property int wsCount: Niri.wsFor(screenObj ? screenObj.name : "").length
     // width this module needs at compaction level l (0 = hidden at that level)
     function widthAt(l) {
@@ -38,7 +39,7 @@ Item {
         if (modId === "__gear") return l >= 4 ? 0 : Theme.sp(26);
         if (iconOnly) return l >= 4 ? 0 : Theme.sp(28);
         if (styled) return (l >= 4 && modId !== "battery") ? 0 : (tight ? Math.max(Theme.sp(22), glyphW() + Theme.sp(2)) : pad + glyphW());
-        if (modId === "clock" && !plain) return pad + Math.ceil(tmC.width) + (l === 0 && Settings.clockDate ? Theme.sp(7) + Math.ceil(tmD.width) : 0);
+        if (modId === "clock") return pad + Math.ceil(tmC.width) + (l === 0 && Settings.clockDate ? Theme.sp(7) + Math.ceil(tmD.width) + (plain ? Theme.sp(7) + Math.ceil(tmS.width) : 0) : 0);
         switch (modId) {
         case "stats": return l >= 4 ? 0 : l >= 2 ? pad + Theme.sp(Sys.hasTemp ? 27 : 16) : l === 1 ? pad + Theme.sp(83) : pad + Theme.sp(Sys.hasTemp ? 166 : 130);
         case "workspaces": return pad + (wsCount > 0 ? Theme.sp(20) + (wsCount - 1) * Theme.sp(7) + (wsCount - 1) * s5 : 0);
@@ -105,7 +106,7 @@ Item {
     Loader {
         id: loader
         width: m.width; height: m.height
-        sourceComponent: modId === "workspaces" ? wsC : modId === "stats" ? statsC : modId === "clock" && !plain ? clockC : modId === "title" ? titleC : modId === "tray" ? trayC : genericC
+        sourceComponent: modId === "workspaces" ? wsC : modId === "stats" ? statsC : modId === "clock" ? clockC : modId === "title" ? titleC : modId === "tray" ? trayC : genericC
     }
 
     Component {
@@ -136,6 +137,8 @@ Item {
             onWheel: dy => m.doWheel(dy)
             Row { anchors.centerIn: parent; spacing: Theme.sp(7)
                 Label { id: ct; text: Clock.timeFull; font.pixelSize: Theme.fs + 1; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter }
+                // the centre island reads "16:48 · Tue 1 Dec"
+                Label { visible: m.plain && m.level === 0 && Settings.clockDate; text: "·"; color: Theme.muted; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter }
                 Label { visible: m.level === 0 && Settings.clockDate; text: Clock.dateShort; color: Theme.muted; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter } }
         }
     }

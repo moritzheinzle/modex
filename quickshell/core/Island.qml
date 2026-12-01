@@ -5,7 +5,7 @@ import Quickshell.Io
 import "../services"
 
 // The island state machine. One place decides what each output's island shows.
-// Priority: user-opened (launcher, ai, settings) > confirm > drop > timer (finished) > notification/answer > osd
+// Priority: user-opened (launcher, ai, settings) > confirm > drop > timer (finished) > calendar > notification/answer > osd
 //           > media (hover on the art) > activity > idle.
 // The hub lives in the LEFT island now (Ui.openId "hub", side "left"); the centre never opens it.
 // Transient events (osd, notification, answer) wait their turn and the island returns to the previous state.
@@ -79,36 +79,47 @@ Singleton {
     property var activities: []          // only replaced when the set changes (the raw list is re-evaluated every second by the timers)
     onActivitiesKeyChanged: activities = activitiesRaw
     Component.onCompleted: activities = activitiesRaw
-    // order of the drops: the most important activity in the middle, the others alternate right, left; more than 5 become 4 plus "+N"
+    // order of the drops: the clock in the middle, the activities alternate right, left (most important nearest); more than 4
+    // become 3 plus "+N", so there are never more than 5 drops
     function splitOrder(acts) {
+        if (acts.length === 0) return [];
         let list = acts.slice();
-        if (list.length > 5) list = list.slice(0, 4).concat([{ id: "more", kind: "more", w: 140, n: list.length - 4 }]);
+        if (list.length > 4) list = list.slice(0, 3).concat([{ id: "more", kind: "more", w: 140, n: list.length - 3 }]);
         const left = [], right = [];
-        list.slice(1).forEach((a, i) => { if (i % 2 === 0) right.push(a); else left.push(a); });
-        return list.length === 0 ? [] : left.reverse().concat([list[0]], right);
+        list.forEach((a, i) => { if (i % 2 === 0) right.push(a); else left.push(a); });
+        return left.reverse().concat([{ id: "clock", kind: "clock", w: 170 }], right);
     }
-    // Pure: widths in, rectangles out (relative to the group box). One row when it fits (odd count: the middle drop is exactly in the
-    // middle of the box, even count: the whole row is centred), otherwise two rows below each other, each centred.
+    // Pure: widths in, rectangles out (relative to the group box). The clock is exactly in the middle of the box: the first row
+    // takes the drops nearest to it while a clock-centred row still fits, the others go to further rows, each centred.
     function splitLayout(order0, maxW, gap, H, k) {
         const order = order0.map(a => Object.assign({}, a, { w: Math.round(a.w * (k || 1)) }));
         const n = order.length;
         if (n === 0) return { cw: 0, ch: 0, items: [] };
-        const ci = Math.floor((n - 1) / 2);
-        let lext = 0, rext = 0, total = (n - 1) * gap;
-        order.forEach((a, i) => { total += a.w; if (i < ci) lext += a.w + gap; else if (i > ci) rext += a.w + gap; });
-        const wc = order[ci].w, e = Math.max(lext, rext);
-        const cw1 = n % 2 === 1 ? 2 * e + wc : total;
-        const items = [];
-        if (cw1 <= maxW || n < 2) {
-            let x = n % 2 === 1 ? e - lext : 0;
-            order.forEach(a => { items.push({ a: a, x: x, y: 0, w: a.w, h: H }); x += a.w + gap; });
-            return { cw: cw1, ch: H, items: items };
+        const ci = Math.max(0, order.findIndex(a => a.kind === "clock")), clk = order[ci];
+        const near = [];
+        for (let d = 1; d < n; d++) { if (ci + d < n) near.push(ci + d); if (ci - d >= 0) near.push(ci - d); }
+        const first = [clk], rest = [];
+        let lext = 0, rext = 0;
+        for (const i of near) {
+            const a = order[i], onLeft = i < ci, l = lext + (onLeft ? a.w + gap : 0), r = rext + (onLeft ? 0 : a.w + gap);
+            if (rest.length === 0 && 2 * Math.max(l, r) + clk.w <= maxW) { lext = l; rext = r; if (onLeft) first.unshift(a); else first.push(a); }
+            else rest.push(a);
         }
-        const r1 = Math.ceil(n / 2), rows = [order.slice(0, r1), order.slice(r1)];
         const tot = r => r.reduce((s, a) => s + a.w, 0) + (r.length - 1) * gap;
-        const cw = Math.max(tot(rows[0]), tot(rows[1]));
-        rows.forEach((r, ri) => { let x = (cw - tot(r)) / 2; r.forEach(a => { items.push({ a: a, x: x, y: ri * (H + gap), w: a.w, h: H }); x += a.w + gap; }); });
-        return { cw: cw, ch: 2 * H + gap, items: items };
+        const rows = [];
+        for (const a of rest) { const row = rows[rows.length - 1]; if (row && tot(row.concat([a])) <= maxW) row.push(a); else rows.push([a]); }
+        const cw = Math.max.apply(null, [2 * Math.max(lext, rext) + clk.w].concat(rows.map(tot)));
+        const items = [];
+        const place = (row, x, y) => row.forEach(a => { items.push({ a: a, x: x, y: y, w: a.w, h: H }); x += a.w + gap; });
+        place(first, (cw - clk.w) / 2 - lext, 0);
+        rows.forEach((r, ri) => place(r, (cw - tot(r)) / 2, (ri + 1) * (H + gap)));
+        return { cw: cw, ch: (rows.length + 1) * H + rows.length * gap, items: items };
+    }
+
+    // The calendar in the centre island: shown by resting on the clock (hover), kept by a click or IPC (pinned).
+    function openCalendar(s, pin) {
+        if (pin) Ui.pin("calendar", s, 0, "centre"); else Ui.hover("calendar", s, 0, "centre");
+        splitClose();
     }
 
     readonly property bool hasActivity: (Media.has && Media.playing) || Focus.running || AiService.busy || AiService.runningTimers.length > 0
@@ -121,6 +132,7 @@ Singleton {
         if (ev && AiService.attention) return "confirm";
         if ((dragScreen === s) || (dropHold && dropScreen === s)) return "drop";
         if (ev && AiService.ringing.length > 0) return "timer";
+        if (userState === "" && Ui.openId === "calendar" && Ui.openSide === "centre" && Ui.openScreen === s) return "calendar";
         if (ev) {
             if (Notifs.toast !== null && Settings.eventOn("notifications")) return "notification";
             if (answerShow) return "answer";
@@ -136,7 +148,7 @@ Singleton {
         + stateFor(Ui.openScreen !== "" ? Ui.openScreen : (userScreen !== "" ? userScreen : focusScreen))
     function exclusive(s) {
         const st = stateFor(s);
-        return st === "ai" || st === "launcher" || (Ui.kbd && Ui.openScreen === s && Ui.openId !== "" && Ui.openSide !== "centre");
+        return st === "ai" || st === "launcher" || (Ui.kbd && Ui.openScreen === s && Ui.openId !== "" && (Ui.openSide !== "centre" || st === "calendar"));
     }
     readonly property bool kbdHeld: userState === "ai" || userState === "launcher" || Ui.kbd
     function describe() {
@@ -242,13 +254,12 @@ Singleton {
             n++;
             const off = (r.cw - sl.cw) / 2;
             const xs = sl.items.map(it => r.cx + off + it.x), xe = sl.items.map((it, i) => xs[i] + it.w);
-            const mi = Math.floor((sl.items.length - 1) / 2), clk = sl.items[mi];
-            const mid = (Math.min.apply(null, xs) + Math.max.apply(null, xe)) / 2;
-            const oneRow = sl.ch === sc(96);
-            const bad = order.length > 0 && (Math.abs(r.cx + r.cw / 2 - W / 2) > 1 || Math.min.apply(null, xs) < r.lx + r.lw - 0.5 || Math.max.apply(null, xe) > r.rx + 0.5
-                || (order.length % 2 === 1 && oneRow && Math.abs(r.cx + off + clk.x + clk.w / 2 - W / 2) > 1.5)
-                || (order.length % 2 === 0 && oneRow && Math.abs(mid - W / 2) > 1.5));
-            if (bad) return "split violation " + JSON.stringify({ W: W, k: k, na: na, conn: conn, cw: sl.cw, r: r, mid: mid });
+            const clk = sl.items.find(it => it.a.kind === "clock");
+            const overlap = sl.items.some((p, i) => sl.items.some((q, j) => j > i && p.y === q.y && p.x < q.x + q.w - 0.5 && q.x < p.x + p.w - 0.5));
+            const bad = order.length > 0 && (order.length > 5 || sl.items.length !== order.length || !clk || clk.y !== 0 || overlap
+                || Math.abs(r.cx + r.cw / 2 - W / 2) > 1 || Math.min.apply(null, xs) < r.lx + r.lw - 0.5 || Math.max.apply(null, xe) > r.rx + 0.5
+                || Math.abs(r.cx + off + clk.x + clk.w / 2 - W / 2) > 1.5);
+            if (bad) return "split violation " + JSON.stringify({ W: W, k: k, na: na, conn: conn, cw: sl.cw, r: r });
         }
         return "ok " + n;
     }

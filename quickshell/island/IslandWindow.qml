@@ -6,6 +6,7 @@ import "../services"
 import "../components"
 import "../bar"
 import "../shared/ui"
+import "views"
 
 // All three islands of one output in one window (namespace modex-island): left (workspaces, title; opens the hub),
 // centre (the dynamic island) and right (status; opens one focused view per icon). Each is a MorphIsland; one reactive
@@ -79,7 +80,7 @@ PanelWindow {
     // ---- hover split: one shared spring `sep` moves every drop from the resting pill to its slot
     readonly property real splitK: Theme.sp(100) / 100
     readonly property var splitLay: Island.splitLayout(Island.splitOrder(Island.activities),
-        width - 2 * (marginX + gapX + Math.max(wL[wL.length - 1] || 0, wR[wR.length - 1] || 0)), Theme.sp(8), Theme.sp(96), splitK)
+        cMax, Theme.sp(8), Theme.sp(96), splitK)
     property real sepWant: st === "split" && gate ? 1 : 0
     property real testSep: Island.testSep           // test only: freeze the morph at one point
     property real sep: testSep >= 0 && st === "split" ? testSep : sepWant
@@ -98,10 +99,27 @@ PanelWindow {
 
     // ---- centre content size
     readonly property var slotFor: ({ idle: sIdle, activity: sIdle, osd: sOsd, notification: sNotif, media: sMedia, ai: sAi, answer: sAnswer,
-                                      launcher: sLauncher, drop: sDrop, confirm: sConfirm, timer: sTimer, settings: sSettings, suggest: sSuggest })
+                                      launcher: sLauncher, drop: sDrop, confirm: sConfirm, timer: sTimer, settings: sSettings, suggest: sSuggest, calendar: sCalendar })
     readonly property var curItem: { const s = slotFor[st]; return s && s.item ? s.item : null; }
     readonly property real cWant: st === "split" ? splitLay.cw : curItem ? curItem.implicitWidth : Theme.sp(Settings.islandWidth)
     readonly property real cHWant: Math.min(maxIslandH, curItem ? curItem.implicitHeight : rowH) + (conn && (st === "idle" || st === "activity") ? Theme.sp(8) : 0)
+
+    // widest the centre may become without covering the sides' smallest form
+    readonly property real cMax: width - 2 * (marginX + gapX + Math.max(wL[wL.length - 1] || 0, wR[wR.length - 1] || 0))
+
+    // ---- calendar: resting on the clock opens it. Without a split that is the resting island (only its clock while there
+    // are activities), in the split it is the clock drop (SplitContent). After Esc it stays shut until the pointer has left.
+    readonly property bool calOpen: st === "calendar"
+    readonly property bool centreHov: isC.hovered || splitHh.hovered || split.anyHovered
+    property bool calBlock: false
+    readonly property bool calWanted: Ui.openId === "calendar" && Ui.openSide === "centre" && Ui.openScreen === name
+    onCalWantedChanged: if (!calWanted && centreHov) calBlock = true
+    Timer { interval: 200; running: win.calBlock && !win.centreHov; onTriggered: win.calBlock = false }
+    readonly property bool clockHot: !calBlock && isC.hovered && !(Settings.splitOn && Island.activities.length > 0)
+        && (st === "idle" || (st === "activity" && sIdle.item !== null && sIdle.item.clockHovered))
+    onClockHotChanged: if (clockHot) Ui.hoverIntent("calendar", name, 0, "centre"); else Ui.cancelIntent("calendar")
+    // opened from a drop: the pointer may have left while the island was still growing under it
+    Timer { id: calGuard; interval: 600; onTriggered: if (win.calOpen && !isC.hovered) Ui.leave() }
 
     // ---- sides
     readonly property bool userOpen: Island.userState !== "" || st === "settings"
@@ -209,7 +227,9 @@ PanelWindow {
         // plate behind it); necks only in the short stretch where the drops pinch off (they part at about 0.93)
         blend: Theme.sp(3) + Theme.sp(26) * Math.max(0, Math.min(1, (win.sep - 0.8) / 0.12, (1.04 - win.sep) / 0.08)) }
     SplitContent { id: split; anchors.fill: parent; scrName: win.name; items: win.splitLay.items; sep: win.splitShown ? win.sep : 0
-        pill: win.pill; originX: (win.width - win.splitLay.cw) / 2; originY: win.topY; enabled: win.st === "split" }
+        pill: win.pill; originX: (win.width - win.splitLay.cw) / 2; originY: win.topY; enabled: win.st === "split"
+        onClockRested: if (!win.calBlock) { Island.openCalendar(win.name, false); calGuard.restart(); }
+        onClockTapped: Island.openCalendar(win.name, true) }
 
     MorphIsland {
         id: isC
@@ -227,7 +247,7 @@ PanelWindow {
         Behavior on rimAmt { enabled: Theme.motion; NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
         Binding { target: isC.surf; property: "rimSpeed"; value: win.curItem && win.curItem.rimSpeedWant !== undefined ? win.curItem.rimSpeedWant : 0 }
 
-        Slot { id: sIdle; st: win.st; sw: isC.surf.width; names: ["idle", "activity", "split"]; sourceComponent: Component { IdleContent { scrName: win.name; screenObj: win.scr } } }
+        Slot { id: sIdle; st: win.st; sw: isC.surf.width; names: ["idle", "activity", "split"]; sourceComponent: Component { IdleContent { scrName: win.name; screenObj: win.scr; maxW: win.cMax } } }
         Slot { id: sOsd; st: win.st; sw: isC.surf.width; names: ["osd"]; sourceComponent: Component { OsdContent {} } }
         Slot { id: sNotif; preload: true; st: win.st; sw: isC.surf.width; names: ["notification"]; sourceComponent: Component { NotifContent {} } }
         Slot { id: sMedia; st: win.st; sw: isC.surf.width; names: ["media"]; sourceComponent: Component { MediaContent {} } }
@@ -238,11 +258,13 @@ PanelWindow {
         Slot { id: sConfirm; st: win.st; sw: isC.surf.width; names: ["confirm"]; sourceComponent: Component { ConfirmContent {} } }
         Slot { id: sSuggest; st: win.st; sw: isC.surf.width; names: ["suggest"]; sourceComponent: Component { SuggestContent {} } }
         Slot { id: sTimer; st: win.st; sw: isC.surf.width; names: ["timer"]; sourceComponent: Component { TimerContent {} } }
+        Slot { id: sCalendar; st: win.st; sw: isC.surf.width; names: ["calendar"]; sourceComponent: Component { ClockView { screenObj: win.scr; capH: win.maxIslandH; maxW: win.cMax } } }
         Slot { id: sSettings; st: win.st; sw: isC.surf.width; names: ["settings"]; sourceComponent: Component { SettingsContent { maxH: win.maxIslandH } } }
 
 
         TapHandler { enabled: win.st === "osd"; onTapped: Island.osdItem = null }
-        TapHandler { enabled: win.st === "idle"; onTapped: Island.openAi(win.name, "", false) }
+        // a click on the resting island (or on the hover-opened calendar) keeps the calendar open
+        TapHandler { enabled: win.st === "idle" || win.st === "activity" || win.calOpen; onTapped: Island.openCalendar(win.name, true) }
         DropArea {
             id: dropArea
             anchors.fill: parent
@@ -271,7 +293,7 @@ PanelWindow {
 
     Item { id: keys; focus: true; Keys.onEscapePressed: Ui.dismiss() }
 
-    // ---- pointer: the centre opens nothing by hovering (media only from its art, see IdleContent); the left island opens the hub
+    // ---- pointer: the centre opens the calendar from its clock (above; media from its art, see IdleContent); the left island opens the hub
     // and each right icon its view, via Ui.hoverIntent (60 ms from rest, instant between icons); all close 250 ms after leaving
     readonly property bool hov: isC.hovered
     readonly property bool restHover: hov && (st === "idle" || st === "activity")
@@ -297,10 +319,10 @@ PanelWindow {
     Connections { target: isL.surf; function onPtrChanged() { if (win.leftWanted) Ui.notePtr(isL.surf.ptr.y + win.topY); } }
     readonly property bool sideHov: isL.hovered || isR.hovered
     onOpenSideChanged: if (openSide === "") { Island.setCcPage(""); Island.ccEditing = false; Island.hoverWs = -1; }
-    readonly property bool overOpen: (openSide === "left" && isL.hovered) || (openSide === "right" && isR.hovered)
+    readonly property bool overOpen: (openSide === "left" && isL.hovered) || (openSide === "right" && isR.hovered) || (calOpen && isC.hovered)
     // the pointer is over the island that hosts the open detail: keep it; leaving starts the 250 ms close timer.
     // (Hovering the OTHER side island does not keep a detail open, so it can never get stuck.)
-    onOverOpenChanged: { if (overOpen) { Ui.overScreen = name; Ui.keep(); } else if (Ui.overScreen === name) { Ui.overScreen = ""; if (openSide !== "") Ui.leave(); } }
+    onOverOpenChanged: { if (overOpen) { Ui.overScreen = name; Ui.keep(); } else if (Ui.overScreen === name) { Ui.overScreen = ""; if (openSide !== "" || calWanted) Ui.leave(); } }
 
     // report live emerging spans to FrameEdges so the inner frame rim/shadow parts seamlessly
     readonly property string frameSpanKeyL: win.frame ? (Math.round(isL.surf.x) + "|" + Math.round(isL.surf.width) + "|" + Math.round(isL.surf.height)) : ""

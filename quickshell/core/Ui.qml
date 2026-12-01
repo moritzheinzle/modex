@@ -96,6 +96,6 @@ Singleton {
         id: closeTimer
         interval: 250
         // leaving a bar icon for the panel below it in the same island is not leaving the island
-        onTriggered: if (!root.pinned && !root.kbd && root.dragging === 0 && !(root.overScreen !== "" && root.overScreen === root.openScreen && root.openSide !== "centre")) { root.openId = ""; root.calOffset = 0; }
+        onTriggered: if (!root.pinned && !root.kbd && root.dragging === 0 && !(root.overScreen !== "" && root.overScreen === root.openScreen)) { root.openId = ""; root.calOffset = 0; }
     }
 }

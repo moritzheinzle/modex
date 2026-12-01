@@ -5,14 +5,20 @@ import "../components"
 import "../shared/ui"
 import "../bar"
 
-// Resting island: compact live activity on both sides; in the middle the track title, any module the user placed here, or
-// the glance (the most useful thing right now, else the assistant's quiet line).
+// Resting island: compact live activity on both sides; in the middle the clock (or whatever the user placed here), with the
+// glance (the most useful thing right now) beside it when there is no activity. Without a module in the middle it shows the
+// track title or the glance there. Both sides are equally wide, so the middle is exactly centred.
 Item {
     id: c
     property string scrName: ""
     property var screenObj
     readonly property bool playing: Media.has && Media.playing
+    property real maxW: 100000
     readonly property real side: Math.max(left.implicitWidth, right.implicitWidth)
+    readonly property bool clockHovered: midHh.hovered && midIds.indexOf("clock") >= 0
+    // room for a glance on one side, mirrored on the other
+    readonly property real glanceRoom: Math.min(Theme.sp(230), (maxW - midW - Theme.sp(40)) / 2)
+    readonly property bool beside: midIds.length > 0 && !Island.hasActivity && Glance.now_.kind !== "" && glanceRoom >= Theme.sp(60)
     implicitHeight: Island.restH
     // without side islands the clock has nowhere else to be
     readonly property var midIds: {
@@ -40,7 +46,8 @@ Item {
     Component.onCompleted: syncWatch()
     Component.onDestruction: if (_watchingMedia) { _watchingMedia = false; Media.watchers = Math.max(0, Media.watchers - 1); }
 
-    ModuleRow { id: mid; anchors.centerIn: parent; ids: c.midIds; screenObj: c.screenObj; compact: true; plain: true }
+    ModuleRow { id: mid; anchors.centerIn: parent; ids: c.midIds; screenObj: c.screenObj; compact: true; plain: true
+        HoverHandler { id: midHh } }
     Label { id: trk; visible: c.titled; anchors.centerIn: parent; text: Media.title; font.weight: Font.Medium; elide: Text.ElideRight
         width: Math.min(Theme.sp(150), Math.ceil(trkM.advanceWidth) + 1)
         TextMetrics { id: trkM; font: trk.font; text: trk.text } }
@@ -76,6 +83,7 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: Theme.sp(10); anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.sp(7)
         layoutDirection: Qt.RightToLeft
+        GlanceView { visible: c.beside; width: Math.min(implicitWidth, c.glanceRoom); anchors.verticalCenter: parent.verticalCenter }
         Item { id: bars; visible: c.playing; width: Theme.sp(18); height: Theme.sp(16); anchors.verticalCenter: parent.verticalCenter
             // The equaliser only moves for a few seconds after the track or play state changes and while the pointer is on it.
             // A permanently running animation keeps the render thread at 60 fps for as long as music plays.

@@ -75,8 +75,8 @@ Item {
         function cycleBarStyle(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.layout; }
         function setLayout(id: string): string { Settings.setBarStyle(id); return "barStyle=" + Settings.layout; }
         function cycleLayout(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.layout; }
-        // the hub lives in the left island: both open it there (pinned, like a click)
-        function toggleCalendar(): string { return "calendar=" + root.toggleLeft("calendar"); }
+        // the calendar opens in the centre island, the hub in the left one (both pinned, like a click)
+        function toggleCalendar(): string { return "calendar=" + root.toggleOn("calendar"); }
         function toggleHub(): string { return "hub=" + root.toggleHub(); }
         // control center on the right island, optionally on a page or a focused view (see viewKeyFor)
         function toggleControlCenter(page: string): string {
@@ -147,7 +147,7 @@ Item {
             if (!root.test) return "test mode off";
             const s = root.scr();
             if (id === "") { Ui.closePanels(); return "hover=none"; }
-            if (id === "clock" || id === "calendar") Ui.hover("calendar", s, 0, "left"); else if (id === "stats") Ui.hover("stats", s, 0, "left"); else if (Settings.left.indexOf(id) >= 0 || id === "hub") Ui.hover("hub", s, 0, "left"); else Ui.hover(id, s, 0, "right");
+            if (id === "clock" || id === "calendar") Island.openCalendar(s, false); else if (id === "stats") Ui.hover("stats", s, 0, "left"); else if (Settings.left.indexOf(id) >= 0 || id === "hub") Ui.hover("hub", s, 0, "left"); else Ui.hover(id, s, 0, "right");
             return "hover=" + id;
         }
         // test-only: pick a status view (sound | net | battery | notifs | tray | sys | main | wifi ...) on the open right panel
