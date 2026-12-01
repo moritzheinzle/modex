@@ -13,7 +13,7 @@ ShellRoot {
     FrameProbe { id: probe }
 
     Variants {
-        model: Quickshell.screens
+        model: Settings.loaded ? Quickshell.screens : []   // never build with defaults first
         delegate: Scope {
             id: sc
             required property var modelData
