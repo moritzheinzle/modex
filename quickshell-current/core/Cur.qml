@@ -72,7 +72,7 @@ Singleton {
     }
     function describe() {
         const f = focusField(); if (!f) return "none||0";
-        const st = f.userKind !== "" ? f.userKind : (AiService.attention ? "confirm" : f.sNoteWant ? "notification" : f.sEdge.want ? f.sEdge.kind : "idle");
+        const st = f.userKind !== "" ? f.userKind : f.splitOpen ? "split" : (AiService.attention ? "confirm" : f.sNoteWant ? "notification" : f.sEdge.want ? f.sEdge.kind : "idle");
         return st + "|" + f.name + "|" + (kbdHeld ? "1" : "0");
     }
 }

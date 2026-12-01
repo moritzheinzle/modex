@@ -28,6 +28,7 @@ ShellRoot {
             Surface { visible: !root.fullTest; scr: sc.modelData; field: fld; slot: fld.sNote; idx: 2 }
             Surface { visible: !root.fullTest; scr: sc.modelData; field: fld; slot: fld.sDrop; idx: 3 }
             RestBar { scr: sc.modelData; field: fld }
+            SplitDrops { scr: sc.modelData; field: fld }
             Reserve { scr: sc.modelData }
             Catcher { scr: sc.modelData; field: fld }
             Wallpaper { scr: sc.modelData }

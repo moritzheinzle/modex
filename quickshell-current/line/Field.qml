@@ -186,6 +186,7 @@ Item {
     }
     // open a slot: the surface is sized first, the strips step aside, and only then does the bump rise
     function openSlot(sl, kind, edge, centre, len, depth, depthMax) {
+        if (edge === 0 || kind === "ai") splitClose();
         const clampedLen = Math.min(len, Math.max(80, length(edge) - 80));
         sl.animate = Cfg.motion;
         sl.kind = kind; sl.edge = edge;
@@ -344,6 +345,7 @@ Item {
             else restart();
         } }
     function dismiss() {
+        splitClose();
         reopen.stop(); intentT.stop(); closeT.stop(); kbdT.stop(); dropT.stop();
         userKind = ""; kbdSlot = -1; pinned = false; dropHold = true;
         closeSlot(sUser); closeSlot(sEdge); closeSlot(sDrop);
@@ -372,6 +374,22 @@ Item {
     // a timer that rings floats in like a notification
     property int ringN: 0
     Connections { target: AiService; function onRingingChanged() { if (AiService.ringing.length > f.ringN && f.isFocus) { const t = AiService.ringing[AiService.ringing.length - 1]; Notifs.push("Timer", t.label !== "" ? t.label : "Timer", "Time is up"); } f.ringN = AiService.ringing.length; } }
+    // ---- hover split: the activities as separate drops under the top edge (SplitDrops.qml)
+    property bool splitOpen: false
+    property bool splitPinned: false
+    property var splitTest: []                 // test only: force activities on
+    property bool answerWaiting: false         // an answer arrived while the assistant was closed
+    property var splitOn_: ({})                // which surfaces the pointer is on
+    function splitHover(src, on) {
+        const m = Object.assign({}, splitOn_); m[src] = on; splitOn_ = m;
+        if (m.rest || m.drops) { splitOutT.stop(); if (!splitOpen && userKind === "" && !pinned && kbdSlot < 0 && !sEdge.want) splitInT.restart(); }
+        else { splitInT.stop(); if (splitOpen && !splitPinned) splitOutT.restart(); }
+    }
+    function splitClose() { splitInT.stop(); splitOutT.stop(); splitPinned = false; splitOpen = false; splitOn_ = ({}); }
+    Timer { id: splitInT; interval: 60; onTriggered: f.splitOpen = true }
+    Timer { id: splitOutT; interval: 250; onTriggered: if (!f.splitPinned) f.splitOpen = false }
+    onAiOpenChanged: if (aiOpen) answerWaiting = false
+    Connections { target: AiService; function onBusyChanged() { if (!AiService.busy && !f.aiOpen && AiService.prompt !== "") f.answerWaiting = true; } }
     // test only: freeze a slot in a given pose (o = openness, det = detached) for pictures
     function pose(e, kind, centre, o, det, len, dep) {
         const sl = kind === "note" ? slotNote : slotEdge;

@@ -28,6 +28,7 @@ PanelWindow {
     readonly property real fontPx: Math.round(12 * Cfg.scale)
     // a group steps aside while a drop hangs over it
     function covered(item) {
+        if (field.splitOpen) return true;
         const sl = [field.sEdge, field.sUser, field.sNote];
         return sl.some(s => s.edge === 0 && (s.want || s.pendingOpen || s.dep > 12)
             && item.x + item.width > s.centre - s.len / 2 - field.meniscus && item.x < s.centre + s.len / 2 + field.meniscus);
@@ -74,7 +75,10 @@ PanelWindow {
         opacity: hidden ? 0 : (ma.containsMouse ? 1 : 0.94)
         Behavior on opacity { enabled: Cfg.motion; NumberAnimation { duration: 160 } }
         MouseArea { id: ma; anchors.fill: parent; enabled: grp.live; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onContainsMouseChanged: w.hover(containsMouse, grp.purpose, grp.cx)
+            onContainsMouseChanged: {
+                if (grp.purpose === "time" && Cfg.splitOn) { if (!Cur.noHover) w.field.splitHover("rest", containsMouse); }
+                else w.hover(containsMouse, grp.purpose, grp.cx);
+            }
             onClicked: w.toggle(grp.purpose, grp.cx) }
         Row { id: row; x: 8; height: parent.height; spacing: 10 }
     }

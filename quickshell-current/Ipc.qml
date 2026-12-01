@@ -73,6 +73,9 @@ Item {
         function leaveEdge(): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); if (f) for (let e = 0; e < 4; e++) f.hotLeave(e, true); return "left"; }
         function dbg(): string { const f = Cur.focusField(); if (!f) return 'none'; return f.slots.map(a => [a.kind, a.edge, a.want, a.live, a.mapped, a.dep.toFixed(1), a.hw.toFixed(1), a.depthWant, JSON.stringify(a.rect)].join(',')).join(' | ') + ' pv=' + f.pV0 + ' W=' + f.ow; }
         function dbg2(): string { const f = Cur.focusField(); if (!f) return 'none'; return ['rim', f.rimA, 'wave', f.waveA, 'g', f.ga0, f.ga1, f.ga2, f.ga3, 'slots', f.slots.map(a => a.dep + '/' + a.hw).join(','), 'pal', Pal.fill, Pal.accent, 'tm', Clock.time].join(' '); }
+        // test-only: force activities ("music,timer,ai,charging,files") and open or close the split drops
+        function splitTest(kinds: string, open: bool): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); if (!f) return "no output"; f.splitTest = kinds === "" ? [] : kinds.split(",");
+            if (open) { f.splitOpen = true; f.splitPinned = true; } else f.splitClose(); return "split=" + (open ? "open" : "closed"); }
         function pose(edge: string, kind: string, frac: real, o: real, det: real, len: real, dep: real): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.pose(e, kind, f.length(e) * frac, o, det, len, dep); return "pose"; }
         function bead(edge: string, frac: real): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.bead(e, f.length(e) * frac); return "bead"; }
         function testQuiet(): string { if (!root.test) return "test mode off"; Notifs.dnd = true; Notifs.clearQueue(); return "quiet"; }
