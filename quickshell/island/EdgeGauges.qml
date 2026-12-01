@@ -51,34 +51,27 @@ PanelWindow {
         property color accent: Theme.accent
         property real len: Theme.sp(220)
         property real at: 0.5                       // centre as a fraction of the screen height
-        readonly property real pw: Theme.sp(9)
-        readonly property real mg: Theme.sp(24)
+        readonly property real thick: Theme.sp(5)
+        readonly property real inset: Theme.sp(4)
+        readonly property real reach: Theme.sp(24)  // room for glow and shadow, so nothing is ever cut off
         x: w.right ? w.width - width : 0
         y: Math.round(w.height * at - height / 2)
-        width: pw + mg; height: len + 2 * mg
+        width: inset + thick + reach; height: len + 2 * reach
         opacity: lit ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: 240 } }
         Behavior on fill { enabled: Theme.motion; SpringAnimation { spring: 3; damping: 0.45; epsilon: 0.002 } }
         ShaderEffect {
             anchors.fill: parent
-            property vector2d size: Qt.vector2d(g.pw, g.len)
-            property real margin: g.mg
+            property vector2d size: Qt.vector2d(width, height)
+            property real len: g.len
+            property real thick: g.thick
+            property real inset: g.inset
+            property real reach: g.reach
             property real side: w.right ? 1 : 0
-            property real expand: 0
-            property real radius: g.pw / 2
-            property real filletK: Theme.sp(14)
-            property real fillFrac: Math.max(0, Math.min(1, g.fill))
-            property real glassAmt: 0
-            property real rimK: 0
-            property real outlineW: 0
-            property real press: 0
-            property vector4d track: Qt.vector4d(g.pw / 2, Theme.sp(8), Theme.sp(3), g.len - Theme.sp(16))
-            property color tint: Theme.alpha(Theme.panel, 0.45)
-            property color rimColor: "transparent"
-            property color shadowColor: Theme.alpha("#000000", 0.2)
-            property color accentColor: g.accent
-            property color trackColor: Theme.alpha(Theme.text, 0.16)
+            property real fill: Math.max(0, Math.min(1, g.fill))
+            property color accent: g.accent
+            property color shadow: Theme.alpha("#000000", Theme.light ? 0.16 : 0.24)
             fragmentShader: Qt.resolvedUrl("../shaders/edgegauge.frag.qsb")
         }
     }

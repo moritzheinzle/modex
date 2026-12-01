@@ -14,7 +14,7 @@ MODEX_STATE_DIR="$out/state" MODEX_CONFIG_DIR="$out/cfg" MODEX_NO_GSETTINGS=1 "$
 cat > "$out/inside.sh" <<INNER
 #!/usr/bin/env bash
 exec >"$out/inside.log" 2>&1
-export MODEX_CONFIG_DIR="$out/cfg" MODEX_STATE_DIR="$out/state" MODEX_ROOT="$root" MODEX_TEST=1
+export MODEX_CONFIG_DIR="$out/cfg" MODEX_STATE_DIR="$out/state" MODEX_ROOT="$root" MODEX_TEST=1 MODEX_NO_GSETTINGS=1
 export HOME="$out/home" XDG_CONFIG_HOME="$out/home/.config" OUT="$out"
 unset XDG_CACHE_HOME XDG_STATE_HOME XDG_DATA_HOME
 qs ${target[*]@Q} >"$out/qs.log" 2>&1 &
