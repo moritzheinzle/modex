@@ -1,32 +1,47 @@
 # Current shell (`quickshell-current/`)
 
-The second version: a liquid shape on the screen edge instead of islands. Only one of the two shells runs at a
-time; `Mod+Shift+S` or `modex-ctl shell toggle` switches, falling back to islands if it does not start in 5 s.
-Start: `qs -p ~/modex/quickshell-current`. Untracked in git in this tree as of 2026-12-01.
+The second version: liquid drops that hang from the screen edges, instead of islands. Only one of the two shells runs
+at a time; `Mod+Shift+S` or `modex-ctl shell toggle` switches, falling back to islands if it does not start in 5 s.
+Start: `qs -p ~/modex/quickshell-current`.
 
 ## Layout
 
 | Folder | Content |
 |---|---|
 | `core/` | `Cfg` (settings), `Pal` (colours), `Cur` (open/close logic), `Bus` (events) |
-| `line/` | `Field.qml` (per screen: springs, shader uniforms, slots), `line.frag`, windows: `Strip`, `Surface`, `Reserve`, `Catcher`, `StatusBar`, `Wallpaper` |
+| `line/` | `Field.qml` (per screen: springs, shader uniforms, slots), `line.frag`, windows: `Strip`, `Surface`, `RestBar`, `Reserve`, `Catcher`, `Wallpaper` |
 | `panels/` | panel contents, mapped by kind in `Cfg.panelFiles` |
-| `services/` | its **own** copies of the services |
-| `ui/` | small controls and its own icon component |
+| `services/`, `shared/`, `host/` | own services, the shared ones and their adapter |
+| `ui/` | small controls; `ui/icons` links to the islands icon set |
 
 ## How it works
 
 `Field` computes everything and `line.frag` draws it as one signed-distance shape; windows only read from Field.
-Four slots per screen: edge (hover), user, notification, drop. Edge strips exist at rest; panel surfaces are
-created while something is open. Shader inputs are uniforms, so change `Field.qml` and `line.frag` together.
+Four slots per screen: edge (hover), user, notification, drop. Panel surfaces are created while something is open.
+Shader inputs are uniforms, so change `Field.qml`, `LineFx.qml` and `line.frag` together and rebuild the `.qsb`.
 
-Settings live in the `current` object of `shell.json`, while `theme` and `wallpaper` are the shared top-level
-keys. Colours come from `theme.json` (`colors: theme`), a dark variant, or matugen on the wallpaper.
-Window namespaces: `modex-line`, `modex-panel`, `modex-status`, `modex-reserve`, `modex-catcher`,
+`current.rest` in `shell.json` decides what shows at rest: `minimal` (default; `RestBar`: pips, time, status as bare
+text and icons), `hidden`, or `line` (a thin line at the top; waves, the pointer droplet and the timer gauge exist only
+here). Without the line the edge slab sits 1 px outside the screen. `Reserve` keeps only what that content needs; for
+`hidden`, `modex-theme` writes negative niri struts so windows use the whole screen.
+
+The look (`theme`, `material`, `shape`, `density`, `accent`, `scale`) is the shared top-level one of `shell.json`, so
+switching shells keeps it; everything else lives in `current{}`. Colours come from `theme.json`. `shape` sets the
+corner and join radius, `scale` scales panel sizes and content.
+
+Window namespaces: `modex-line`, `modex-panel` (blur layer rule), `modex-status`, `modex-reserve`, `modex-catcher`,
 `modex-wallpaper`.
 
 IPC is in `Ipc.qml`: the islands' function names, answering "not in Current" where there is no equivalent,
-plus `setMode` (clean|liquid), `setStatusStyle` (notches|bezel|hidden) and test calls (`MODEX_TEST=1`).
+plus `setRest`, `setMaterial`, `setMode` (clean|liquid) and test calls (`MODEX_TEST=1`, among them `testQuiet` to keep
+notifications out of pictures and `pose` to open any panel).
+
+## Design rules (user's words)
+
+Sleek and clean, no border, frame line, rim, outline or inner glow at rest; no visible frame around the screen. A drop
+hangs like water: concave tangent join at the edge, near-vertical sides, continuous convex lower end, never angled
+flanks. The coloured rim belongs only to the open assistant. No boxes inside panels (fills only on controls), text
+sizes 12, 14, 16, 24, 40, generous spacing.
 
 ## Voice, selection, screen region
 
@@ -38,9 +53,3 @@ only (see [islands.md](islands.md)). Test IPC as in the islands shell.
 
 `AiService`, `AiInput` and `Clock` exist once, in `shared/` (see [islands.md](islands.md)). The other services in
 `quickshell/services` and `quickshell-current/services` differ in behaviour and stay separate.
-
-## Design direction (user's words, 2026-12-01)
-
-More fluid; liquid water-drop shapes where panels meet the edge, no angled flanks; sleek, no border or frame
-line; the same themes as the islands version; clean; not Apple-styled as a whole. Check
-[status.md](status.md) for what of this is still open.

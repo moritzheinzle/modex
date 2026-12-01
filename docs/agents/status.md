@@ -16,6 +16,13 @@ desktop, saving or cancelling in niri's screenshot UI by keyboard (only the clip
 speech with the local model, and selection or picture questions against the online API. A pick cancelled with Esc ends
 only after 60 s (niri reports nothing); an image copied in that time is taken as the pick.
 
+## Current redesign (stage 4, in `rework`)
+
+Shared services, the drop shape, the rest setting and the shared look are built; checked with tests and nested niri
+pictures only. Not tried: niri blur and the negative struts on the real desktop, hover and click on the resting content,
+dragging files, several screens, window-filled workspaces in the workspaces and apps panels, frame rate. Opening a panel
+by hovering a bare edge is not wired (keys, IPC and the resting content open them), and `openDrop` has no caller.
+
 ## `~/modex` (main), uncommitted, some of it already running
 
 - Hub cards `events` and `clipboard` (`EventsView`, `ClipboardView`, `services/Clipboard.qml`, which polls
@@ -39,8 +46,6 @@ The two trees have diverged in the same files (`Island.qml`, `Settings.qml`, `Id
 
 ## Asked for, not confirmed done
 
-- Current: sleek, no border or frame line, resting content hideable, same themes and look settings as islands,
-  coloured rim only on the AI. `Cfg.qml` still defaults to an 8 px edge with a `bezel` status bar.
 - Hover split of the centre island (above).
 - Raised as an idea: a version in the manner of caelestia-shell.
 

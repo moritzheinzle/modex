@@ -5,7 +5,7 @@
 - `scripts/modex-ctl` (bash): front end for shell IPC (including `voice`, `ask-selection`, `ask-screen`; binds
   Mod+Ctrl+Space and Mod+A), plus `shell islands|current|toggle|which`, `start`,
   `restart`, `brightness`, `doctor` (read-only), `fix-ydotool` (asks for root).
-- `scripts/modex-theme` (Python): `list|current|apply <id>|refresh [--out DIR] [--dry-run]`. Validates a theme
+- `scripts/modex-theme` (Python; with `shell: current` it turns niri borders off and sets struts from `current.rest`): `list|current|apply <id>|refresh [--out DIR] [--dry-run]`. Validates a theme
   and writes `theme.json`, `niri.kdl` (checked with `niri validate` first), `alacritty.toml`, `rofi.rasi`,
   `gtk.css` into the state folder, adds a marked `@import` to the user's gtk.css and sets gsettings. A failed step
   leaves the previous state.
