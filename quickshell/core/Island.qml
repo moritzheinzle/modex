@@ -266,7 +266,20 @@ Singleton {
 
     // ---- user actions
     function closeUser() { userState = ""; }
+    // input that is not typed (voice, selection, screen region) always uses the assistant island; leaving it discards the input
+    property bool switching: false
+    onUserStateChanged: if (userState !== "ai" && !switching) AiInput.closed()
+    Connections { target: AiInput
+        function onShow() {
+            if (root.userState === "ai") return;
+            root.switching = true;
+            Ui.closePanels(); root.answerShow = false; root.dropHold = false; root.aiPrefill = "";
+            root.userScreen = root.focusScreen; root.userState = "ai";
+            root.switching = false;
+        }
+        function onGone() { root.switching = true; root.userState = ""; root.switching = false; } }
     function reset() {
+        AiInput.closed();
         userState = ""; answerShow = false; dropHold = false; dragScreen = ""; mediaOpen = false;
         osdItem = null; Notifs.clearToasts();
     }
@@ -284,7 +297,7 @@ Singleton {
         if (submit && text) AiService.ask(text);
     }
     function toggleLauncher(s) { if (userState === "launcher") { userState = ""; return false; } openLauncher(s); return true; }
-    function toggleAi(s) { if (Settings.spotlightMerge) return toggleLauncher(s); if (userState === "ai") { userState = ""; return false; } openAi(s, "", false); return true; }
+    function toggleAi(s) { if (userState === "ai") { userState = ""; return false; } if (Settings.spotlightMerge) return toggleLauncher(s); if (userState === "ai") { userState = ""; return false; } openAi(s, "", false); return true; }
 
     Timer { id: osdTimer; interval: root.osdItem && root.osdItem.ms > 0 ? root.osdItem.ms : 1400
         running: root.osdItem !== null && root.stateFor(root.osdItem.screen) === "osd" && !root.paused

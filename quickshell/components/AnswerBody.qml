@@ -62,6 +62,13 @@ Item {
                 Text { visible: ans.fresh < 1; width: ans.colW; text: ans.stable
                     color: Theme.text; font: txt.font; lineHeight: txt.lineHeight; wrapMode: Text.Wrap; textFormat: Text.PlainText; renderType: Text.NativeRendering }
             }
+            Btn { visible: AiService.copyable && AiService.response !== "" && !AiService.busy
+                property bool done: false
+                width: cpy.implicitWidth + Theme.sp(28); height: Theme.sp(30); radius: height / 2
+                onClicked: { Island.copy(AiService.response); done = true; }
+                Connections { target: AiService; function onResponseChanged() { copyBtn.done = false; } }
+                id: copyBtn
+                Text { id: cpy; anchors.centerIn: parent; text: copyBtn.done ? "Copied" : "Copy"; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(13); font.weight: Font.Medium; textFormat: Text.PlainText; renderType: Text.NativeRendering } }
             Item { visible: AiService.error !== ""; width: parent.width; height: er.implicitHeight
                 Text { id: er; width: parent.width - rt.implicitWidth - Theme.sp(16); text: AiService.error; color: Theme.bad; wrapMode: Text.Wrap; textFormat: Text.PlainText
                     font.family: Theme.font; font.pixelSize: Theme.sp(14); renderType: Text.NativeRendering }

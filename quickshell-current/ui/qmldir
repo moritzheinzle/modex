@@ -4,3 +4,4 @@ CText CText.qml
 Head Head.qml
 Icon Icon.qml
 Row1 Row1.qml
+AskCard AskCard.qml

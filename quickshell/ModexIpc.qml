@@ -102,6 +102,13 @@ Item {
             return "assistant=" + (Island.toggleAi(s) ? "open" : "closed");
         }
         function openAssistant(prompt: string): string { return toggleAssistant(prompt); }
+        // voice: one press records, the next sends; selection and screen region open the assistant with chips
+        function toggleVoice(): string { return "voice=" + AiInput.toggleVoice(); }
+        function askSelection(): string { return "selection=" + AiInput.takeSelection(); }
+        function askScreen(): string { return "screen=" + AiInput.pickScreen(); }
+        function testInput(): string { return root.test ? AiInput.describe() : "test mode off"; }
+        function testChip(id: string): string { if (!root.test) return "test mode off"; AiInput.chip(id); return AiInput.describe(); }
+        function testAsk(question: string): string { if (!root.test) return "test mode off"; AiInput.ask(question); return AiInput.describe(); }
         function toggleFocus(): string { Focus.toggle(); return "focus=" + (Focus.running ? Focus.text : "paused"); }
         function dismiss(): string { Ui.dismiss(); return "dismissed"; }
         function showCustom(title: string, subtitle: string, icon: string, ms: int): string {

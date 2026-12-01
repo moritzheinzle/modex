@@ -20,6 +20,7 @@ Item {
     property int cur: 0
     property bool navigated: false
     readonly property int rowH: 36
+    readonly property bool asking: AiInput.recording || AiInput.attach !== null || AiInput.notice !== ""
 
     component Card: Rectangle {
         radius: 14
@@ -122,6 +123,14 @@ Item {
         else if (r.kind === "calc") Pocket.copyText(r.value);
     }
     function enter() {
+        if (AiInput.recording) { AiInput.stopVoice(); return; }
+        if (AiInput.attach !== null) {
+            if (AiService.busy) return;
+            const had = AiInput.attach.kind === "image" || fld.text.trim() !== "";
+            AiInput.ask(fld.text); if (had) fld.text = "";
+            return;
+        }
+        AiInput.notice = "";
         if (view === "answer") { ask(fld.text); return; }
         if (navigated || raw === "") { choose(results[cur]); return; }
         const o = Cfg.run(raw);
@@ -131,6 +140,8 @@ Item {
     function wantH() {
         const maxD = p.slot ? p.slot.depthMax : 560;
         const insetPad = 30;
+        // the wave pushes the liquid edge out a little while it records
+        if (asking) return Math.min(maxD, insetPad + 8 + askCol.tall + 24 + 10 + 46 + 8 + (AiInput.recording ? Math.round(AiInput.level * 22) : 0));
         if (view === "answer") {
             const bodyH = Math.min(maxD - 130, ans.implicitHeight);
             return Math.min(maxD, insetPad + 8 + bodyH + 24 + 10 + 46 + 8);
@@ -233,7 +244,7 @@ Item {
         TextInput {
             id: input
             x: 46
-            width: Math.max(20, parent.width - x - (actionPill.visible ? actionPill.width + 18 : 14))
+            width: Math.max(20, parent.width - x - (actionPill.visible ? actionPill.width + 18 : 14) - (shotPill.visible ? shotPill.width + 8 : 0))
             height: parent.height
             verticalAlignment: TextInput.AlignVCenter
             color: Pal.text
@@ -244,10 +255,11 @@ Item {
             clip: true
             selectByMouse: true
             Keys.onEscapePressed: e => { fld.releaseEntry(); e.accepted = true; Cur.dismiss(); }
-            Keys.onTabPressed: e => { p.ask(p.view === "answer" ? fld.text : p.query); e.accepted = true; }
+            readOnly: AiInput.recording
+            Keys.onTabPressed: e => { if (!p.asking) p.ask(p.view === "answer" ? fld.text : p.query); e.accepted = true; }
             Keys.onDownPressed: e => { if (p.view === "search" && p.results.length > 0) { p.cur = Math.min(p.results.length - 1, p.cur + 1); p.navigated = true; e.accepted = true; } }
             Keys.onUpPressed: e => { if (p.view === "search" && p.results.length > 0) { p.cur = Math.max(0, p.cur - 1); p.navigated = true; e.accepted = true; } }
-            Keys.onPressed: e => { if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) { p.ask(p.view === "answer" ? fld.text : p.query); e.accepted = true; } }
+            Keys.onPressed: e => { if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) { if (p.asking) p.enter(); else p.ask(p.view === "answer" ? fld.text : p.query); e.accepted = true; } }
             onAccepted: p.enter()
             onTextChanged: if (text !== "") p.note = ""
             onActiveFocusChanged: if (!activeFocus && fld.field && fld.field.kbdSlot === fld.idx && !fld.grabOnShow) fld.field.release()
@@ -258,7 +270,8 @@ Item {
                 width: parent.width
                 height: parent.height
                 verticalAlignment: Text.AlignVCenter
-                text: p.view === "answer" ? "Ask a follow-up" : "Search, or ask anything  (? to ask)"
+                text: AiInput.recording ? "Listening" : AiInput.attach !== null ? (AiInput.attach.kind === "image" ? "Ask about the picture" : "Ask about the selection")
+                    : p.view === "answer" ? "Ask a follow-up" : "Search, or ask anything  (? to ask)"
                 color: Pal.muted
                 font: input.font
                 textFormat: Text.PlainText
@@ -269,11 +282,26 @@ Item {
         MouseArea {
             x: 0
             y: 0
-            width: actionPill.visible ? actionPill.x : parent.width
+            width: shotPill.visible ? shotPill.x : actionPill.visible ? actionPill.x : parent.width
             height: parent.height
             acceptedButtons: Qt.LeftButton
             cursorShape: Qt.IBeamCursor
             onPressed: m => { fld.focusEntry(); m.accepted = false; }
+        }
+
+        // pick a region of the screen to ask about
+        Rectangle {
+            id: shotPill
+            visible: !p.asking && !AiService.busy && fld.text === ""
+            x: parent.width - width - (actionPill.visible ? actionPill.width + 14 : 8)
+            anchors.verticalCenter: parent.verticalCenter
+            width: shotRow.width + 18; height: 26; radius: 9
+            color: shotMa.containsMouse ? Pal.chipHover : Pal.chip
+            border.width: 1; border.color: Pal.hair
+            Row { id: shotRow; anchors.centerIn: parent; height: 18; spacing: 6
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: "image"; size: 13; color: Pal.muted }
+                CText { boxH: 18; px: 11; text: "Screen"; color: Pal.muted } }
+            MouseArea { id: shotMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: AiInput.pickScreen() }
         }
 
         Item {
@@ -281,7 +309,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            visible: p.view === "search" || AiService.busy || p.query !== ""
+            visible: !p.asking && (p.view === "search" || AiService.busy || p.query !== "")
             width: pillTxt.width + 18
             height: 26
 
@@ -335,7 +363,7 @@ Item {
     // Elevated search results card
     Card {
         id: resCard
-        visible: p.view === "search" && p.results.length > 0
+        visible: !p.asking && p.view === "search" && p.results.length > 0
         x: 12
         width: Math.max(80, parent.width - 24)
         y: fld.y - 10 - height - (p.note !== "" ? 26 : 0)
@@ -438,10 +466,20 @@ Item {
         }
     }
 
+    // recording, selected text or picked region
+    Card {
+        visible: p.asking
+        x: 12
+        width: Math.max(80, parent.width - 24)
+        y: fld.y - 10 - height
+        height: askCol.tall + 24
+        AskCard { id: askCol; x: 14; y: 12; width: Math.max(40, parent.width - 28) }
+    }
+
     // Elevated answer card
     Card {
         id: ansCard
-        visible: p.view === "answer"
+        visible: !p.asking && p.view === "answer"
         x: 12
         width: Math.max(80, parent.width - 24)
         y: fld.y - 10 - height

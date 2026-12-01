@@ -163,7 +163,7 @@ Item {
         // the question: the live line of text, or (after asking) the large question
         Item { id: qbox; width: parent.width; height: c.qH
             Behavior on height { enabled: Theme.motion; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            Field { id: field; opacity: 1 - c.pairAmt; width: parent.width; plain: true; big: true; grabTab: c.merged; placeholder: c.hasPair ? "" : "Ask or search"
+            Field { id: field; opacity: 1 - c.pairAmt; width: parent.width - (shotBtn.visible ? shotBtn.width + Theme.sp(10) : 0); plain: true; big: true; grabTab: c.merged; placeholder: c.hasPair ? "" : "Ask or search"
                 caretHidden: c.pairAmt > 0.5
                 onTextChanged: { c.navigated = false; c.cur = 0; if (text !== "") { c.typingNow = true; typingCalm.restart(); th.pluck(field.caretX); } }
                 onAccepted: t => c.enter()
@@ -177,10 +177,11 @@ Item {
                 }
                 Keys.onTabPressed: if (!c.merged) { c.cur = Math.min(c.results.length - 1, (c.navigated ? c.cur : c.sel) + 1); c.navigated = true; }
             }
-            Text { id: qtxt; visible: c.pairAmt > 0.01; opacity: c.pairAmt; width: parent.width; text: AiService.prompt
+            Text { id: qtxt; visible: c.pairAmt > 0.01; opacity: c.pairAmt; width: parent.width - (shotBtn.visible ? shotBtn.width + Theme.sp(10) : 0); text: AiService.prompt
                 color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(20); font.weight: Font.Medium; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                 textFormat: Text.PlainText; renderType: Text.NativeRendering }
             MouseArea { anchors.fill: parent; enabled: c.pairAmt > 0.5; cursorShape: Qt.IBeamCursor; onPressed: m => { field.focusEntry(); m.accepted = false; } }
+            ScreenButton { id: shotBtn; visible: c.merged && !c.typing && !AiService.busy; anchors.right: parent.right; y: Theme.sp(2) }
         }
         // the thread: the hairline under the question, plucked by typing, braided while thinking
         Item { id: threadRow; width: parent.width; height: c.threadOn ? c.threadH : 0; visible: c.threadOn; clip: false

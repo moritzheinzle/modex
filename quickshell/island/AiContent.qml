@@ -16,10 +16,11 @@ Item {
     implicitWidth: Theme.sp(560 * Settings.islandScale)
     implicitHeight: Math.min(Theme.sp(720), col.implicitHeight + 2 * padY)
     readonly property bool typing: field.text !== ""
-    readonly property bool hasPair: AiService.prompt !== ""
+    readonly property bool asking: !answerOnly && (AiInput.recording || AiInput.attach !== null || AiInput.notice !== "")
+    readonly property bool hasPair: !asking && AiService.prompt !== ""
     property bool typingNow: false
-    readonly property real rimAmtWant: AiService.busy ? 1 : (typingNow ? 0.8 : (hasPair ? 0.42 : 0.55))
-    readonly property real rimSpeedWant: AiService.busy ? 1.6 : (typingNow ? 0.5 : 0)
+    readonly property real rimAmtWant: AiService.busy ? 1 : (AiInput.recording ? 0.5 + 0.5 * AiInput.level : (typingNow ? 0.8 : (hasPair ? 0.42 : 0.55)))
+    readonly property real rimSpeedWant: AiService.busy ? 1.6 : (typingNow || AiInput.recording ? 0.5 : 0)
     Timer { id: calm; interval: 1400; onTriggered: c.typingNow = false }
     property real appear: 0
     opacity: appear
@@ -34,16 +35,23 @@ Item {
         id: col
         x: c.padX; y: c.padY; width: parent.width - 2 * c.padX
         Item { width: parent.width; height: !c.answerOnly && !(c.hasPair && !c.typing) ? Theme.sp(32) : Math.max(Theme.sp(32), qtxt.implicitHeight)
-            Field { id: field; visible: !c.answerOnly; width: parent.width; plain: true; big: true; placeholder: "Ask or search"; caretHidden: c.hasPair && !c.typing
+            Field { id: field; visible: !c.answerOnly; width: parent.width - (shotBtn.visible ? shotBtn.width + Theme.sp(10) : 0); plain: true; big: true; caretHidden: AiInput.recording || (c.hasPair && !c.typing)
+                placeholder: AiInput.recording ? "Listening" : (AiInput.attach !== null ? (AiInput.attach.kind === "image" ? "Ask about the picture" : "Ask about the selection") : (c.hasPair ? "" : "Ask or search"))
+                input.readOnly: AiInput.recording
                 onTextChanged: if (text !== "") { c.typingNow = true; calm.restart(); th.pluck(field.caretX); }
-                onAccepted: t => { if (t.trim() !== "" && !AiService.busy) { AiService.ask(t); text = ""; } }
+                onAccepted: t => {
+                    if (AiInput.recording) AiInput.stopVoice();
+                    else if (AiService.busy) return;
+                    else if (AiInput.attach !== null) { const had = AiInput.attach.kind === "image" || t.trim() !== ""; AiInput.ask(t); if (had) text = ""; }
+                    else if (t.trim() !== "") { AiInput.notice = ""; AiService.ask(t); text = ""; } }
                 onTabbed: c.showActs = !c.showActs
                 grabTab: true }
-            Text { id: qtxt; visible: c.answerOnly || (c.hasPair && !c.typing); width: parent.width; text: AiService.prompt
+            ScreenButton { id: shotBtn; visible: !c.answerOnly && !c.typing && !c.asking && !AiService.busy; anchors.right: parent.right; y: Theme.sp(2) }
+            Text { id: qtxt; visible: c.answerOnly || (c.hasPair && !c.typing); width: parent.width - (shotBtn.visible ? shotBtn.width + Theme.sp(10) : 0); text: AiService.prompt
                 color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(20); font.weight: Font.Medium; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                 textFormat: Text.PlainText; renderType: Text.NativeRendering }
         }
-        Item { width: parent.width; height: Theme.sp(24); visible: c.hasPair || c.typing
+        Item { width: parent.width; height: Theme.sp(24); visible: !c.asking && (c.hasPair || c.typing)
             AiThread { id: th; y: (Theme.sp(24) - height) / 2; amp: Theme.sp(8); maxLen: c.answerOnly ? c.width - 2 * c.padX : Theme.sp(200)
                 readyLen: c.answerOnly ? c.width - 2 * c.padX : Theme.sp(48)
                 state: AiService.attention ? "confirm" : (AiService.busy ? "thinking" : (AiService.error !== "" ? "error" : "ready"))
@@ -51,7 +59,9 @@ Item {
             Text { x: Theme.sp(216); anchors.verticalCenter: parent.verticalCenter; visible: AiService.busy && AiService.status !== ""; width: parent.width - x
                 text: AiService.status; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(11); textFormat: Text.PlainText; elide: Text.ElideRight }
         }
-        Item { width: parent.width; height: body.implicitHeight + Theme.sp(12)
+        Item { width: parent.width; height: card.tall + Theme.sp(14); visible: c.asking
+            AskCard { id: card; y: Theme.sp(14); width: parent.width } }
+        Item { width: parent.width; height: body.implicitHeight + Theme.sp(12); visible: !c.asking
             AnswerBody { id: body; y: Theme.sp(12); width: parent.width; showActs: c.showActs; maxH: Theme.sp(520)
                 onNewChat: { AiService.newChat(); field.text = ""; field.focusEntry(); } } }
         NotifBadge { width: parent.width; visible: Notifs.toast !== null && !c.answerOnly }

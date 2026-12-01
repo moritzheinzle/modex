@@ -195,6 +195,14 @@ Flickable {
             textFormat: Text.PlainText; renderType: Text.NativeRendering
         }
 
+        // a rewritten or translated text is there to be taken along
+        Rectangle {
+            visible: AiService.copyable && AiService.response !== "" && !AiService.busy
+            width: cpTx.width + 28; height: 30; radius: 15; color: cpMa.containsMouse ? Pal.chipHover : Pal.accent
+            CText { id: cpTx; anchors.centerIn: parent; boxH: 20; text: a.copied ? "Copied" : "Copy"; bold: true; color: cpMa.containsMouse ? Pal.text : Pal.accentText }
+            MouseArea { id: cpMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Pocket.copyText(AiService.response); a.copied = true; copiedT.restart(); } }
+        }
+
         // Error + Retry
         Item {
             visible: AiService.error !== ""
@@ -252,7 +260,7 @@ Flickable {
         Row {
             spacing: 14; visible: AiService.busy || AiService.response !== "" || AiService.widgets.length > 0 || AiService.error !== ""
             Item { visible: AiService.busy; width: 44; height: 22; CText { text: "Stop"; color: Pal.bad; px: 12; boxH: 22 } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AiService.cancel() } }
-            Item { visible: !AiService.busy && AiService.response !== ""; width: 52; height: 22; CText { text: a.copied ? "Copied" : "Copy"; color: a.copied ? Pal.accent : Pal.muted; px: 12; boxH: 22 } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Pocket.copyText(AiService.response); a.copied = true; copiedT.restart(); } } }
+            Item { visible: !AiService.busy && AiService.response !== "" && !AiService.copyable; width: 52; height: 22; CText { text: a.copied ? "Copied" : "Copy"; color: a.copied ? Pal.accent : Pal.muted; px: 12; boxH: 22 } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Pocket.copyText(AiService.response); a.copied = true; copiedT.restart(); } } }
             Item { visible: !AiService.busy && AiService.lastPrompt !== ""; width: 44; height: 22; CText { text: "Retry"; color: Pal.muted; px: 12; boxH: 22 } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AiService.retry() } }
             Item { visible: !AiService.busy; width: 70; height: 22; CText { text: "New chat"; color: Pal.muted; px: 12; boxH: 22 } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: a.newChat() } }
         }

@@ -38,7 +38,18 @@ Singleton {
     function fieldOf(n) { for (const f of fields) if (f.name === n) return f; return null; }
     readonly property bool kbdHeld: { for (const f of fields) if (f.kbdSlot >= 0) return true; return false; }
 
-    function dismiss() { for (const f of fields) f.dismiss(); }
+    function dismiss() { AiInput.closed(); for (const f of fields) f.dismiss(); }
+    // input that is not typed (voice, selection, screen region) uses the assistant panel; leaving it discards the input
+    property bool switching: false
+    Connections { target: AiInput
+        function onShow() {
+            const f = root.focusField(); if (!f || root.fields.some(o => o.userKind === "ai")) return;
+            root.switching = true;
+            for (const o of root.fields) if (o !== f) o.dismiss();
+            f.openUser("ai", "", false);
+            root.switching = false;
+        }
+        function onGone() { root.switching = true; for (const f of root.fields) f.dismiss(); root.switching = false; } }
     function toggleUser(kind, prompt, submit) {
         const f = focusField(); if (!f) return "no output";
         if (f.userKind === kind && prompt === "") { f.dismiss(); return kind + "=closed"; }

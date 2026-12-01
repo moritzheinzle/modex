@@ -42,6 +42,13 @@ Item {
         function toggleSpotlight(): string { return Cur.toggleUser("ai", ""); }
         function toggleAssistant(prompt: string): string { return Cur.toggleUser("ai", prompt, prompt !== ""); }
         function openAssistant(prompt: string): string { return Cur.toggleUser("ai", prompt, prompt !== ""); }
+        // voice: one press records, the next sends; selection and screen region open the assistant with chips
+        function toggleVoice(): string { return "voice=" + AiInput.toggleVoice(); }
+        function askSelection(): string { return "selection=" + AiInput.takeSelection(); }
+        function askScreen(): string { return "screen=" + AiInput.pickScreen(); }
+        function testInput(): string { return root.test ? AiInput.describe() : "test mode off"; }
+        function testChip(id: string): string { if (!root.test) return "test mode off"; AiInput.chip(id); return AiInput.describe(); }
+        function testAsk(question: string): string { if (!root.test) return "test mode off"; AiInput.ask(question); return AiInput.describe(); }
         function toggleFocus(): string { return "focus: not in Current"; }
         function dismiss(): string { Cur.dismiss(); return "dismissed"; }
         function showCustom(title: string, subtitle: string, icon: string, ms: int): string { Bus.notice(title, subtitle); return "shown"; }

@@ -344,7 +344,8 @@ Item {
     Timer { id: kbdT; interval: 260; onTriggered: if (f.userKind === "ai") f.kbdSlot = 1 }
     function grab(idx) { kbdSlot = idx; }
     function release() { kbdSlot = -1; }
-    onUserKindChanged: kbdSlot = -1
+    property string lastKind: ""
+    onUserKindChanged: { kbdSlot = -1; if (lastKind === "ai" && userKind !== "ai" && !Cur.switching) AiInput.closed(); lastKind = userKind; }
     // sizes of the edge panels (length along the edge, depth)
     function sizeOf(purpose, e) {
         const along = e === 0 || e === 2 ? ow : oh;

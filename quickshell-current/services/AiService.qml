@@ -31,6 +31,8 @@ Singleton {
     property bool pendingSubmit: false
     property string pendingPrompt: ""    // text the field starts with
     property bool nextFresh: false    // the next question starts a new chat (--new)
+    property bool copyable: false     // the answer is a rewritten or translated text: show a Copy button
+    property string inputFile: ""     // a recording or shot handed to the running turn
     property real nowSec: Date.now() / 1000
     readonly property bool attention: confirmCmd !== ""
     readonly property bool test: Quickshell.env("MODEX_TEST") === "1"
@@ -177,6 +179,7 @@ Singleton {
         case "widget": addWidget(e.kind, e.data); break;
         case "confirm": confirmTool = e.kind === "tool"; confirmCmd = String(e.command || "").slice(0, 4000); confirmReason = str(e.reason, 300); confirmId = typeof e.id === "string" ? str(e.id, 64).replace(/[^A-Za-z0-9_.-]/g, "") : ""; break;
         case "status": status = str(e.text, 120); break;
+        case "transcript": { const t = str(e.text, 2000); if (t !== "") { prompt = t; lastPrompt = t; status = ""; } break; }
         case "delta": if (typeof e.text === "string") { pendingDelta += str(e.text, 2000); if (!deltaTimer.running) deltaTimer.start(); } break;
         case "response": pendingDelta = ""; response = str(e.text, 8000); status = ""; Bus.answerReady(); break;
         case "error": error = str(e.text, 600); break;
@@ -193,9 +196,9 @@ Singleton {
     }
     function restore(i) {
         const h = history[i]; if (!h || busy) return;
-        prompt = h.prompt; response = h.response; widgets = h.widgets; tools = h.tools; model = h.model; error = h.error; confirmCmd = "";
+        prompt = h.prompt; lastPrompt = ""; copyable = false; response = h.response; widgets = h.widgets; tools = h.tools; model = h.model; error = h.error; confirmCmd = "";
     }
-    function newChat() { cancel(); prompt = ""; response = ""; error = ""; status = ""; pendingDelta = ""; model = ""; tools = []; widgets = []; confirmCmd = ""; confirmReason = ""; confirmId = ""; runOutput = ""; nextFresh = true; }
+    function newChat() { cancel(); copyable = false; lastPrompt = ""; prompt = ""; response = ""; error = ""; status = ""; pendingDelta = ""; model = ""; tools = []; widgets = []; confirmCmd = ""; confirmReason = ""; confirmId = ""; runOutput = ""; nextFresh = true; }
     // how the assistant is started: the venv python when it exists (fast), else uv
     property bool hasVenv: false
     Process { running: !root.test; command: ["test", "-x", Cfg.aiDir + "/.venv/bin/python"]; onExited: code => root.hasVenv = code === 0 }
@@ -209,20 +212,60 @@ Singleton {
     }
     Process { id: reaper }
     Component.onDestruction: killTree()
+    // clears the last answer and shows `label` as the question
+    function begin(label, again, noHistory) {
+        if (!noHistory) pushHistory();
+        const fresh = nextFresh; nextFresh = false;
+        prompt = label.slice(0, 2000); lastPrompt = again ? prompt : ""; response = ""; error = ""; tools = []; confirmCmd = ""; confirmId = ""; runOutput = ""; model = ""; widgets = []; status = ""; pendingDelta = ""; copyable = false;
+        busy = true;
+        return fresh ? ["--new"] : [];
+    }
     function ask(text, noHistory) {
         const t = text.trim();
         if (t === "" || busy) return;
-        if (!noHistory) pushHistory();
-        const fresh = nextFresh; nextFresh = false;
-        prompt = t.slice(0, 2000); lastPrompt = prompt; response = ""; error = ""; tools = []; confirmCmd = ""; confirmId = ""; runOutput = ""; model = ""; widgets = []; status = ""; pendingDelta = "";
-        busy = true;
+        const flags = begin(t, true, noHistory);
         if (test) { fake.start(t); return; }
         const arg = t.charAt(0) === "-" ? " " + t : t;
-        proc.command = wrap(base().concat(fresh ? ["--new"] : [], [arg]));
+        proc.command = wrap(base().concat(flags, [arg]));
         proc.running = true;
     }
+    // a finished recording (see AiInput): the question appears with the transcript event
+    function askVoice(path) {
+        if (busy) { AiInput.drop(path); return; }
+        const flags = begin("Voice message", false);
+        if (test) { fakeVoice.restart(); return; }
+        inputFile = path;
+        proc.command = wrap(base().concat(flags, ["--voice", path]));
+        proc.running = true;
+    }
+    readonly property var selectionLabels: ({ explain: "Explain the selected text", translate: "Translate the selected text", rewrite: "Rewrite the selected text", summarize: "Summarize the selected text" })
+    // the selected text goes over stdin, never on the command line
+    function askSelection(text, action, question) {
+        if (busy) return;
+        const q = question.trim();
+        const flags = begin(action === "ask" ? q : (selectionLabels[action] || action), false);
+        copyable = action === "rewrite" || action === "translate";
+        if (test) { fake.start(action === "ask" ? q : action); return; }
+        const arg = q.charAt(0) === "-" ? " " + q : q;
+        cont.payload = text;
+        cont.command = wrap(base().concat(flags, ["--selection", action], action === "ask" ? [arg] : []));
+        cont.stdinEnabled = true;
+        cont.running = true;
+    }
+    function askImage(path, question) {
+        if (busy) { AiInput.drop(path); return; }
+        const q = question.trim();
+        const flags = begin(q, false);
+        if (test) { fake.start(q); return; }
+        inputFile = path;
+        const arg = q.charAt(0) === "-" ? " " + q : q;
+        proc.command = wrap(base().concat(flags, ["--image", path, arg]));
+        proc.running = true;
+    }
+    Timer { id: fakeVoice; interval: 500; onTriggered: { root.testEvent({ type: "transcript", text: "What is the weather like today?" }); fake.start("weather"); } }
     function retry() { if (lastPrompt !== "" && !busy) ask(lastPrompt, true); }
-    function cancel() { killTree(); if (proc.running) proc.running = false; if (cont.running) cont.running = false; fake.stop(); flushDelta(); busy = false; status = ""; }
+    function cancel() { killTree(); if (proc.running) proc.running = false; if (cont.running) cont.running = false; fake.stop(); fakeVoice.stop(); flushDelta(); busy = false; status = "";
+        if (inputFile !== "") { AiInput.drop(inputFile); inputFile = ""; } }
     function refreshQuota() { if (test) { minuteLeft = 9; dayLeft = 190; return; } warm(); if (!busy && !qproc.running) qproc.running = true; }
     // the AI field opened: load the local model (the backend does nothing when it is off), at most once a minute
     property real warmedAt: 0
@@ -287,6 +330,7 @@ Singleton {
             if (q.indexOf("evil") >= 0) root.testEvent({ type: "widget", kind: "weather", data: { location: "<b>x</b>".repeat(100), tempC: "hot", icon: "lava", forecast: "no" } });
             if (q.indexOf("unknown") >= 0) root.testEvent({ type: "widget", kind: "hologram", data: { a: 1 } });
             if (q.indexOf("confirm") >= 0) root.testEvent({ type: "confirm", command: "rm -rf ~/test", reason: "test" });
+            else if (q === "rewrite") root.testEvent({ type: "response", text: "The mitochondria are the powerhouse of the cell. They turn nutrients into energy the cell can use, and they have their own DNA." });
             else root.testEvent({ type: "response", text: any ? "Here you go." : "This is a canned test answer to: " + root.prompt });
             root.busy = false;
         } }
@@ -312,6 +356,7 @@ Singleton {
         flushDelta();
         if (busy && code !== 0 && response === "" && error === "") error = "The assistant stopped unexpectedly (exit " + code + ").";
         busy = false; status = ""; pgid = 0;
+        if (inputFile !== "") { AiInput.drop(inputFile); inputFile = ""; }
     }
     Process {
         id: warmProc
