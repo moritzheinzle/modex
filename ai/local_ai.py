@@ -185,8 +185,10 @@ def warm(s: Settings, timeout: float = WARM_TIMEOUT) -> bool:
 def chat(s: Settings, messages: list[dict[str, Any]], tools: list[dict[str, Any]], first: float, total: float) -> Iterator[dict[str, Any]]:
     """Stream the chunks of one answer. Raises LocalError, also when a deadline passes."""
     start = time.monotonic()
-    body = {"model": s.model, "messages": messages, "tools": tools, "stream": True, "think": False, "keep_alive": KEEP_ALIVE,
+    body = {"model": s.model, "messages": messages, "stream": True, "think": False, "keep_alive": KEEP_ALIVE,
             "options": {"temperature": 0, "num_ctx": NUM_CTX, "num_predict": NUM_PREDICT}}
+    if tools:
+        body["tools"] = tools
     with _request(s, "POST", "/api/chat", body, start + min(first, total)) as (resp, rearm):
         started = False
         while True:
@@ -203,6 +205,53 @@ def chat(s: Settings, messages: list[dict[str, Any]], tools: list[dict[str, Any]
             yield chunk
             if chunk.get("done"):
                 return
+
+
+# ---------------------------------------------------------------- without tools: speech to text, work on a given text
+
+def transcribe(s: Settings, audio_b64: str, system: str, timeout: float = TOTAL_TIMEOUT) -> str:
+    """The words of a short recording. Raises LocalError when the server cannot or did not finish."""
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": "", "images": [audio_b64]}]  # Ollama takes audio here
+    text = ""
+    for chunk in chat(s, messages, [], timeout, timeout):
+        msg = chunk.get("message") if isinstance(chunk.get("message"), dict) else {}
+        text += msg.get("content") if isinstance(msg.get("content"), str) else ""
+        if len(text) > MAX_ANSWER_CHARS or (chunk.get("done") and chunk.get("done_reason") == "length"):
+            raise LocalError("too long")
+    return text.strip()
+
+
+def answer(s: Settings, system: str, prompt: str, on_delta: Callable[[str], None], begin: Callable[[], None],
+           patient: bool = False) -> str | None:
+    """One plain answer, with no tools at all. None: nothing was shown, so someone else may answer."""
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
+    text, committed = "", False
+    try:
+        for chunk in chat(s, messages, [], PATIENT_TIMEOUT if patient else FIRST_TIMEOUT,
+                          PATIENT_TIMEOUT if patient else TOTAL_TIMEOUT):
+            msg = chunk.get("message") if isinstance(chunk.get("message"), dict) else {}
+            piece = msg.get("content") if isinstance(msg.get("content"), str) else ""
+            piece = piece[: MAX_ANSWER_CHARS - len(text)]
+            text += piece
+            if committed:
+                if piece:
+                    on_delta(piece)
+            elif len(text.strip()) >= COMMIT_CHARS:
+                committed = True
+                begin()
+                on_delta(text.lstrip())
+            if chunk.get("done") and chunk.get("done_reason") == "length":
+                if not committed and not patient:
+                    return None
+                text += " …"
+    except LocalError:
+        return text.strip() + " …" if committed else None
+    text = text.strip()
+    if not text:
+        return None
+    if not committed:
+        begin()
+    return text
 
 
 # ---------------------------------------------------------------- the turn

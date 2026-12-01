@@ -14,6 +14,10 @@ uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --warm
 uv run ... modex_ai.py --memory | --routines | --index --status      # JSON listings, no quota
 uv run ... modex_ai.py --index                                       # update the search index
 uv run ... modex_ai.py --cron-run <routine id>                       # one unattended run (systemd timer)
+uv run ... modex_ai.py [--new] --voice <path>                        # a recording in the runtime folder
+printf %s "$text" | uv run ... modex_ai.py [--new] --selection explain|translate|rewrite|summarize
+printf %s "$text" | uv run ... modex_ai.py [--new] --selection ask <question>
+uv run ... modex_ai.py [--new] --image <path> [question]             # a picked screen region
 echo '{"approved":true}'                           | uv run ... modex_ai.py --continue <confirm id of kind "tool">
 echo '{"exit_code":0,"stdout":"...","stderr":""}' | uv run ... modex_ai.py --continue <confirm id>
 echo '{"declined":true}'                          | uv run ... modex_ai.py --continue <confirm id>
@@ -48,6 +52,7 @@ Every line on `stdout` is a single JSON object with a `"type"` field. Existing U
 
 | `type` | Fields | Description |
 |---|---|---|
+| `transcript` | `text: string` | `--voice` only: what was said. Show it as the question; the events of a normal turn follow. |
 | `route` | `model: string`, `tier: "Fast" \| "Balanced" \| "Local"`, `lang: "de" \| "en"` | Emitted once, before any output. `model` is `"local-fastpath"`, the local model name (tier `"Local"`, no `quota` events), `"gemini-3.5-flash-lite"`, or `"gemini-4-hydrogen"`. `lang` is the detected language of the question (answers use it). |
 | `status` | `text: string` | Short progress line while a slow tool runs ("Looking up weather"), in the user's language. Replace the previous status; not part of the answer. |
 | `delta` | `text: string` | A chunk of streamed model text (only for model turns, only if the SDK streams). Append to a live bubble. See "Streaming". |
@@ -57,6 +62,35 @@ Every line on `stdout` is a single JSON object with a `"type"` field. Existing U
 | `response` | `text: string` | Final natural-language answer, always the COMPLETE text. When deltas were shown, replace the streamed bubble with it. |
 | `error` | `text: string` | Friendly error message (secrets and API keys are always redacted). |
 | `quota` | `minuteLeft: int`, `dayLeft: int`, `resetSec: int` | Updated rate-limit counters after every Gemini API call (or `--quota`). |
+
+## Voice, selected text, screen region
+
+**Files** (`--voice`, `--image`) are accepted only from `$XDG_RUNTIME_DIR/modex/`, as a regular file of this user (no
+links) of a known type (`.wav .ogg .opus .mp3 .m4a` up to 10 MB; `.png .jpg .jpeg .webp` up to 30 MB). The backend
+deletes the file right after reading it, so every later outcome (error, quota, no key, SIGTERM) leaves nothing.
+Anything else is refused and left alone.
+
+- `--voice`: the recording becomes text first: by the local model if it is loaded and the WAV is at most 28 s
+  (`ai.local.voice: false` turns that off), otherwise by one counted `gemini-3.5-flash-lite` call without tools. Then
+  `transcript`, and the text runs like a typed question (fast path, local model, Gemini). It counts as the user's own
+  words; content it pulls in taints as usual. No speech: an `error`.
+- `--selection`: the text comes on stdin (never argv), clipped to 8000 characters, is marked as untrusted between random
+  markers and taints the turn. The four fixed tasks get no tools; up to 2000 characters they go to the local model when
+  it is loaded (without tools). `ask` is an online turn with tools under the taint rule. Addresses in the text do not
+  count as named by the user. These turns start a new conversation and are not written to the daily notes.
+- `--image`: scaled to at most 1600x1600 JPEG (Pillow), online only, with tools under the taint rule. No question: "What
+  is in this picture?".
+
+### The shell's helper (`ai/capture.py`, NDJSON on stdout, standard library only)
+
+| Command | Events and rules |
+|---|---|
+| `record` | `recording{maxSec}`, `level{v: 0..1, sec}` about 20/s, then `recorded{path, seconds, reason: stop|silence|limit|ended}` or `error`. `stop\n` on stdin finishes; 1.8 s of silence after speech and 60 s also do. Closing stdin or SIGTERM cancels. Audio stays in memory until finished; the WAV is written 0600. |
+| `region` | opens `niri msg action screenshot --path <runtime file>`; `picking`, then `image{path}` (saved file, or a new clipboard image after Ctrl+C), `cancelled` after 60 s, or `error`. Same cancel rules. niri reports no Esc. |
+| `selection` | `selection{text, clipped}` from `wl-paste --primary`, or `error` |
+| `discard <path>` | deletes an unused `voice-*`/`shot-*` file |
+
+Leftovers older than 10 minutes are removed at the next `record` or `region`.
 
 ## Listings
 

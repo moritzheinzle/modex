@@ -192,6 +192,24 @@ def get_extended_context(
 
 # ---------------------------------------------------------------- vision capture
 
+def encode_jpeg(raw: bytes, max_width: int = 1280, quality: int = 78,
+                max_height: int | None = None) -> tuple[bytes, tuple[int, int], tuple[int, int]]:
+    """(JPEG bytes, original size, sent size): a picture scaled down to keep the token cost low."""
+    from PIL import Image
+
+    with Image.open(io.BytesIO(raw)) as im:
+        orig_w, orig_h = im.size
+        if orig_w * orig_h > 64_000_000:
+            raise ValueError("picture too large")
+        rgb = im.convert("RGB")
+        scale = min(1.0, max_width / orig_w, (max_height / orig_h) if max_height else 1.0)
+        if scale < 1.0:
+            rgb = rgb.resize((max(1, round(orig_w * scale)), max(1, round(orig_h * scale))), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        rgb.save(buf, format="JPEG", quality=quality, optimize=True)
+        return buf.getvalue(), (orig_w, orig_h), rgb.size
+
+
 def capture_screenshot(target: str = "screen", max_width: int = 1280, quality: int = 78) -> dict[str, Any]:
     """Capture focused screen or focused window using niri's native screenshot action.
 
@@ -227,20 +245,10 @@ def capture_screenshot(target: str = "screen", max_width: int = 1280, quality: i
             return {"ok": False, "error": i18n.err("shot_missing")}
 
         try:
-            from PIL import Image
+            data, (orig_w, orig_h), (scaled_w, scaled_h) = encode_jpeg(out_path.read_bytes(), max_width, quality)
         except ImportError:
             return {"ok": False, "error": i18n.err("pillow", Path(__file__).resolve().parent)}
-
-        with Image.open(out_path) as im:
-            orig_w, orig_h = im.size
-            rgb = im.convert("RGB")
-            if orig_w > max_width:
-                new_h = max(1, int(round(orig_h * (max_width / orig_w))))
-                rgb = rgb.resize((max_width, new_h), Image.Resampling.LANCZOS)
-            scaled_w, scaled_h = rgb.size
-            buf = io.BytesIO()
-            rgb.save(buf, format="JPEG", quality=quality, optimize=True)
-            b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        b64 = base64.b64encode(data).decode("ascii")
 
         geom = get_focused_output_geometry()
         return {
