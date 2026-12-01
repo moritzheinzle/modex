@@ -19,7 +19,7 @@ Singleton {
     readonly property bool test: Quickshell.env("MODEX_TEST") === "1"
 
     readonly property int schema: 1
-    readonly property var panelFiles: ({ workspaces: "Workspaces.qml", sound: "Sound.qml", time: "Time.qml", apps: "Apps.qml", media: "Media.qml", clipboard: "Clipboard.qml", system: "System.qml", notes: "Notes.qml", themes: "ThemeQuick.qml", note: "Note.qml", ai: "Ai.qml", settings: "Settings.qml", drop: "Drop.qml" })
+    readonly property var panelFiles: ({ workspaces: "Workspaces.qml", sound: "Sound.qml", time: "Time.qml", apps: "Apps.qml", media: "Media.qml", clipboard: "Clipboard.qml", system: "System.qml", notes: "Notes.qml", themes: "ThemeQuick.qml", note: "Note.qml", ai: "Ai.qml", settings: "Settings.qml", drop: "Drop.qml", suggest: "Suggest.qml" })
     function panelFile(kind) { return panelFiles[kind] || "Empty.qml"; }
     readonly property var purposes: ["workspaces", "sound", "time", "apps", "none"]
     readonly property var purposeNames: ({ workspaces: "Workspaces", sound: "Sound and network", time: "Time and calendar", apps: "Apps and pocket", none: "Nothing" })
@@ -87,6 +87,8 @@ Singleton {
     readonly property var edges: cur.edges
     readonly property var gaugeAll: ["volume", "brightness", "battery", "timer", "ai"]
     readonly property var gauges: Array.isArray(raw.gauges) ? raw.gauges.filter(x => gaugeAll.indexOf(x) >= 0) : gaugeAll
+    readonly property var suggestAll: ["link", "screenshot", "battery", "calendar", "download"]
+    readonly property var suggest: Array.isArray(raw.suggest) ? raw.suggest.filter(x => suggestAll.indexOf(x) >= 0) : suggestAll
     readonly property bool splitOn: bool(raw.splitOn, true)
     readonly property var splitAll: ["music", "timer", "focus", "ai", "charging", "files"]
     readonly property var splitKinds: Array.isArray(raw.splitKinds) ? raw.splitKinds.filter(x => splitAll.indexOf(x) >= 0) : splitAll
@@ -115,7 +117,7 @@ Singleton {
         onExited: root.wallFound = hits.length === 1 ? hits[0] : "" }
 
     // undo covers both the "current" object and the shared look keys
-    readonly property var lookKeys: ["material", "shape", "density", "accent", "scale", "splitOn", "splitKinds", "gauges"]   // top level, shared with the islands
+    readonly property var lookKeys: ["material", "shape", "density", "accent", "scale", "splitOn", "splitKinds", "gauges", "suggest"]   // top level, shared with the islands
     function snap() { history = history.concat([JSON.stringify(raw)]).slice(-30); }
     function put(key, value) {
         const r = Object.assign({}, raw);

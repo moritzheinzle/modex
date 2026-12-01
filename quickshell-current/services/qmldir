@@ -12,3 +12,4 @@ singleton AiService ../shared/AiService.qml
 singleton Clip Clip.qml
 singleton SysStats SysStats.qml
 singleton AiInput ../shared/AiInput.qml
+singleton Suggest ../shared/Suggest.qml

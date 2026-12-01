@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Local suggestions for the shell: a copied link, a new screenshot, a low battery, an event soon, a finished download.
+
+Rules only: nothing is sent anywhere and no model is asked. `watch` prints one JSON line per new offer; each offer carries
+its actions as argv lists (or an "ask"/"panel" request the shell runs only when tapped). Everything read here is untrusted:
+it is checked, clipped and never put into a shell string. Offers are remembered (as hashes) so none repeats.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
+
+KINDS = ("link", "screenshot", "battery", "calendar", "download")
+SECRET_KEYS = re.compile(r"token|key|secret|pass|pwd|sig|auth|code|session|jwt|otp|credential|ticket|invite|reset", re.I)
+UNFINISHED = (".part", ".crdownload", ".tmp", ".download", ".partial", ".aria2")
+RUNNABLE = (".desktop", ".sh", ".bash", ".fish", ".py", ".pl", ".rb", ".exe", ".msi", ".bat", ".appimage", ".jar", ".run", ".bin")
+SOON = 10 * 60
+
+
+def home() -> Path:
+    return Path(os.environ.get("HOME") or "/")
+
+
+def env_dir(name: str, default: Path) -> Path:
+    return Path(os.environ.get(name) or default)
+
+
+def state_dir() -> Path:
+    return env_dir("MODEX_STATE_DIR", home() / ".local/state/modex")
+
+
+def read_json(path: Path):
+    try:
+        if path.stat().st_size > 1_000_000:
+            return None
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def clip(text, limit: int) -> str:
+    s = " ".join("".join(c if c.isprintable() else " " for c in str(text)).split())
+    return s if len(s) <= limit else s[: limit - 1] + "…"
+
+
+def enabled() -> tuple:
+    cfg = read_json(env_dir("MODEX_CONFIG_DIR", home() / ".config/modex") / "shell.json")
+    chosen = cfg.get("suggest") if isinstance(cfg, dict) else None
+    return tuple(k for k in KINDS if k in chosen) if isinstance(chosen, list) else KINDS
+
+
+def offer(kind: str, key: str, title: str, detail: str, actions: list) -> dict:
+    ident = kind + ":" + hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()[:16]
+    return {"type": "suggest", "kind": kind, "id": ident, "title": clip(title, 60), "detail": clip(detail, 120), "actions": actions}
+
+
+# ---------------------------------------------------------------- rules (pure where possible)
+
+def safe_link(text: str):
+    """The link if the clipboard is exactly one web address that carries nothing secret, else None."""
+    s = (text or "").strip()
+    if not s or len(s) > 1000 or any(c.isspace() or not c.isprintable() for c in s):
+        return None
+    try:
+        u = urlsplit(s)
+        host = u.hostname or ""
+        u.port  # raises on a bad port
+    except ValueError:
+        return None
+    if u.scheme not in ("http", "https") or "." not in host or "@" in u.netloc:
+        return None
+    if any(SECRET_KEYS.search(k) for k, _ in parse_qsl(u.query, keep_blank_values=True)) or "=" in u.fragment:
+        return None
+    for piece in u.path.split("/") + [v for _, v in parse_qsl(u.query)]:
+        # long random-looking pieces are reset, share and sign-in links
+        if len(piece) >= 24 and re.search(r"\d", piece) and re.search(r"[a-z]", piece) and re.search(r"[A-Z]", piece):
+            return None
+        if re.fullmatch(r"[0-9a-fA-F]{32,}", piece) or piece.startswith("eyJ"):
+            return None
+    return s
+
+
+def link_offer(text: str):
+    url = safe_link(text)
+    if url is None:
+        return None
+    return offer("link", url, "Link copied", url, [
+        {"label": "Open", "argv": ["xdg-open", url]},
+        {"label": "Summarise", "ask": "Summarise this page: " + url}])
+
+
+def screenshot_offer(path: Path):
+    p = str(path)
+    return offer("screenshot", p, "Screenshot saved", path.name, [
+        {"label": "Open", "argv": ["xdg-open", p]},
+        {"label": "Copy", "argv": ["sh", "-c", 'wl-copy --type image/png < "$1"', "sh", p]},
+        {"label": "Folder", "argv": ["xdg-open", str(path.parent)]}])
+
+
+def download_offer(path: Path):
+    actions = [] if path.suffix.lower() in RUNNABLE or os.access(path, os.X_OK) else [{"label": "Open", "argv": ["xdg-open", str(path)]}]
+    actions.append({"label": "Folder", "argv": ["xdg-open", str(path.parent)]})
+    return offer("download", str(path) + str(path.stat().st_size), "Download finished", path.name, actions)
+
+
+def battery_offer(level: int, status: str, day: str, which=shutil.which):
+    if status != "Discharging" or level > 15:
+        return None
+    actions = []
+    if which("powerprofilesctl"):
+        actions.append({"label": "Power saver", "argv": ["powerprofilesctl", "set", "power-saver"]})
+    if which("brightnessctl"):
+        actions.append({"label": "Dim screen", "argv": ["brightnessctl", "-q", "set", "30%"]})
+    # one offer per day and step (15 % and 5 %)
+    return offer("battery", f"{day}:{5 if level <= 5 else 15}", "Battery low", f"{level} % left", actions)
+
+
+def calendar_offers(data, now: datetime) -> list:
+    events = data.get("events") if isinstance(data, dict) else None
+    out = []
+    for ev in events if isinstance(events, list) else []:
+        if not isinstance(ev, dict) or not all(isinstance(ev.get(k), str) for k in ("title", "date", "start_time")):
+            continue
+        try:
+            start = datetime.strptime(ev["date"] + " " + ev["start_time"], "%Y-%m-%d %H:%M")
+        except ValueError:
+            continue
+        left = (start - now).total_seconds()
+        if not 0 <= left <= SOON:
+            continue
+        where = ev.get("location") if isinstance(ev.get("location"), str) else ""
+        actions = [{"label": "Calendar", "panel": "calendar"}]
+        link = safe_link(where) if where else None
+        if where.startswith("https://") and not any(c.isspace() for c in where) and len(where) <= 500:
+            link = where          # a meeting link from the user's own calendar, opened only when tapped
+        if link:
+            actions.insert(0, {"label": "Join", "argv": ["xdg-open", link]})
+        detail = ev["start_time"] + (("  " + where) if where and not link else "")
+        out.append(offer("calendar", ev["date"] + ev["start_time"] + ev["title"],
+                         f"{clip(ev['title'], 40)} in {max(1, round(left / 60))} min", detail, actions))
+    return out
+
+
+# ---------------------------------------------------------------- watching
+
+def clipboard_text() -> str:
+    def run(args):
+        return subprocess.run(args, capture_output=True, timeout=2, check=False).stdout[:4096]
+    try:
+        types = run(["wl-paste", "--list-types"]).decode("utf-8", "replace")
+        if "x-kde-passwordManagerHint" in types or "text/plain" not in types:
+            return ""
+        return run(["wl-paste", "--no-newline", "--type", "text/plain"]).decode("utf-8", "replace")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+class Watcher:
+    def __init__(self, started: float, clipboard=clipboard_text):
+        self.started = started
+        self.clipboard = clipboard
+        self.last_clip = None          # what was there at start is never offered
+        self.sizes = {}
+        self.seen_path = state_dir() / "suggest-seen.json"
+        old = read_json(self.seen_path)
+        self.seen = [x for x in old if isinstance(x, str)][-300:] if isinstance(old, list) else []
+
+    def remember(self, ident: str) -> None:
+        self.seen = (self.seen + [ident])[-300:]
+        try:
+            self.seen_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.seen_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.seen), encoding="utf-8")
+            os.replace(tmp, self.seen_path)
+        except OSError:
+            pass
+
+    def new_files(self, folder: Path):
+        """Files that appeared after the start and whose size stood still for one round."""
+        try:
+            entries = list(os.scandir(folder))
+        except OSError:
+            return
+        names = {e.name for e in entries}
+        for e in entries:
+            if e.name.startswith(".") or e.name.lower().endswith(UNFINISHED) or any(e.name + s in names for s in UNFINISHED):
+                continue
+            try:
+                if not e.is_file(follow_symlinks=False):
+                    continue
+                st = e.stat()
+            except OSError:
+                continue
+            if max(st.st_mtime, st.st_ctime) < self.started or st.st_size == 0:
+                continue
+            before = self.sizes.get(e.path)
+            self.sizes[e.path] = st.st_size
+            if before == st.st_size:
+                yield Path(e.path)
+
+    def poll(self, kinds, now: float = None) -> list:
+        now = time.time() if now is None else now
+        found = []
+        if "link" in kinds:
+            text = self.clipboard()
+            if self.last_clip is not None and text != self.last_clip:
+                found.append(link_offer(text))
+            self.last_clip = text
+        else:
+            self.last_clip = None
+        if "screenshot" in kinds:
+            shots = env_dir("MODEX_SCREENSHOTS", home() / "Pictures/Screenshots")
+            found += [screenshot_offer(p) for p in self.new_files(shots) if p.suffix.lower() == ".png"]
+        if "download" in kinds:
+            for p in self.new_files(env_dir("MODEX_DOWNLOADS", home() / "Downloads")):
+                try:
+                    found.append(download_offer(p))
+                except OSError:
+                    pass
+        if "battery" in kinds:
+            for bat in sorted(env_dir("MODEX_POWER_SUPPLY", Path("/sys/class/power_supply")).glob("BAT*"))[:1]:
+                try:
+                    level = int((bat / "capacity").read_text().strip())
+                    status = (bat / "status").read_text().strip()
+                except (OSError, ValueError):
+                    continue
+                found.append(battery_offer(level, status, time.strftime("%Y-%m-%d", time.localtime(now))))
+        if "calendar" in kinds:
+            found += calendar_offers(read_json(state_dir() / "ai-calendar.json"), datetime.fromtimestamp(now))
+        out = []
+        for o in found:
+            if o and o["id"] not in self.seen:
+                self.remember(o["id"])
+                out.append(o)
+        return out
+
+
+def main(argv) -> int:
+    if argv != ["watch"]:
+        print("usage: modex-suggest watch", file=sys.stderr)
+        return 2
+    watcher = Watcher(time.time())
+    parent = os.getppid()
+    while os.getppid() == parent:
+        for o in watcher.poll(enabled()):
+            print(json.dumps(o), flush=True)
+        time.sleep(2)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (KeyboardInterrupt, BrokenPipeError):
+        sys.exit(0)

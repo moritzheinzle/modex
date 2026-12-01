@@ -3,6 +3,7 @@ Answer Answer.qml
 Apps Apps.qml
 Clipboard Clipboard.qml
 Drop Drop.qml
+Suggest Suggest.qml
 Empty Empty.qml
 Media Media.qml
 Note Note.qml

@@ -127,6 +127,7 @@ Singleton {
         }
         if (splitScreen === s && userState === "" && Settings.splitOn) return "split";
         if (mediaOpen && mediaScreen === s && Media.has) return "media";
+        if (ev && Suggest.show) return "suggest";
         return hasActivity ? "activity" : "idle";
     }
     // identifies the surface a keyboard grab belongs to
@@ -295,7 +296,7 @@ Singleton {
     function reset() {
         AiInput.closed(); splitClose();
         userState = ""; answerShow = false; dropHold = false; dragScreen = ""; mediaOpen = false;
-        osdItem = null; Notifs.clearToasts();
+        osdItem = null; Notifs.clearToasts(); Suggest.dismiss();
     }
     function openLauncher(s) { Ui.closePanels(); answerShow = false; dropHold = false; spotView = Settings.spotlightMerge && AiService.busy ? "answer" : "search"; userState = "launcher"; userScreen = s; }
     function openAi(s, text, submit) {

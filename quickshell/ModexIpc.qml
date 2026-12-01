@@ -95,6 +95,7 @@ Item {
             if (open) { Island.splitPinned = true; Island.splitScreen = root.scr(); } else Island.splitClose();
             return "split=" + (open ? Island.activities.length : "closed");
         }
+        function testSuggest(json: string): string { if (!root.test) return "test mode off"; return Suggest.take(json) ? "offer=" + Suggest.offer.kind : "rejected"; }
         function toggleSettings(): string { return "settings=" + root.toggleOn("settings"); }
         function toggleLauncher(): string {
             const s = root.scr();

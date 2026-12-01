@@ -195,7 +195,7 @@ Item {
     }
     // open a slot: the surface is sized first, the strips step aside, and only then does the bump rise
     function openSlot(sl, kind, edge, centre, len, depth, depthMax) {
-        if (edge === 0 || kind === "ai") splitClose();
+        if (edge === 0 && kind !== "suggest" || kind === "ai") splitClose();
         const clampedLen = Math.min(len, Math.max(80, length(edge) - 80));
         sl.animate = Cfg.motion;
         sl.kind = kind; sl.edge = edge;
@@ -399,6 +399,12 @@ Item {
     Timer { id: splitOutT; interval: 250; onTriggered: if (!f.splitPinned) f.splitOpen = false }
     onAiOpenChanged: if (aiOpen) answerWaiting = false
     Connections { target: AiService; function onBusyChanged() { if (!AiService.busy && !f.aiOpen && AiService.prompt !== "") f.answerWaiting = true; } }
+    // ---- a quiet offer (shared/Suggest.qml): a small drop under the top edge of the focused output
+    readonly property bool offerShow: Suggest.show && isFocus
+    onOfferShowChanged: {
+        if (offerShow) { dropT.stop(); dropHold = false; openSlot(sDrop, "suggest", 0, ow / 2, Math.min(ow - 80, Math.round(560 * Cfg.scale)), Math.round(72 * Cfg.scale)); }
+        else if (sDrop.kind === "suggest" && sDrop.want) closeSlot(sDrop);
+    }
     // test only: freeze a slot in a given pose (o = openness, det = detached) for pictures
     function pose(e, kind, centre, o, det, len, dep) {
         const sl = kind === "note" ? slotNote : slotEdge;

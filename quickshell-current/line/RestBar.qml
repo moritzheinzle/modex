@@ -29,7 +29,7 @@ PanelWindow {
     // a group steps aside while a drop hangs over it
     function covered(item) {
         if (field.splitOpen) return true;
-        const sl = [field.sEdge, field.sUser, field.sNote];
+        const sl = [field.sEdge, field.sUser, field.sNote, field.sDrop];
         return sl.some(s => s.edge === 0 && (s.want || s.pendingOpen || s.dep > 12)
             && item.x + item.width > s.centre - s.len / 2 - field.meniscus && item.x < s.centre + s.len / 2 + field.meniscus);
     }

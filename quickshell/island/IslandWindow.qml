@@ -90,7 +90,7 @@ PanelWindow {
 
     // ---- centre content size
     readonly property var slotFor: ({ idle: sIdle, activity: sIdle, osd: sOsd, notification: sNotif, media: sMedia, ai: sAi, answer: sAnswer,
-                                      launcher: sLauncher, drop: sDrop, confirm: sConfirm, timer: sTimer, settings: sSettings })
+                                      launcher: sLauncher, drop: sDrop, confirm: sConfirm, timer: sTimer, settings: sSettings, suggest: sSuggest })
     readonly property var curItem: { const s = slotFor[st]; return s && s.item ? s.item : null; }
     readonly property real cWant: st === "split" ? splitLay.cw : curItem ? curItem.implicitWidth : Theme.sp(Settings.islandWidth)
     readonly property real cHWant: Math.min(maxIslandH, curItem ? curItem.implicitHeight : rowH) + (conn && (st === "idle" || st === "activity") ? Theme.sp(8) : 0)
@@ -210,6 +210,7 @@ PanelWindow {
         Slot { id: sLauncher; st: win.st; sw: isC.surf.width; names: ["launcher"]; sourceComponent: Component { SpotlightContent { scrName: win.name; maxH: win.maxIslandH } } }
         Slot { id: sDrop; st: win.st; sw: isC.surf.width; names: ["drop"]; sourceComponent: Component { DropContent { scrName: win.name } } }
         Slot { id: sConfirm; st: win.st; sw: isC.surf.width; names: ["confirm"]; sourceComponent: Component { ConfirmContent {} } }
+        Slot { id: sSuggest; st: win.st; sw: isC.surf.width; names: ["suggest"]; sourceComponent: Component { SuggestContent {} } }
         Slot { id: sTimer; st: win.st; sw: isC.surf.width; names: ["timer"]; sourceComponent: Component { TimerContent {} } }
         Slot { id: sSettings; st: win.st; sw: isC.surf.width; names: ["settings"]; sourceComponent: Component { SettingsContent { maxH: win.maxIslandH } } }
 

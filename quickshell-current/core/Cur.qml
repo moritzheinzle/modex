@@ -38,7 +38,7 @@ Singleton {
     function fieldOf(n) { for (const f of fields) if (f.name === n) return f; return null; }
     readonly property bool kbdHeld: { for (const f of fields) if (f.kbdSlot >= 0) return true; return false; }
 
-    function dismiss() { AiInput.closed(); for (const f of fields) f.dismiss(); }
+    function dismiss() { AiInput.closed(); Suggest.dismiss(); for (const f of fields) f.dismiss(); }
     // input that is not typed (voice, selection, screen region) uses the assistant panel; leaving it discards the input
     property bool switching: false
     Connections { target: AiInput
@@ -72,7 +72,7 @@ Singleton {
     }
     function describe() {
         const f = focusField(); if (!f) return "none||0";
-        const st = f.userKind !== "" ? f.userKind : f.splitOpen ? "split" : (AiService.attention ? "confirm" : f.sNoteWant ? "notification" : f.sEdge.want ? f.sEdge.kind : "idle");
+        const st = f.userKind !== "" ? f.userKind : f.splitOpen ? "split" : (AiService.attention ? "confirm" : f.sNoteWant ? "notification" : f.sEdge.want ? f.sEdge.kind : f.offerShow ? "suggest" : "idle");
         return st + "|" + f.name + "|" + (kbdHeld ? "1" : "0");
     }
 }

@@ -104,7 +104,7 @@ PanelWindow {
     }
 
     // warm-up: compile the panels this surface can host while the shell is idle, so the first open does not hitch
-    readonly property var kinds: idx === 0 ? ["workspaces", "sound", "time", "apps"] : idx === 1 ? ["ai", "settings"] : idx === 2 ? ["note"] : ["drop"]
+    readonly property var kinds: idx === 0 ? ["workspaces", "sound", "time", "apps"] : idx === 1 ? ["ai", "settings"] : idx === 2 ? ["note"] : ["drop", "suggest"]
     property var warm: []
     Timer { interval: 1500 + 400 * w.idx; running: true
         onTriggered: { const l = []; for (const k of w.kinds) l.push(Qt.createComponent(Qt.resolvedUrl("../panels/" + Cfg.panelFile(k)), Component.Asynchronous)); w.warm = l; } }

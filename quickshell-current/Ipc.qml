@@ -79,6 +79,7 @@ Item {
         function pose(edge: string, kind: string, frac: real, o: real, det: real, len: real, dep: real): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.pose(e, kind, f.length(e) * frac, o, det, len, dep); return "pose"; }
         function bead(edge: string, frac: real): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.bead(e, f.length(e) * frac); return "bead"; }
         function testBusy(on: bool): string { if (!root.test) return "test mode off"; AiService.busy = on; return "busy=" + on; }
+        function testSuggest(json: string): string { if (!root.test) return "test mode off"; return Suggest.take(json) ? "offer=" + Suggest.offer.kind : "rejected"; }
         function testQuiet(): string { if (!root.test) return "test mode off"; Notifs.dnd = true; Notifs.clearQueue(); return "quiet"; }
         function clearNotes(): string { if (!root.test) return "test mode off"; Notifs.clearQueue(); return "cleared"; }
         function swaps(): string { return root.test ? JSON.stringify(Cur.swapMap) : "test mode off"; }
