@@ -10,7 +10,9 @@ Gemini also writes code here, and once asked to leave `ai/` alone during a shell
 |---|---|
 | `modex_ai.py` | CLI, quota, sessions, confirm/continue, tool schema and `tool_*` handlers, model loop |
 | `fastpath.py` | German/English commands answered locally without a model (pure parsing) |
-| `local_ai.py` | local model on Ollama (loopback only, stdlib HTTP): routing, short answers, safe tool subset |
+| `local_ai.py` | local model on Ollama (loopback only, stdlib HTTP): routing, short answers, safe tool subset, speech to text, tool-free answers |
+| `capture.py` | run by the shells: microphone (`pw-record`, silence detection), screen region (niri screenshot UI), primary selection |
+| `inputs.py` | the private runtime folder for recordings and shots: checked reading, deletion |
 | `desktop_ctrl.py` | apps, screenshots, pointer and keyboard control |
 | `widgets_tools.py` | weather, timers, system status, media, clipboard, web search, shell command classifier |
 | `tools_extra.py` | files, notes, to-dos, units, clocks, window matching |
@@ -50,6 +52,10 @@ Gemini also writes code here, and once asked to leave `ai/` alone during a shell
 - The vault is the user's: only append, and remove only unchanged lines Modex wrote.
 - Local model tools never read private or outside content.
 - Web, command and clipboard results are untrusted data to the model and to the UI.
+
+- Voice, selection and picture turns: see `PROTOCOL.md`. Nothing is recorded without a wave on screen, nothing from a
+  selection or picture is sent before a chip or Enter, and both of those taint the turn (pass only the user's own words as
+  `user_words` to `run_turn`).
 
 ## Adding a tool
 

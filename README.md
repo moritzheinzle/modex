@@ -9,6 +9,7 @@ Start with `qs -c modex` (niri does it through `spawn-at-startup`). Restart: `mo
 
 ## Keys (niri config.kdl)
 Mod+Space spotlight and assistant, Mod+D same field, brightness keys call `modex-ctl brightness up|down`, `modex-ctl hub|settings|calendar|media|dismiss`.
+Mod+Ctrl+Space asks by voice (press, speak, press again; Esc cancels), Mod+A asks about the selected text, the Screen button (or `modex-ctl ask-screen`) about a screen region.
 
 ## Settings
 Open with the gear or `modex-ctl settings`; stored in `~/.config/modex/shell.json` (written atomically, `version` key, unknown keys kept).

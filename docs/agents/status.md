@@ -8,7 +8,13 @@ liquid edge joins.
 Memory vault, file search, web grounding with sources, routines and the autonomy list with the taint rule are wired
 and tested (see [ai.md](ai.md), `ai/PROTOCOL.md`). Not tried live: routine timers on the real systemd, tool
 confirmations clicked in a real shell (focus for clicks and typing afterwards), grounding after a function call.
-No settings page yet. `--voice` is still only in the usage history, not implemented. The sections below are older.
+No settings page yet. The sections below are older.
+
+Voice input, ask-about-selection and ask-about-screen-region are built in `rework`, tested with fakes and in nested
+niri. Not tried: the real microphone (`pw-record --raw -` output and the silence thresholds), the keys on the live
+desktop, saving or cancelling in niri's screenshot UI by keyboard (only the clipboard path was exercised), German
+speech with the local model, and selection or picture questions against the online API. A pick cancelled with Esc ends
+only after 60 s (niri reports nothing); an image copied in that time is taken as the pick.
 
 ## `~/modex` (main), uncommitted, some of it already running
 

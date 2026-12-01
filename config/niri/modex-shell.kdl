@@ -2,6 +2,8 @@
 // Modex shell: startup and binds. Included from config.kdl as "modex/modex-shell.kdl".
 // Keys here must not collide with config.kdl.
 //   Mod+Space      assistant        Mod+D          launcher
+//   Mod+Ctrl+Space voice: press, speak, press again
+//   Mod+A          ask about the selected text (screen region: button in the assistant)
 //   Mod+Shift+C    calendar         Mod+S          settings
 //   Mod+Shift+T    cycle theme      Mod+Backspace  dismiss any overlay
 //   Mod+Shift+S    switch between the islands shell and Current (modex-ctl shell toggle)
@@ -16,6 +18,8 @@ spawn-at-startup "/home/mo/modex/scripts/modex-ctl" "start"
 
 binds {
     Mod+Space hotkey-overlay-title="Modex: Assistant" { spawn "/home/mo/modex/scripts/modex-ctl" "assistant"; }
+    Mod+Ctrl+Space repeat=false hotkey-overlay-title="Modex: Ask by voice" { spawn "/home/mo/modex/scripts/modex-ctl" "voice"; }
+    Mod+A repeat=false hotkey-overlay-title="Modex: Ask about selection" { spawn "/home/mo/modex/scripts/modex-ctl" "ask-selection"; }
     Mod+D hotkey-overlay-title="Modex: Launcher" { spawn "/home/mo/modex/scripts/modex-ctl" "launcher"; }
     Mod+Shift+C hotkey-overlay-title="Modex: Calendar" { spawn "/home/mo/modex/scripts/modex-ctl" "calendar"; }
     Mod+S hotkey-overlay-title="Modex: Settings" { spawn "/home/mo/modex/scripts/modex-ctl" "settings"; }

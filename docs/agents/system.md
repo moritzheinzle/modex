@@ -2,7 +2,8 @@
 
 ## Scripts
 
-- `scripts/modex-ctl` (bash): front end for shell IPC, plus `shell islands|current|toggle|which`, `start`,
+- `scripts/modex-ctl` (bash): front end for shell IPC (including `voice`, `ask-selection`, `ask-screen`; binds
+  Mod+Ctrl+Space and Mod+A), plus `shell islands|current|toggle|which`, `start`,
   `restart`, `brightness`, `doctor` (read-only), `fix-ydotool` (asks for root).
 - `scripts/modex-theme` (Python): `list|current|apply <id>|refresh [--out DIR] [--dry-run]`. Validates a theme
   and writes `theme.json`, `niri.kdl` (checked with `niri validate` first), `alacritty.toml`, `rofi.rasi`,

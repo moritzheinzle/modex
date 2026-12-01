@@ -28,6 +28,13 @@ Window namespaces: `modex-line`, `modex-panel`, `modex-status`, `modex-reserve`,
 IPC is in `Ipc.qml`: the islands' function names, answering "not in Current" where there is no equivalent,
 plus `setMode` (clean|liquid), `setStatusStyle` (notches|bezel|hidden) and test calls (`MODEX_TEST=1`).
 
+## Voice, selection, screen region
+
+`services/AiInput.qml` is a copy of the islands file (keep them identical); `core/Cur.qml` opens and closes the `ai`
+panel for it and `ui/AskCard.qml` draws the wave, chips and thumbnail inside `panels/Ai.qml`. While recording the
+panel's depth follows the loudness. Size it from `AskCard.tall` only (see [islands.md](islands.md)). Test IPC as in the
+islands shell.
+
 ## Services are duplicated
 
 `quickshell/services` and `quickshell-current/services` are separate files that have drifted apart (including

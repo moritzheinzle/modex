@@ -31,6 +31,9 @@ Usage: modex-ctl <command> [args]
   restart               restart the configured shell
   state                 island state as "state|output|kbd"
   assistant [prompt]
+  voice                 ask by voice: first press records, the next one sends (Esc or dismiss cancels)
+  ask-selection         ask about the selected text (nothing is sent before a chip or Enter)
+  ask-screen            pick a screen region and ask about it
   custom <title> [subtitle] [icon] [durationMs]
 USAGE
     exit 2
@@ -217,6 +220,9 @@ case "$CMD" in
         done
         command -v brightnessctl >/dev/null 2>&1 && ok "brightnessctl (fallback only)" || ok "brightnessctl not needed (logind is used)"
         if [ -x "$HOME/modex/ai/.venv/bin/python" ]; then ok "assistant: ~/modex/ai/.venv/bin/python"; elif command -v uv >/dev/null 2>&1; then ok "assistant: uv (slower start)"; else warn "assistant: neither ~/modex/ai/.venv nor uv found"; fi
+        command -v pw-record >/dev/null 2>&1 && ok "pw-record (voice input)" || warn "pw-record missing: voice input (pipewire)"
+        command -v wl-paste >/dev/null 2>&1 && ok "wl-paste (ask about a selection or a screen region)" || warn "wl-paste missing: ask-selection and ask-screen (wl-clipboard)"
+        [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR:-}" ] && ok "runtime folder for recordings and shots" || warn "XDG_RUNTIME_DIR unset: voice input and ask-screen do not work"
         command -v wtype >/dev/null 2>&1 && ok "wtype (Wayland keyboard)" || warn "wtype missing: AI keyboard typing/paste"
         if command -v ydotool >/dev/null 2>&1; then
             ysock=$(ydotool_socket || true)
@@ -361,6 +367,9 @@ PY
         ;;
     spotlight) ipc_call toggleSpotlight ;;
     focus)     ipc_call toggleFocus ;;
+    voice)         ipc_call toggleVoice ;;
+    ask-selection) ipc_call askSelection ;;
+    ask-screen)    ipc_call askScreen ;;
     assistant) ipc_call toggleAssistant "${1:-}" ;;
     custom)
         [ $# -ge 1 ] || die "custom needs <title> [subtitle] [icon] [durationMs]"
