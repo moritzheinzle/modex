@@ -165,6 +165,20 @@ Flickable {
                         }
                     }
 
+                    // Web sources (clickable -> AiService.openUrl)
+                    CText { visible: wi.k === "sources"; text: "Sources"; px: 11; color: Pal.muted; maxW: wc.width }
+                    Repeater {
+                        model: wi.k === "sources" ? (wi.d.items || []) : []
+                        Item {
+                            id: so; required property var modelData
+                            width: wc.width; height: 26
+                            Rectangle { anchors.fill: parent; radius: 6; color: Pal.chipHover; opacity: sm.containsMouse ? 1 : 0 }
+                            CText { x: 4; y: 3; boxH: 20; text: so.modelData.title || so.modelData.host || ""; maxW: Math.max(40, wc.width * 0.55); px: 13 }
+                            CText { x: wc.width - width - 4; y: 3; boxH: 20; text: so.modelData.host || ""; px: 11; color: Pal.muted; maxW: Math.max(40, wc.width * 0.4) }
+                            MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: AiService.openUrl(so.modelData.url) }
+                        }
+                    }
+
                     // Card / List footer
                     CText { visible: (wi.k === "card" || wi.k === "list") && (wi.d.footer || "") !== ""; text: wi.d.footer || ""; px: 11; color: Pal.muted; maxW: wc.width }
                 }
@@ -204,7 +218,7 @@ Flickable {
             Rectangle { anchors.fill: parent; radius: 12; color: Pal.chip; border.width: 1; border.color: Pal.warn }
             Column {
                 id: cb; x: 12; y: 10; width: Math.max(40, parent.width - 24); spacing: 6
-                CText { text: "Run this command?"; color: Pal.warn; bold: true }
+                CText { text: AiService.confirmTool ? "Allow this action?" : "Run this command?"; color: Pal.warn; bold: true }
                 Text { visible: AiService.confirmReason !== ""; width: cb.width; text: AiService.confirmReason; color: Pal.muted; font.family: "Inter"; font.pixelSize: 12; wrapMode: Text.Wrap; textFormat: Text.PlainText; renderType: Text.NativeRendering }
                 Rectangle {
                     width: cb.width; height: ct.implicitHeight + 12; radius: 6; color: Qt.rgba(0, 0, 0, 0.25)
@@ -215,7 +229,7 @@ Flickable {
                     Item {
                         width: 74; height: 30; opacity: cc.armed ? 1 : 0.45
                         Rectangle { anchors.fill: parent; radius: 15; color: cc.armed ? Pal.accent : Pal.chipHover }
-                        CText { anchors.centerIn: parent; width: 74; hAlign: Text.AlignHCenter; maxW: 74; boxH: 30; text: cc.armed ? "Run" : "Wait"; color: cc.armed ? Pal.accentText : Pal.text; bold: true }
+                        CText { anchors.centerIn: parent; width: 74; hAlign: Text.AlignHCenter; maxW: 74; boxH: 30; text: cc.armed ? (AiService.confirmTool ? "Allow" : "Run") : "Wait"; color: cc.armed ? Pal.accentText : Pal.text; bold: true }
                         MouseArea { anchors.fill: parent; cursorShape: cc.armed ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (cc.armed) AiService.runConfirmed() }
                     }
                     Item {

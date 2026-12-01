@@ -11,7 +11,7 @@ Column {
     spacing: Theme.sp(24)
     Repeater { model: s.model
         Loader { required property var modelData; width: s.width
-            sourceComponent: ({ weather: weather, timer: timer, math: math, system: system, card: card, list: listW, files: filesW })[modelData.kind] || card
+            sourceComponent: ({ weather: weather, timer: timer, math: math, system: system, card: card, list: listW, files: filesW, sources: sourcesW })[modelData.kind] || card
             onLoaded: if (item) item.wd = modelData.data
         } }
     Component { id: weather; WeatherWidget { } }
@@ -21,4 +21,5 @@ Column {
     Component { id: card; CardWidget { } }
     Component { id: listW; ListWidget { } }
     Component { id: filesW; FilesWidget { } }
+    Component { id: sourcesW; SourcesWidget { } }
 }

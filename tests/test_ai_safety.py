@@ -361,7 +361,7 @@ class RoutingAndTools(unittest.TestCase):
             c = C()
             with mock.patch.object(ai.desktop_ctrl, "type_text", side_effect=AssertionError("not offered")):
                 _, ev = events(ai.run_turn, c, q, ai.MODEL_FAST, "what is two plus two", {})
-            names = {t["name"] for t in c.calls[0]["tools"]}
+            names = {t.get("name") for t in c.calls[0]["tools"]}
             self.assertNotIn("type_text", names)
             self.assertIn("Unknown tool", c.calls[1]["input"][0]["result"][0]["text"])
 

@@ -175,7 +175,7 @@ def unit_names(job_id: str) -> tuple[str, str]:
 def render_units(job: dict[str, Any]) -> tuple[str, str]:
     """Render (service_content, timer_content) for a cron job."""
     jid = job["id"]
-    name = _CTRL_RE.sub(" ", str(job["name"])).strip()
+    name = _CTRL_RE.sub(" ", str(job["name"])).strip().replace("%", "%%").rstrip("\\")
     sched = str(job["schedule"])
     svc_name, _ = unit_names(jid)
     exec_start = f"{_systemd_quote(sys.executable)} {_systemd_quote(str(MODEX_AI_PATH))} --cron-run {jid}"
@@ -185,7 +185,8 @@ def render_units(job: dict[str, Any]) -> tuple[str, str]:
         "",
         "[Service]",
         "Type=oneshot",
-        f"ExecStart={exec_start}",
+        f"ExecStart={exec_start.replace('%', '%%').replace('$', '$$')}",
+        "TimeoutStartSec=300",
         "",
     ])
     timer = "\n".join([
@@ -285,6 +286,35 @@ def mark_ran(job_id: str, state_dir: Path | str | None = None) -> None:
                 j["last_run"] = int(time.time())
                 state_io.write_json(path, {"jobs": jobs})
                 return
+
+
+SUGGESTIONS = [
+    {"name": "Morning briefing", "schedule": "*-*-* 08:00:00",
+     "prompt": "Give me a short morning briefing: today's weather, my calendar for today and my open to-dos."},
+    {"name": "Evening summary", "schedule": "*-*-* 18:00:00",
+     "prompt": "Give me a short evening summary: tomorrow's calendar, tomorrow's weather and the to-dos still open."},
+]
+
+
+def _runs_path(state_dir: Path) -> Path:
+    return Path(state_dir) / "ai-routine-runs.json"
+
+
+def runs_today(state_dir: Path) -> int:
+    d = state_io.read_json(_runs_path(state_dir), {})
+    if not isinstance(d, dict) or d.get("day") != time.strftime("%Y-%m-%d"):
+        return 0
+    return d["count"] if isinstance(d.get("count"), int) else 0
+
+
+def claim_run(state_dir: Path, cap: int) -> bool:
+    """Count one unattended run for today, or refuse when the cap is reached."""
+    with state_io.locked(_runs_path(state_dir)):
+        n = runs_today(state_dir)
+        if n >= cap:
+            return False
+        state_io.write_json(_runs_path(state_dir), {"day": time.strftime("%Y-%m-%d"), "count": n + 1})
+        return True
 
 
 def cron_job(

@@ -17,6 +17,7 @@ Singleton {
     property var tools: []            // {icon,label}
     property string confirmCmd: ""
     property string confirmReason: ""
+    property bool confirmTool: false      // the confirmation is an action the backend performs itself
     property string confirmId: ""        // set when the backend wants the command result back (--continue <id>)
     property string status: ""           // short progress line while busy (status events)
     property string lastPrompt: ""
@@ -56,6 +57,14 @@ Singleton {
         opener.running = true;
     }
     Process { id: opener }
+    // web pages the answer rests on: plain https without a user name, opened in the browser only when clicked
+    function okUrl(u) { return typeof u === "string" && u.length <= 600 && /^https:\/\/[^\s\u0000-\u001f\u007f\/?#@\\]+([\/?#][^\s\u0000-\u001f\u007f]*)?$/.test(u); }
+    function openUrl(u) {
+        if (!okUrl(u) || test) return;
+        browser.command = ["xdg-open", u];
+        browser.running = true;
+    }
+    Process { id: browser }
     function timerOf(t) {
         if (!t || typeof t !== "object") return null;
         const ends = num(t.endsAt, 0, 4102444800, 0);
@@ -92,6 +101,11 @@ Singleton {
             const items = raw.slice(0, 30).filter(x => x && typeof x === "object" && okPath(x.path)).map(x => ({
                 name: str(x.name, 120) || baseName(x.path), path: x.path, dir: str(x.dir, 240), kind: str(x.kind, 16) }));
             return { kind: kind, data: { query: str(d.query, 80), count: num(d.count, 0, 10000, items.length), truncated: d.truncated === true, items: items } };
+        }
+        case "sources": {
+            const items = (Array.isArray(d.items) ? d.items : []).slice(0, 8).filter(x => x && typeof x === "object" && okUrl(x.url)).map(x => ({
+                title: str(x.title, 120), url: x.url, host: str(x.url.split(/[\/?#]/)[2], 80) }));
+            return items.length > 0 ? { kind: kind, data: { items: items } } : null;
         }
         case "math": {
             const num_ = d.numeric === null || d.numeric === undefined ? "" : str(String(d.numeric), 60);
@@ -161,7 +175,7 @@ Singleton {
         case "route": model = str(e.model, 60); break;
         case "tool": tools = tools.concat([{ icon: str(e.icon, 4), label: str(e.label, 60) }]).slice(-12); break;
         case "widget": addWidget(e.kind, e.data); break;
-        case "confirm": confirmCmd = String(e.command || "").slice(0, 4000); confirmReason = str(e.reason, 300); confirmId = typeof e.id === "string" ? str(e.id, 64).replace(/[^A-Za-z0-9_.-]/g, "") : ""; break;
+        case "confirm": confirmTool = e.kind === "tool"; confirmCmd = String(e.command || "").slice(0, 4000); confirmReason = str(e.reason, 300); confirmId = typeof e.id === "string" ? str(e.id, 64).replace(/[^A-Za-z0-9_.-]/g, "") : ""; break;
         case "status": status = str(e.text, 120); break;
         case "delta": if (typeof e.text === "string") { pendingDelta += str(e.text, 2000); if (!deltaTimer.running) deltaTimer.start(); } break;
         case "response": pendingDelta = ""; response = str(e.text, 8000); status = ""; Bus.answerReady(); break;
@@ -216,6 +230,12 @@ Singleton {
     function runConfirmed() {
         if (confirmCmd === "") return;
         if (test) { runOutput = "(test mode: not run)"; confirmCmd = ""; confirmId = ""; return; }
+        if (confirmTool) {
+            const id = confirmId;
+            confirmCmd = ""; confirmId = ""; runOutput = "";
+            if (id !== "") sendContinue(id, { approved: true });
+            return;
+        }
         runner.cmdId = confirmId; runner.flags = 0; runner.out = ""; runner.err = ""; runner.code = -1;
         runner.command = ["sh", "-c", confirmCmd];
         runOutput = "";
@@ -248,6 +268,7 @@ Singleton {
             timer: { id: "t-test-1", label: "Pasta", durationSec: 300, startedAt: now - 60, endsAt: now + 240, status: "running" },
             math: { operation: "definite_integral", input: "integrate x^2 from 0 to 1", result: "1/3", numeric: "0.3333333333", latex: "\\int_{0}^{1} x^{2}\\,dx = \\frac{1}{3}" },
             system: { load1: 0.84, cpuCount: 16, uptimeSec: 14230, ramUsedGb: 8.4, ramTotalGb: 32, ramPct: 26, diskUsedGb: 142.3, diskTotalGb: 930, diskPct: 15, batteryPct: 82, batteryStatus: "Discharging" },
+            sources: { items: [{ title: "kernel.org", url: "https://www.kernel.org/" }, { title: "Arch Linux news", url: "https://archlinux.org/news/" }] },
             card: { title: "USD to EUR", subtitle: "Approximate conversion", icon: "⇄", items: [{ label: "100 USD", value: "94.20 EUR" }, { label: "1 USD", value: "0.942 EUR" }], footer: "Updated today" }
         };
         return d[kind];
@@ -262,7 +283,7 @@ Singleton {
             const q = fake.q;
             root.testEvent({ type: "route", model: "local-fastpath", tier: "Fast" });
             let any = false;
-            for (const k of ["weather", "timer", "math", "system", "card"]) if (q.indexOf(k) >= 0) { root.testEvent({ type: "widget", kind: k, data: root.testSet(k) }); any = true; }
+            for (const k of ["weather", "timer", "math", "system", "card", "list", "sources"]) if (q.indexOf(k) >= 0) { root.testEvent({ type: "widget", kind: k, data: root.testSet(k) }); any = true; }
             if (q.indexOf("evil") >= 0) root.testEvent({ type: "widget", kind: "weather", data: { location: "<b>x</b>".repeat(100), tempC: "hot", icon: "lava", forecast: "no" } });
             if (q.indexOf("unknown") >= 0) root.testEvent({ type: "widget", kind: "hologram", data: { a: 1 } });
             if (q.indexOf("confirm") >= 0) root.testEvent({ type: "confirm", command: "rm -rf ~/test", reason: "test" });
