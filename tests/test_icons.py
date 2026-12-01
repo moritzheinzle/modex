@@ -29,13 +29,20 @@ def sources():
             yield p
 
 
+import importlib.util
+
+HAS_NUMPY = importlib.util.find_spec("numpy") is not None
+
+
 class IconSet(unittest.TestCase):
+    @unittest.skipUnless(HAS_NUMPY, "needs numpy (system python)")
     def test_generated_file_is_current(self):
         before = DATA
         subprocess.run([sys.executable, str(ICONS / "gen_icons.py")], check=True, capture_output=True)
         self.assertEqual(before, (ICONS / "IconData.js").read_text(encoding="utf8"), "run components/icons/gen_icons.py")
 
     @unittest.skipUnless(shutil.which("rsvg-convert"), "rsvg-convert missing")
+    @unittest.skipUnless(HAS_NUMPY, "needs numpy (system python)")
     def test_every_icon_is_centred(self):
         off = json.loads(re.search(r"var OFF = (\{.*\});", DATA).group(1))
         bad = []
