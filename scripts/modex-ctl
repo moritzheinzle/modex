@@ -244,6 +244,30 @@ v = d.get("version") if isinstance(d, dict) else None
 print("  ok    schema version %s" % v if v else "  WARN  no schema version yet (it is added on the next settings change)")
 PY
         fi
+        echo "Local model"
+        python3 - "$(cd "$HERE/.." && pwd)/ai" "$CFG/shell.json" <<'PY' || warn "local model check failed"
+import json, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+import local_ai
+try:
+    cfg = json.load(open(sys.argv[2]))
+except Exception:
+    cfg = {}
+st, why = local_ai.check_settings(cfg)
+if st is None:
+    print("  WARN  local model off: " + why)
+else:
+    try:
+        version = local_ai.get_json(st, "/api/version").get("version")
+        print("  ok    server %s:%d (Ollama %s)" % (st.host, st.port, version))
+        if local_ai.is_installed(st):
+            print("  ok    model %s (%s)" % (st.model, "loaded" if local_ai.is_loaded(st) else "not loaded, loads on demand"))
+        else:
+            print("  WARN  model %s missing. Fix: OLLAMA_HOST=%s:%d ollama pull %s" % (st.model, st.host, st.port, st.model))
+    except local_ai.LocalError:
+        print("  WARN  no server at %s:%d. Fix: systemctl --user start modex-ollama (unit: config/systemd/)" % (st.host, st.port))
+PY
         echo "Links"
         for l in "$HOME/.config/quickshell/modex" "$HOME/.config/niri/modex-shell.kdl" "$HOME/.local/bin/modex-ctl"; do
             if [ -L "$l" ] && [ -e "$l" ]; then ok "$l -> $(readlink "$l")"

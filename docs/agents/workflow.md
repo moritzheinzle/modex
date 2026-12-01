@@ -8,7 +8,7 @@ HOME=$H MODEX_STATE_DIR=$H/state MODEX_CONFIG_DIR=$H/config MODEX_NO_GSETTINGS=1
   ai/.venv/bin/python -m unittest discover -s tests
 ```
 
-Tests use a fake model client and spend no quota. Every test module must have `import _isolate` as its first
+Tests use a fake model client and spend no quota; the local model is off in them (`MODEX_AI_LOCAL=0`). Every test module must have `import _isolate` as its first
 import (scratch HOME and `MODEX_*`, no session sockets); `tests/test_isolation.py` enforces it. A new worktree
 has no `ai/.venv`; point to the one in `~/modex/ai/.venv`.
 

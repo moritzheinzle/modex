@@ -209,7 +209,10 @@ Singleton {
     }
     function retry() { if (lastPrompt !== "" && !busy) ask(lastPrompt, true); }
     function cancel() { killTree(); if (proc.running) proc.running = false; if (cont.running) cont.running = false; fake.stop(); flushDelta(); busy = false; status = ""; }
-    function refreshQuota() { if (test) { minuteLeft = 9; dayLeft = 190; return; } if (!busy && !qproc.running) qproc.running = true; }
+    function refreshQuota() { if (test) { minuteLeft = 9; dayLeft = 190; return; } warm(); if (!busy && !qproc.running) qproc.running = true; }
+    // the AI field opened: load the local model (the backend does nothing when it is off), at most once a minute
+    property real warmedAt: 0
+    function warm() { const now = Date.now(); if (test || warmProc.running || now - warmedAt < 60000) return; warmedAt = now; warmProc.running = true; }
     function runConfirmed() {
         if (confirmCmd === "") return;
         if (test) { runOutput = "(test mode: not run)"; confirmCmd = ""; confirmId = ""; return; }
@@ -288,6 +291,11 @@ Singleton {
         flushDelta();
         if (busy && code !== 0 && response === "" && error === "") error = "The assistant stopped unexpectedly (exit " + code + ").";
         busy = false; status = ""; pgid = 0;
+    }
+    Process {
+        id: warmProc
+        command: root.base().concat(["--warm"])
+        environment: root.env
     }
     Process {
         id: qproc

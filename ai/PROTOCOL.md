@@ -10,6 +10,7 @@ uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --new <prompt>
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --quota
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --timers
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --clear-session
+uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --warm
 echo '{"exit_code":0,"stdout":"...","stderr":""}' | uv run ... modex_ai.py --continue <confirm id>
 echo '{"declined":true}'                          | uv run ... modex_ai.py --continue <confirm id>
 ```
@@ -22,7 +23,12 @@ echo '{"declined":true}'                          | uv run ... modex_ai.py --con
 - stdout is always one JSON object per line, nothing else. Diagnostics never go to stdout.
 
 - `--new` (or prefixing the prompt with `/new`) ignores the 5-minute short-term conversation memory.
-- `/fast <prompt>` forces `gemini-3.5-flash-lite`; `/deep <prompt>` forces `gemini-4-hydrogen`.
+- `/fast <prompt>` forces `gemini-3.5-flash-lite`; `/deep <prompt>` forces `gemini-4-hydrogen`; both skip the local model.
+  `/local <prompt>` forces the local model (an `error` event if it is off or does not answer).
+- `--warm` loads the local model and prints nothing (exit 0 also when it is off or unreachable). The shells call it when
+  the AI field opens, at most once a minute. The server frees the memory 15 minutes after the last request.
+- `shell.json` `ai.local`: `{"enabled": true, "model": "gemma4:e4b", "url": "http://127.0.0.1:11435"}` (these are the
+  defaults). Only `http://` to a loopback address is accepted, and no `*cloud` model. `MODEX_AI_LOCAL=0` turns it off.
 - Environment: `MODEX_AI_STREAM=0` turns streaming off.
 - `shell.json` `ai.city` sets the weather city used when none is named (`ai.perMinute`/`ai.perDay` can only lower the 10/min, 200/day caps).
 - Environment overrides: `MODEX_CONFIG_DIR` (`~/.config/modex`), `MODEX_STATE_DIR` (`~/.local/state/modex`), `GEMINI_API_KEY` (or `~/.config/modex/ai.env`).
@@ -33,7 +39,7 @@ Every line on `stdout` is a single JSON object with a `"type"` field. Existing U
 
 | `type` | Fields | Description |
 |---|---|---|
-| `route` | `model: string`, `tier: "Fast" \| "Balanced"`, `lang: "de" \| "en"` | Emitted once at start. `model` is `"local-fastpath"`, `"gemini-3.5-flash-lite"`, or `"gemini-4-hydrogen"`. `lang` is the detected language of the question (answers use it). |
+| `route` | `model: string`, `tier: "Fast" \| "Balanced" \| "Local"`, `lang: "de" \| "en"` | Emitted once, before any output. `model` is `"local-fastpath"`, the local model name (tier `"Local"`, no `quota` events), `"gemini-3.5-flash-lite"`, or `"gemini-4-hydrogen"`. `lang` is the detected language of the question (answers use it). |
 | `status` | `text: string` | Short progress line while a slow tool runs ("Looking up weather"), in the user's language. Replace the previous status; not part of the answer. |
 | `delta` | `text: string` | A chunk of streamed model text (only for model turns, only if the SDK streams). Append to a live bubble. See "Streaming". |
 | `tool` | `icon: string`, `label: string` | Compact pill/badge for each executed tool action. |
@@ -79,6 +85,21 @@ is generated; otherwise (or with `MODEX_AI_STREAM=0`) only the final `response` 
 - A model step that ends in tool calls may stream a few words first ("Let me check"). A `tool`/`widget`/`status` event
   after deltas means those words were a preamble; keep appending or clear on the next `status`, but `response` wins.
 - Streaming costs the same as a normal call: one counted API call per model step, counted before it is sent.
+
+## Local model
+
+Order: local fast path, then the local model (`ai/local_ai.py`), then Gemini. The local model answers short simple
+messages itself, calls tools from a fixed harmless subset, or hands over with `ask_cloud(fast|deep)`.
+
+- Nothing is emitted until the turn is certainly local: a tool call, a finished short answer, or 60 characters of text
+  without a tool call (later tool calls are then ignored). Only then come `route` (tier `Local`), `delta`, `response`.
+- Skipped for `/fast`, `/deep`, and requests routed to the big model (long, reasoning, screen control).
+- With an API key the cloud takes over when the server is missing, the model is not loaded yet (a background `--warm`
+  is started), nothing arrives within 6 s or the answer takes over 20 s. Without a key it waits up to 60 s.
+- After a local tool call the turn never goes to the cloud (the action would repeat).
+- Escalations without a usable online AI answer with a `response` or `error` that says it is unavailable.
+- Both sides share `ai-history.json` (6 turns, clipped, 5 minutes). The cloud gets the turns it has not seen in front
+  of the prompt; the local model gets all of them. `--new` and `--clear-session` delete it.
 
 ## Language
 
@@ -242,6 +263,7 @@ World clocks and unit conversions use the existing `card` widget.
   - Escalated to `gemini-4-hydrogen`: requests to read or control the screen, pointer or keyboard (German and English), explicit deep reasoning (analyze, debug, prove, ...), prompts over 400 chars, or `/deep`
   - Tool schemas: the core set always (including compose, calendar and screenshot tools); screen/pointer/keyboard tools only for real screen reading or control requests
   - Both models share one 5 minute session (`previous_interaction_id` continues across them); `--new` clears it
+  - The local model comes before these (see "Local model") and is never counted
   - Tool loop: at most 10 follow-up calls (12 for screen control); the quota still refuses before each call
   - Every API call (also streaming, retries without a stale id, and `--continue`) is counted BEFORE it is sent: 10/min, 200/day; SDK retries and auto-continuation are off
 - **Visual & Pointer Control**:

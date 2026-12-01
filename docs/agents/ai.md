@@ -10,6 +10,7 @@ Gemini also writes code here, and once asked to leave `ai/` alone during a shell
 |---|---|
 | `modex_ai.py` | CLI, quota, sessions, confirm/continue, tool schema and `tool_*` handlers, model loop |
 | `fastpath.py` | German/English commands answered locally without a model (pure parsing) |
+| `local_ai.py` | local model on Ollama (loopback only, stdlib HTTP): routing, short answers, safe tool subset |
 | `desktop_ctrl.py` | apps, screenshots, pointer and keyboard control |
 | `widgets_tools.py` | weather, timers, system status, media, clipboard, web search, shell command classifier |
 | `tools_extra.py` | files, notes, to-dos, units, clocks, window matching |
@@ -21,7 +22,11 @@ Gemini also writes code here, and once asked to leave `ai/` alone during a shell
 
 ## Rules that must hold
 
-- Only `gemini-3.5-flash-lite` and `gemini-4-hydrogen` may be called; no fallback model.
+- Only `gemini-3.5-flash-lite` and `gemini-4-hydrogen` may be called online; no fallback model. The only other model
+  is the local one (default `gemma4:e4b`, user service `config/systemd/modex-ollama.service`, port 11435).
+- Order: fast path, local model, Gemini. A missing, cold or slow local server must never make a turn worse.
+  `LOCAL_TOOLS` stays harmless: no shell, pointer or keyboard, window closing, files, clipboard, web or messaging.
+  Local calls are never counted. Tests have it off (`_isolate.py`) and use fakes (`tests/test_ai_local.py`).
 - Every API call is counted before it is sent (10/min, 200/day; settings can only lower it). State is under flock.
 - stdout carries JSON lines only; secrets are redacted by `emit`. The key is in `~/.config/modex/ai.env` or
   `GEMINI_API_KEY`: never print, log or commit it.
@@ -46,5 +51,5 @@ tests with a fake client (`tests/test_ai_tools.py`). A new widget or event type 
 
 Theme, bar style and preset ids are copied into `modex_ai.py`; tests compare some of these lists.
 
-State in `~/.local/state/modex/`: `ai-quota.json`, `ai-session.json` (5 min), `ai-pending/` (10 min, single
+State in `~/.local/state/modex/`: `ai-quota.json`, `ai-session.json` (5 min), `ai-history.json` (5 min, shared by local and cloud), `ai-pending/` (10 min, single
 use), `ai-timers.json`, `ai-todos.json`, `ai-notes.json`, `ai-calendar.json`, caches.

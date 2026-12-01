@@ -264,7 +264,8 @@ Singleton {
         if (kind !== "" && hub.indexOf("widget") < 0) c.hub = hub.concat(["widget"]);
         cfg = c; saveTimer.restart();
     }
-    function setAi(key, value) { set("ai", Object.assign({}, ai, { [key]: value })); }
+    // other ai keys in the file (city, sendContext, local) are kept
+    function setAi(key, value) { const old = cfg.ai && typeof cfg.ai === "object" ? cfg.ai : {}; set("ai", Object.assign({}, old, ai, { [key]: value })); }
 
     function setTheme(id) {
         if (!/^[a-z0-9-]{1,32}$/.test(id)) return;

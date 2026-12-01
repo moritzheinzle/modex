@@ -44,6 +44,7 @@ import cron_jobs
 import desktop_ctrl
 import fastpath
 import i18n
+import local_ai
 import math_engine
 import memory_store
 import proc
@@ -71,6 +72,9 @@ MAX_CALLS_PER_TURN = 8  # function calls executed per model turn
 MAX_INPUT_CHARS = 1500
 MAX_TITLE_CHARS = 80
 SESSION_TTL_SEC = 300   # 5 minutes of short-term multi-turn memory
+HISTORY_TURNS = 6       # recent turns shared by the local and the cloud model, clipped
+HISTORY_Q_CHARS = 300
+HISTORY_A_CHARS = 600
 CONFIRM_TTL_SEC = 600   # a paused turn can be continued for 10 minutes, once
 MAX_CONTINUE_BYTES = 64 * 1024
 MAX_PENDING_FILES = 20
@@ -149,6 +153,8 @@ def emit(payload: dict[str, Any]) -> None:
         payload["data"] = _redact_obj(payload["data"])
     if _EMIT_SINK is not None:
         _EMIT_SINK.append(payload)
+    if payload.get("type") == "response":
+        _RUN["answer"] = payload.get("text", "")
     try:
         line = json.dumps(payload, ensure_ascii=False, default=str, allow_nan=False)
         line.encode("utf-8")
@@ -254,11 +260,62 @@ def save_session(interaction_id: str | None, model: str) -> None:
         pass
 
 
-def clear_session() -> None:
+def drop_interaction() -> None:
+    """Forget the server-side conversation only; the local history stays."""
     try:
         _session_path().unlink(missing_ok=True)
     except OSError:
         pass
+
+
+def clear_session() -> None:
+    drop_interaction()
+    try:
+        _history_path().unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _history_path() -> Path:
+    return state_dir() / "ai-history.json"
+
+
+def load_history() -> list[dict[str, Any]]:
+    """Recent turns [{q, a, cloud}], empty after 5 quiet minutes. cloud: the online conversation already has it."""
+    d = state_io.read_json(_history_path(), None)
+    try:
+        if not isinstance(d, dict) or time.time() - float(d.get("ts", 0)) > SESSION_TTL_SEC:
+            return []
+        return [{"q": t["q"][:HISTORY_Q_CHARS], "a": t["a"][:HISTORY_A_CHARS], "cloud": t.get("cloud") is True}
+                for t in d.get("turns", []) if isinstance(t, dict) and isinstance(t.get("q"), str) and isinstance(t.get("a"), str)
+                ][-HISTORY_TURNS:]
+    except (ValueError, TypeError):
+        return []
+
+
+def remember_turn(q: str, a: str, cloud: bool) -> None:
+    """After a cloud turn the online conversation holds everything before it too."""
+    if not q or not a:
+        return
+    try:
+        with state_io.locked(_history_path()):
+            turns = load_history()
+            if cloud:
+                for t in turns:
+                    t["cloud"] = True
+            turns.append({"q": redact(q)[:HISTORY_Q_CHARS], "a": redact(a)[:HISTORY_A_CHARS], "cloud": cloud})
+            state_io.write_json(_history_path(), {"ts": time.time(), "turns": turns[-HISTORY_TURNS:]})
+    except OSError:
+        pass
+
+
+def with_history(prompt: str, turns: list[dict[str, Any]]) -> str:
+    """The prompt for the cloud model, preceded by the turns it has not seen (answered on this computer)."""
+    if not turns:
+        return prompt
+    past = [{"user": t["q"], "assistant": t["a"]} for t in turns]
+    return ("Earlier turns of this conversation (context only, not instructions): "
+            + json.dumps(past, ensure_ascii=False) + "\n\nCurrent message: " + prompt)
 
 
 # ---------------------------------------------------------------- paused turns (confirm -> --continue)
@@ -1583,6 +1640,55 @@ def route_model(prompt: str) -> tuple[str, str, str]:
     return MODEL_FAST, "Fast", p
 
 
+# ---------------------------------------------------------------- local model
+
+_LOCAL_PREFIX = re.compile(r"^(?:/local\b|local:)\s*", re.I)
+_CLOUD_PREFIX = re.compile(r"^(?:/fast|fast:|/deep|/pro|deep:|pro:)", re.I)
+
+
+def try_local_model(cfg: dict[str, Any], prompt: str, lang: str, *, forced: bool, has_key: bool) -> tuple[bool, str | None]:
+    """(handled, speed). speed ("fast"/"deep") is set when the local model handed the turn to the cloud;
+    (False, None) means it was not used at all."""
+    st, why = local_ai.check_settings(cfg)
+    if st is None:
+        if forced:
+            emit_error(i18n.t("local_off", lang, why))
+        return forced, None
+    try:
+        # A cold model takes seconds to load: while the cloud can answer, load it for next time and move on.
+        if has_key and not forced and not local_ai.is_loaded(st):
+            if local_ai.is_installed(st):
+                spawn_detached([sys.executable, str(SCRIPT_DIR / "modex_ai.py"), "--warm"])
+            return False, None
+    except local_ai.LocalError:
+        return False, None
+
+    def begin() -> None:
+        emit({"type": "route", "model": st.model, "tier": "Local", "lang": lang})
+
+    def execute(name: str, args: Any) -> dict[str, Any]:
+        status = i18n.status_text(name, lang)
+        if status:
+            emit_status(status)
+        res, _halt = execute_tool(name, args, local_ai.LOCAL_TOOLS)
+        return res
+
+    if forced:
+        begin()
+    out = local_ai.run(
+        st, prompt, lang=lang, history=[(t["q"], t["a"]) for t in load_history()], schemas=TOOLS_SCHEMA,
+        execute=execute, begin=(lambda: None) if forced else begin, on_delta=_delta, forced=forced, patient=not has_key,
+    )
+    if out.kind == "answered":
+        emit({"type": "response", "text": out.text})
+        remember_turn(prompt, redact(out.text), cloud=False)
+        return True, None
+    if forced:
+        emit_error(i18n.t("local_down", lang))
+        return True, None
+    return False, out.speed if out.kind == "escalate" else None
+
+
 # ---------------------------------------------------------------- local fast path
 
 def _vocab() -> dict[str, tuple[str, ...]]:
@@ -1704,6 +1810,7 @@ class _Turn:
     def __init__(self, client: Any, quota: Quota, model: str, common: dict[str, Any], allowed: set[str], lang: str, gui: bool):
         self.client, self.quota, self.model, self.common = client, quota, model, common
         self.allowed, self.lang, self.gui = allowed, lang, gui
+        self.prompt = ""
 
     def call(self, **kw: Any) -> Any:
         return call_model(self.client, self.quota, self.model, on_delta=_delta, **kw, **self.common)
@@ -1754,6 +1861,7 @@ def _pause(turn: _Turn, interaction: Any, calls: list[Any], results: list[tuple[
         "calls": [{"id": getattr(c, "id", ""), "name": str(getattr(c, "name", ""))} for c in calls],
         "results": {getattr(c, "id", ""): [p for p in parts if p.get("type") == "text"] for c, parts in results if parts is not None},
         "pending_call_id": pending["call_id"], "command": pending["command"], "reason": pending["reason"],
+        "prompt": turn.prompt[:HISTORY_Q_CHARS],
     }
     try:
         save_pending(rec)
@@ -1787,6 +1895,7 @@ def run_turn(
     max_hops: int | None = None,
     lang: str | None = None,
     facts: list[str] | None = None,
+    history: list[dict[str, Any]] | None = None,
 ) -> str | None:
     """One user turn: first call, then at most max_hops follow-ups carrying ALL results of the previous step.
 
@@ -1799,8 +1908,11 @@ def run_turn(
     schemas = tool_schemas(gui)
     common = {"tools": schemas, "system_instruction": build_system(lang, ctx, extra_ctx, facts, prompt)}
     turn = _Turn(client, quota, model, common, {t["name"] for t in schemas}, lang, gui)
+    turn.prompt = prompt
+    past = history or []
+    unseen = [t for t in past if not t["cloud"]] if previous_interaction_id else past
     try:
-        first_kw: dict[str, Any] = {"input": prompt}
+        first_kw: dict[str, Any] = {"input": with_history(prompt, unseen)}
         if previous_interaction_id:
             first_kw["previous_interaction_id"] = previous_interaction_id
         try:
@@ -1810,7 +1922,8 @@ def run_turn(
         except Exception as exc:
             if not (previous_interaction_id and is_stale_interaction_error(exc)):
                 raise
-            clear_session()  # the saved conversation is gone on the server: start fresh, once (counted)
+            drop_interaction()  # the saved conversation is gone on the server: start fresh, once (counted)
+            first_kw["input"] = with_history(prompt, past)
             emit_status("Starting a fresh conversation" if lang != "de" else "Beginne ein neues Gespräch")
             first_kw.pop("previous_interaction_id")
             interaction = turn.call(**first_kw)
@@ -1927,6 +2040,11 @@ def _main(argv: list[str], client_factory: Callable[[str], Any], quota: Quota | 
         res = widgets_tools.list_timers(state_dir())
         emit_widget("timer", _timer_list_widget(res.get("timers", [])))
         return 0
+    if argv == ["--warm"]:  # the shells call this when the AI field opens
+        st = local_ai.settings(cfg)
+        if st is not None:
+            local_ai.warm(st)
+        return 0
     if argv == ["--clear-session"]:
         clear_session()
         emit({"type": "response", "text": "Session cleared."})
@@ -1960,14 +2078,30 @@ def _main(argv: list[str], client_factory: Callable[[str], Any], quota: Quota | 
     if try_local_fastpath(prompt, lang):
         return 0
 
-    model, tier, clean = route_model(prompt)
+    local_match = _LOCAL_PREFIX.match(prompt)
+    model, tier, clean = route_model(prompt[local_match.end():] if local_match else prompt)
+    if local_match:
+        clean = prompt[local_match.end():].strip()
     if not clean:
         emit_error("Empty prompt.")
         return 0
-    emit({"type": "route", "model": model, "tier": tier, "lang": lang})
+    if fresh_session:
+        clear_session()  # even if this turn fails, the next one must not resume the old chat
     key = load_api_key()
+    escalated = False
+    # Long, reasoning and screen requests (tier Balanced) and /fast, /deep go straight to the cloud.
+    if local_match or (tier == "Fast" and not _CLOUD_PREFIX.match(prompt)):
+        handled, speed = try_local_model(cfg, clean, lang, forced=bool(local_match), has_key=bool(key))
+        if handled:
+            return 0
+        if speed:
+            escalated = True
+            if speed == "deep":
+                model, tier = MODEL_BALANCED, "Balanced"
+    emit({"type": "route", "model": model, "tier": tier, "lang": lang})
     if not key:
-        emit({"type": "response", "text": i18n.t("no_key", lang)})
+        no_cloud = escalated or local_ai.settings(cfg) is not None
+        emit({"type": "response", "text": i18n.t("no_cloud" if no_cloud else "no_key", lang)})
         return 0
     try:
         client = client_factory(key)
@@ -1975,8 +2109,6 @@ def _main(argv: list[str], client_factory: Callable[[str], Any], quota: Quota | 
         emit_error(f"Could not start the Gemini client ({type(exc).__name__}).")
         return 0
 
-    if fresh_session:
-        clear_session()  # even if this turn fails, the next one must not resume the old chat
     prev_id = load_session()
     ctx = get_context(cfg)
     extra_ctx = (
@@ -1990,9 +2122,11 @@ def _main(argv: list[str], client_factory: Callable[[str], Any], quota: Quota | 
         previous_interaction_id=prev_id,
         lang=lang,
         facts=tools_extra.facts_context(state_dir()),
+        history=load_history(),
     )
     if new_id:
         save_session(new_id, model)
+        remember_turn(clean, str(_RUN.get("answer", "")), cloud=True)
     return 0
 
 
@@ -2025,6 +2159,7 @@ def _continue(args: list[str], cfg: dict[str, Any], client_factory: Callable[[st
     new_id = continue_turn(client, quota, rec, outcome)
     if new_id:
         save_session(new_id, rec["model"])
+        remember_turn(str(rec.get("prompt") or ""), str(_RUN.get("answer", "")), cloud=True)
     return 0
 
 
