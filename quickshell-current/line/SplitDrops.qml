@@ -89,6 +89,7 @@ PanelWindow {
         readonly property vector4d gV1: none
         readonly property vector4d gV2: none
         readonly property vector4d gV3: none
+        readonly property vector4d gV4: none
         readonly property vector4d cutV0: none
         readonly property vector4d cutV1: none
         readonly property vector4d cutV2: none

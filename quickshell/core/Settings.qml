@@ -67,7 +67,7 @@ Singleton {
         right: ["tray", "volume", "network", "battery", "notifications"],
         hub: ["calendar", "events", "clipboard", "notifications", "system", "media", "shelf", "ask"],
         refraction: "wallpaper", refractStrength: 0.6, dispersion: 0.35, glassTint: 0.5, blurLook: 0.35,
-        statusStyle: "rings", spotlightMerge: true, mediaHover: true, splitOn: true, splitKinds: ["music", "timer", "focus", "ai", "charging", "files"], hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
+        statusStyle: "rings", spotlightMerge: true, mediaHover: true, splitOn: true, splitKinds: ["music", "timer", "focus", "ai", "charging", "files"], gauges: ["volume", "brightness", "battery", "timer", "ai"], hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
         barOpacity: 1, wallpaper: "", ai: { perMinute: 10, perDay: 200 }, osd: true, focusMinutes: 25
     })
 
@@ -124,6 +124,7 @@ Singleton {
         o.spotlightMerge = bool(c.spotlightMerge, d.spotlightMerge);
         o.mediaHover = bool(c.mediaHover, d.mediaHover);
         o.splitOn = bool(c.splitOn, d.splitOn);
+        o.gauges = Array.isArray(c.gauges) ? c.gauges.filter(x => d.gauges.indexOf(x) >= 0) : d.gauges;
         o.splitKinds = Array.isArray(c.splitKinds) ? c.splitKinds.filter(x => d.splitKinds.indexOf(x) >= 0) : d.splitKinds;
         o.hubWidget = widgetKinds.indexOf(c.hubWidget) >= 0 ? c.hubWidget : "";
         o.ccExpanded = bool(c.ccExpanded, d.ccExpanded);
@@ -208,6 +209,8 @@ Singleton {
     readonly property bool mediaHover: v.mediaHover          // hovering the media art in the centre island expands the media card
     readonly property bool splitOn: v.splitOn                // hovering the centre island separates it into one sub-island per activity
     readonly property var splitKinds: v.splitKinds
+    readonly property var gauges: v.gauges                   // edge lights, shared with Current
+    function setGauge(k, on) { set("gauges", on ? gauges.filter(x => x !== k).concat([k]) : gauges.filter(x => x !== k)); }
     function setSplitKind(k, on) { set("splitKinds", on ? splitKinds.filter(x => x !== k).concat([k]) : splitKinds.filter(x => x !== k)); }
     readonly property string hubWidget: v.hubWidget
     readonly property bool ccExpanded: v.ccExpanded

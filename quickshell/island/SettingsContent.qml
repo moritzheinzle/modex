@@ -147,6 +147,9 @@ Item {
                         Toggle { checked: Settings.splitOn; onToggled: v => Settings.set("splitOn", v) } }
                     Repeater { model: [{ k: "music", n: "Music" }, { k: "timer", n: "Timers" }, { k: "focus", n: "Focus session" }, { k: "ai", n: "Assistant" }, { k: "charging", n: "Charging" }, { k: "files", n: "Drop shelf" }]
                         SettingRow { required property var modelData; label: modelData.n; Toggle { checked: Settings.splitKinds.indexOf(modelData.k) >= 0; onToggled: v => Settings.setSplitKind(modelData.k, v) } } } }
+                Section { title: "Edge lights"; desc: "Light along the screen edge. It never takes clicks and shows only while there is something to show."; visible: c.m("edge lights gauge volume brightness battery timer assistant")
+                    Repeater { model: [{ k: "volume", n: "Volume" }, { k: "brightness", n: "Brightness" }, { k: "battery", n: "Battery" }, { k: "timer", n: "Running timer" }, { k: "ai", n: "Assistant at work" }]
+                        SettingRow { required property var modelData; label: modelData.n; Toggle { checked: Settings.gauges.indexOf(modelData.k) >= 0; onToggled: v => Settings.setGauge(modelData.k, v) } } } }
                 Section { title: "Shown in the island"; desc: "Which events may pop into the island."; visible: c.m("events volume brightness microphone battery wi-fi bluetooth workspace theme focus notification")
                     Repeater { model: Settings.eventKeys
                         SettingRow { required property string modelData; label: Settings.eventNames[modelData]; Toggle { checked: Settings.events[modelData] !== false; onToggled: v => Settings.setEvent(modelData, v) } } }

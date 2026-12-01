@@ -25,6 +25,7 @@ ShaderEffect {
     property vector4d g1: field.gV1
     property vector4d g2: field.gV2
     property vector4d g3: field.gV3
+    property vector4d g4: field.gV4
     property vector4d cut0: (cuts && (selfIdx < 0 || 0 < selfIdx)) ? field.cutV0 : none
     property vector4d cut1: (cuts && (selfIdx < 0 || 1 < selfIdx)) ? field.cutV1 : none
     property vector4d cut2: (cuts && (selfIdx < 0 || 2 < selfIdx)) ? field.cutV2 : none

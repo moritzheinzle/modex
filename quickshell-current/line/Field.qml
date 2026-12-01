@@ -89,7 +89,7 @@ Item {
     }
     Timer { id: fadeT; onTriggered: f.waveA = f.waveA * 0.4 }
 
-    // ---- gauges: fills on the line (volume right, brightness left, battery bottom, timer top)
+    // ---- gauges: fills on the edges (volume right, brightness left, battery bottom, timer top) and a travelling light for the assistant
     property real gf0: 0; property real gf1: 0; property real gf2: 0; property real gf3: 0
     property real ga0: 0; property real ga1: 0; property real ga2: 0; property real ga3: 0
     Behavior on gf0 { enabled: Cfg.motion; SpringAnimation { spring: 3; damping: 0.5; epsilon: 0.002 } }
@@ -103,8 +103,9 @@ Item {
     readonly property vector4d gV0: Qt.vector4d(sOf(1, oh - 18), sOf(1, 18), gf0, ga0)
     readonly property vector4d gV1: Qt.vector4d(sOf(3, oh - 18), sOf(3, 18), gf1, ga1)
     readonly property vector4d gV2: Qt.vector4d(sOf(2, 18), sOf(2, ow - 18), gf2, ga2)
-    readonly property vector4d gV3: Qt.vector4d(sOf(0, 18), sOf(0, ow - 18), gf3, lineRest ? ga3 : 0)
+    readonly property vector4d gV3: Qt.vector4d(sOf(0, 18), sOf(0, ow - 18), gf3, ga3)
     function showGauge(kind, v) {
+        if (Cfg.gauges.indexOf(kind) < 0) return;
         if (kind === "volume") { gf0 = v; ga0 = 1; gh0.restart(); }
         else if (kind === "brightness") { gf1 = v; ga1 = 1; gh1.restart(); }
         else if (kind === "battery") { gf2 = v; ga2 = 1; gh2.restart(); }
@@ -118,7 +119,15 @@ Item {
         const l = AiService.runningTimers; if (l.length === 0) return 0;
         const t = l[0]; return Math.max(0, Math.min(1, (t.endsAt - AiService.nowSec) / Math.max(1, t.durationSec)));
     }
-    onTimerRunningChanged: ga3 = timerRunning ? 1 : 0
+    readonly property bool timerLit: timerRunning && Cfg.gauges.indexOf("timer") >= 0
+    onTimerLitChanged: ga3 = timerLit ? 1 : 0
+    // the assistant at work: a short light running along the bottom edge, only while it is busy
+    readonly property bool aiLit: AiService.busy && isFocus && Cfg.gauges.indexOf("ai") >= 0
+    property real aiPos: 0.35
+    property real ga4: aiLit ? 0.85 : 0
+    Behavior on ga4 { enabled: Cfg.motion; NumberAnimation { duration: 260 } }
+    FrameAnimation { running: f.aiLit && Cfg.motion; onTriggered: f.aiPos = (f.aiPos + frameTime * 0.35) % 1 }
+    readonly property vector4d gV4: { const w = ow * 0.18, x = (ow - w) * (0.5 - 0.5 * Math.cos(aiPos * 2 * Math.PI)); return Qt.vector4d(sOf(2, x), sOf(2, x + w), 1, ga4); }
     onTimerFracChanged: gf3 = timerFrac
 
     // ---- the coloured light around the open assistant; it moves only while the assistant is open, faster while it thinks
@@ -406,7 +415,7 @@ Item {
     property bool dropHold: true
     Component.onCompleted: {
         Cur.register(f);
-        ga3 = timerRunning ? 1 : 0;
+        ga3 = timerLit ? 1 : 0;
         gf3 = timerFrac;
     }
     Component.onDestruction: Cur.unregister(f)

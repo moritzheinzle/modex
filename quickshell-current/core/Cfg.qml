@@ -85,6 +85,8 @@ Singleton {
     readonly property int restH: Math.round(30 * scale * densK)
     readonly property int topZone: rest === "minimal" ? restH : rest === "line" ? thickness : 0
     readonly property var edges: cur.edges
+    readonly property var gaugeAll: ["volume", "brightness", "battery", "timer", "ai"]
+    readonly property var gauges: Array.isArray(raw.gauges) ? raw.gauges.filter(x => gaugeAll.indexOf(x) >= 0) : gaugeAll
     readonly property bool splitOn: bool(raw.splitOn, true)
     readonly property var splitAll: ["music", "timer", "focus", "ai", "charging", "files"]
     readonly property var splitKinds: Array.isArray(raw.splitKinds) ? raw.splitKinds.filter(x => splitAll.indexOf(x) >= 0) : splitAll
@@ -113,7 +115,7 @@ Singleton {
         onExited: root.wallFound = hits.length === 1 ? hits[0] : "" }
 
     // undo covers both the "current" object and the shared look keys
-    readonly property var lookKeys: ["material", "shape", "density", "accent", "scale", "splitOn", "splitKinds"]   // top level, shared with the islands
+    readonly property var lookKeys: ["material", "shape", "density", "accent", "scale", "splitOn", "splitKinds", "gauges"]   // top level, shared with the islands
     function snap() { history = history.concat([JSON.stringify(raw)]).slice(-30); }
     function put(key, value) {
         const r = Object.assign({}, raw);

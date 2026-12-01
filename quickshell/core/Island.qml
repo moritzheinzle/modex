@@ -252,7 +252,9 @@ Singleton {
     }
 
     // ---- events
+    signal gauged(string kind, real value)       // for the edge lights, whether or not the island shows the event
     function osd(kind, icon, text, value, ms, sub) {
+        gauged(kind, value === undefined ? -1 : value);
         if (kind !== "custom" && !Settings.eventOn(kind)) return;
         osdItem = { kind: kind, icon: icon || "", text: text || "", sub: sub || "", value: value === undefined ? -1 : value, ms: ms || 0, screen: focusScreen };
         osdTimer.restart(); osdStale.restart();

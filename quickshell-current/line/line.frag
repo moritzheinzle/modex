@@ -17,7 +17,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 pe;       // edge of each panel (0 top 1 right 2 bottom 3 left) + 10 when it may float free
     vec4 po;       // how open each panel is (0..1.2)
     vec4 p0; vec4 p1; vec4 p2; vec4 p3;   // centre along the edge, half length, depth, detach (0 attached .. 1 floating)
-    vec4 g0; vec4 g1; vec4 g2; vec4 g3;   // gauge: s from, s to, fraction, strength
+    vec4 g0; vec4 g1; vec4 g2; vec4 g3; vec4 g4;   // gauge: s from, s to, fraction, strength
     vec4 cut0; vec4 cut1; vec4 cut2; vec4 cut3;  // rects (x0 y0 x1 y1) another surface draws instead
     vec4 cFill; vec4 cLit; vec4 cA; vec4 cB; vec4 cC;
     vec4 fx;       // rim amount, rim phase (0..1), join radius, visibility
@@ -91,7 +91,7 @@ void main() {
 
     // contour offsets: travelling wave and gauges (only used on the visible line, gauges also on their own)
     float wv = u.wave.y * exp(-pow(cd(s, u.wave.x, P) / max(u.wave.z, 1.0), 2.0));
-    float ga = max(max(gauge(u.g0, s, P), gauge(u.g1, s, P)), max(gauge(u.g2, s, P), gauge(u.g3, s, P)));
+    float ga = max(max(gauge(u.g0, s, P), gauge(u.g1, s, P)), max(max(gauge(u.g2, s, P), gauge(u.g3, s, P)), gauge(u.g4, s, P)));
     D -= wv + 5.0 * ga;
 
     // the droplet that follows the pointer along the line

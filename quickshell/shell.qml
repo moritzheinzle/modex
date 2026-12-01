@@ -21,6 +21,8 @@ ShellRoot {
             BarWindow { scr: sc.modelData }
             FrameEdges { scr: sc.modelData }
             IslandWindow { scr: sc.modelData }
+            EdgeGauges { scr: sc.modelData }
+            EdgeGauges { scr: sc.modelData; right: true }
             DockWindow { scr: sc.modelData }
 
             // Click-catcher below the overlays: closes pinned panels and the user-opened island and
