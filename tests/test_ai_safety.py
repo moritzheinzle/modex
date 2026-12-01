@@ -291,7 +291,7 @@ class GermanFastPaths(Base):
         self.assertEqual(next(e for e in ev if e["type"] == "widget")["kind"], "list")
         _, ev = self.main("merk dir dass ich vegetarisch bin")
         self.assertEqual(ev[-1]["text"], "Gemerkt.")
-        self.assertIn("ich vegetarisch bin", json.loads((self.state / "ai-notes.json").read_text())["facts"][0]["text"])
+        self.assertIn("ich vegetarisch bin", next((self.root / "home/Documents/Modex/Facts").glob("*.md")).read_text())
         _, ev = self.main("merk dir mein passwort ist hunter2")
         self.assertEqual(ev[-1]["type"], "error")
 
@@ -338,7 +338,7 @@ class RoutingAndTools(unittest.TestCase):
         gui = {"capture_screen", "mouse_move", "mouse_click", "mouse_scroll", "mouse_drag", "type_text", "press_keys"}
         core = {t["name"] for t in ai.tool_schemas(False)}
         self.assertFalse(core & gui)
-        self.assertTrue({"run_shell_command", "get_weather", "set_timer", "find_files", "notes", "todo", "window_action"} <= core)
+        self.assertTrue({"run_shell_command", "get_weather", "set_timer", "find_files", "remember", "recall", "forget", "todo", "window_action"} <= core)
         self.assertTrue(gui <= {t["name"] for t in ai.tool_schemas(True)})
         self.assertLess(len(json.dumps(ai.tool_schemas(False))), len(json.dumps(ai.tool_schemas(True))))
 

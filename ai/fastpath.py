@@ -176,7 +176,7 @@ def match(raw: str, vocab: dict[str, tuple[str, ...]], is_app: Callable[[str], b
         if info.get("ok") and info.get("installed"):
             return Plan("package_info", {"name": info["name"]}, _version_reply, pre=info)
 
-    # to-do and notes
+    # to-do and memory
     if re.fullmatch(r"(?:todos?|to-?dos?|to-?do list|todo list|aufgaben|aufgabenliste|meine aufgaben|my todos?|my tasks|tasks|task list)", low_np):
         return Plan("todo", {"action": "list"}, lambda res, lg: ("Offen: " if lg == "de" else "Open: ") + str(res["open"]))
     m = re.fullmatch(r"(?:(?:todo|to-?do|task|aufgabe)\s+(?:done|erledigt|fertig)|erledigt|done|hake ab|check off)[: ]+(.+)", raw, re.I)
@@ -190,10 +190,10 @@ def match(raw: str, vocab: dict[str, tuple[str, ...]], is_app: Callable[[str], b
         return Plan("todo", {"action": "add", "text": m.group(1).strip()}, lambda res, lg: "Hinzugefügt." if lg == "de" else "Added.")
     m = re.fullmatch(r"(?:remember(?: that)?|merk dir(?:,? dass)?|merke dir(?:,? dass)?|notiere)[: ,]+(.+)", raw, re.I)
     if m:
-        return Plan("notes", {"action": "remember", "text": m.group(1).strip()}, lambda res, lg: "Gemerkt." if lg == "de" else "Noted.")
+        return Plan("remember", {"text": m.group(1).strip()}, lambda res, lg: "Gemerkt." if lg == "de" else "Noted.")
     m = re.fullmatch(r"(?:forget|vergiss)[: ]+(.+)", raw, re.I)
     if m:
-        return Plan("notes", {"action": "forget", "text": m.group(1).strip()}, lambda res, lg: "Vergessen." if lg == "de" else "Forgotten.")
+        return Plan("forget", {"query": m.group(1).strip()}, lambda res, lg: "Vergessen." if lg == "de" else "Forgotten.")
 
     m = re.fullmatch(r"(?:find|search for|search|suche|finde|such)\s+(?:the\s+|die\s+|eine\s+|a\s+)?(?:files?|datei(?:en)?)\s+(.+)", raw, re.I)
     if m and len(m.group(1)) <= 80 and "/" not in m.group(1):

@@ -1,4 +1,4 @@
-"""Validated helpers for the extra tools: files, notes, to-dos, unit conversion, clocks, window matching.
+"""Validated helpers for the extra tools: files, to-dos, unit conversion, clocks, window matching.
 
 Pure Python without side effects on the desktop: the command-running parts live in modex_ai.py."""
 
@@ -162,63 +162,13 @@ def check_url(url: str) -> tuple[str | None, str | None]:
     return u, None
 
 
-# ---------------------------------------------------------------- notes (facts the user asked to remember)
-
-MAX_FACTS, MAX_FACT_CHARS = 40, 200
-_SECRETISH = re.compile(
-    r"(?i)password|passwort|passwd|\bpin\b|api[ _-]?key|token|secret|private key|credit card|kreditkarte|\biban\b|"
-    r"\bssn\b|bearer|AIza|\bsk-|ghp_|BEGIN [A-Z ]*KEY|\b\d{13,19}\b|[A-Za-z0-9+/_=-]{28,}")
+# ---------------------------------------------------------------- the old notes file (imported into the vault once)
 
 
-def _facts_path(state_dir: Path) -> Path:
-    return Path(state_dir) / "ai-notes.json"
-
-
-def _load_facts(state_dir: Path) -> list[dict[str, Any]]:
-    d = state_io.read_json(_facts_path(state_dir), {})
+def load_facts(state_dir: Path) -> list[dict[str, Any]]:
+    d = state_io.read_json(Path(state_dir) / "ai-notes.json", {})
     items = d.get("facts") if isinstance(d, dict) else None
-    return [f for f in (items or []) if isinstance(f, dict) and isinstance(f.get("text"), str) and isinstance(f.get("id"), str)]
-
-
-def notes(action: str, text: str | None, state_dir: Path) -> dict[str, Any]:
-    path = _facts_path(state_dir)
-    t = (text or "").strip()
-    with state_io.locked(path):
-        facts = _load_facts(state_dir)
-        if action == "list":
-            return {"ok": True, "facts": [{"id": f["id"], "text": f["text"]} for f in facts]}
-        if not t:
-            return {"ok": False, "error": "text required"}
-        if action == "remember":
-            if len(t) > MAX_FACT_CHARS:
-                return {"ok": False, "error": f"Keep a note under {MAX_FACT_CHARS} characters."}
-            if _SECRETISH.search(t):
-                return {"ok": False, "error": "I don't store passwords, keys or other secrets."}
-            if any(f["text"].lower() == t.lower() for f in facts):
-                return {"ok": True, "stored": t, "duplicate": True}
-            if len(facts) >= MAX_FACTS:
-                return {"ok": False, "error": "The notes list is full; forget something first."}
-            facts.append({"id": secrets.token_hex(2), "text": t, "ts": int(time.time())})
-            state_io.write_json(path, {"facts": facts})
-            return {"ok": True, "stored": t}
-        if action == "forget":
-            q = t.lower()
-            kept = [f for f in facts if q != f["id"] and q not in f["text"].lower()]
-            if len(kept) == len(facts):
-                return {"ok": False, "error": f"No note matching '{t}'"}
-            state_io.write_json(path, {"facts": kept})
-            return {"ok": True, "forgotten": len(facts) - len(kept)}
-    return {"ok": False, "error": "action must be remember, forget or list"}
-
-
-def facts_context(state_dir: Path, limit_chars: int = 700) -> list[str]:
-    out, used = [], 0
-    for f in _load_facts(state_dir):
-        used += len(f["text"]) + 2
-        if used > limit_chars:
-            break
-        out.append(f["text"])
-    return out
+    return [f for f in (items or []) if isinstance(f, dict) and isinstance(f.get("text"), str)]
 
 
 # ---------------------------------------------------------------- to-do list

@@ -276,23 +276,6 @@ class SmallTools(Base):
         self.assertEqual(self.run_cmd.call_args.args[0], [ai.MODEX_CTL, "focus"])
         self.assertFalse(self.tool("set_preset", {"preset": "x; rm -rf /"})[0]["ok"])
 
-    def test_notes_cap_privacy_and_context(self):
-        s = self.state
-        self.assertTrue(tools_extra.notes("remember", "I am vegetarian", s)["ok"])
-        self.assertTrue(tools_extra.notes("remember", "I am vegetarian", s).get("duplicate"))
-        self.assertEqual(stat.S_IMODE((s / "ai-notes.json").stat().st_mode), 0o600)
-        for secret in ("my password is hunter2", "api key AIzaSyFAKEFAKEFAKEFAKEFAKE", "token: abc", "card 4111111111111111",
-                       "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEYabcd", "x" * 300):
-            self.assertFalse(tools_extra.notes("remember", secret, s)["ok"], secret)
-        for i in range(60):
-            tools_extra.notes("remember", f"fact number {i}", s)
-        self.assertLessEqual(len(tools_extra.notes("list", None, s)["facts"]), tools_extra.MAX_FACTS)
-        self.assertEqual(tools_extra.facts_context(s)[0], "I am vegetarian")
-        self.assertTrue(tools_extra.notes("forget", "vegetarian", s)["ok"])
-        self.assertFalse(tools_extra.notes("forget", "vegetarian", s)["ok"])
-        (s / "ai-notes.json").write_text("{corrupt")
-        self.assertEqual(tools_extra.notes("list", None, s)["facts"], [])
-
     def test_notes_reach_the_system_prompt_only_through_facts(self):
         text = ai.build_system("en", {}, None, ["I live in Graz"])
         self.assertIn("I live in Graz", text)
