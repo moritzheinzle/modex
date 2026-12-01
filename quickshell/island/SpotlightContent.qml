@@ -5,22 +5,37 @@ import "../core"
 import "../services"
 import "../components"
 
-// Spotlight: ONE field for apps, windows, settings, the calculator and the assistant. While typing the
-// results are instant; Enter opens a clear match, otherwise asks; Tab or Ctrl+Enter always ask; a leading
-// ? always asks. After asking, the same island turns into the answer view with a follow-up field, the
-// history of this session (memory only), widgets, new chat and cancel. With Settings.spotlightMerge off
-// this is the plain launcher and the assistant keeps its own state.
+// Spotlight: one plain line of text for apps, windows, settings, the calculator and the assistant. Nothing else at rest.
+// Results are quiet rows; Enter opens a clear match, otherwise asks; Tab or Ctrl+Enter always ask; a leading ? always asks.
+// After asking, the question stays as large text with the thread under it and the answer flows below; typing starts a new question
+// in place (the old pair folds away). With Settings.spotlightMerge off this is the plain launcher and the assistant keeps its own island.
 Item {
     id: c
     property string scrName: ""
     property real maxH: Theme.sp(760)
     readonly property bool merged: Settings.spotlightMerge
     readonly property bool answerView: merged && Island.spotView === "answer"
+    readonly property bool hasPair: answerView && AiService.prompt !== ""
+    readonly property bool typing: field.text !== ""
     readonly property int rowH: Theme.sp(40)
-    readonly property int shownRows: Math.min(8, results.length)
-    implicitWidth: Theme.sp(580 * Settings.islandScale)
-    implicitHeight: answerView ? Math.min(maxH, ans.implicitHeight + Theme.sp(32))
-        : Theme.sp(16) + field.implicitHeight + (shownRows > 0 ? Theme.sp(8) + shownRows * rowH : 0) + (merged ? Theme.sp(26) : 0) + (badge.visible ? Theme.sp(32) : 0) + Theme.sp(14)
+    readonly property int padX: Theme.sp(24)
+    readonly property int padY: Theme.sp(20)
+    readonly property real screenH: { for (const s of Quickshell.screens) if (s.name === scrName) return s.height; return maxH / 0.6; }
+    readonly property real capH: Math.min(maxH, screenH * 0.6)
+    readonly property int shownRows: Math.min(5, results.length)
+    implicitWidth: Theme.sp(560 * Settings.islandScale)
+    implicitHeight: Math.min(capH, col.implicitHeight + 2 * padY)
+    // what the rim and the shared light should do (read by IslandWindow)
+    property bool typingNow: false
+    readonly property real rimAmtWant: AiService.busy ? 1 : (typingNow ? 0.8 : (hasPair ? 0.42 : 0.55))
+    readonly property real rimSpeedWant: AiService.busy ? 1.6 : (typingNow ? 0.5 : 0)
+    Timer { id: typingCalm; interval: 1400; onTriggered: c.typingNow = false }
+    property real appear: 0
+    opacity: appear
+    SequentialAnimation { id: appearAnim
+        PauseAnimation { duration: Theme.motion ? 80 : 0 }
+        NumberAnimation { target: c; property: "appear"; to: 1; duration: Theme.motion ? 180 : 0; easing.type: Easing.OutCubic } }
+    Component.onCompleted: appearAnim.start()
 
     // ---- calculator: tokenizer plus recursive descent, no eval of any kind
     function calc(src) {
@@ -75,32 +90,37 @@ Item {
     readonly property bool prefixAsk: merged && rawQuery.charAt(0) === "?"
     readonly property string query: prefixAsk ? rawQuery.substring(1).trim() : rawQuery
     property bool navigated: false
+    property int cur: 0
     readonly property var results: {
-        if (!c.visible || c.answerView) return [];
+        if (!c.visible) return [];
         const q = query.toLowerCase();
+        if (q === "" && !prefixAsk) return [];
         const out = [];
         const cv = q !== "" && !prefixAsk ? calc(query) : null;
         if (cv !== null) out.push({ kind: "calc", name: "= " + cv, sub: "Enter copies the result", value: cv, glyph: "calculator", s: 1000 });
         const add = (list, kind) => { for (const e of list) { const s = q === "" ? 1 : score(e.name, q); if (s >= 0) out.push(Object.assign({}, e, { kind: kind, s: s })); } };
         if (!prefixAsk) {
             add(DesktopEntries.applications.values.filter(e => !e.noDisplay).map(e => ({ name: e.name, sub: e.genericName || e.comment || "App", entry: e, icon: e.icon })), "app");
-            if (q !== "") add(Niri.windows.map(w => ({ name: w.title || w.app_id || "Window", sub: "Window", win: w, iconPath: Niri.iconFor(w.app_id), glyph: "app" })), "win");
-            if (q !== "") add(c.actions().map(a => Object.assign(a, { glyph: a.icon, icon: "" })), "act");
+            add(Niri.windows.map(w => ({ name: w.title || w.app_id || "Window", sub: "Window", win: w, iconPath: Niri.iconFor(w.app_id), glyph: "app" })), "win");
+            add(c.actions().map(a => Object.assign(a, { glyph: a.icon, icon: "" })), "act");
         }
-        const rest = out.filter(o => o.kind !== "calc").sort((a, b) => b.s - a.s).slice(0, q === "" ? 6 : 40);
-        const res = out.filter(o => o.kind === "calc").concat(rest);
-        if (q !== "") res.push({ kind: "ai", name: (merged ? "Ask: " : "Ask AI: ") + query, sub: merged ? "Tab" : "Assistant", glyph: "sparkle", s: 0 });
-        return res;
+        const rest = out.filter(o => o.kind !== "calc").sort((a, b) => b.s - a.s);
+        const first = out.filter(o => o.kind === "calc").concat(rest);
+        const clear = merged && !prefixAsk && first.length > 0 && (first[0].kind === "calc" || (first[0].s >= 80 && q.split(/\s+/).length <= 3));
+        // the Ask row only when nothing matches clearly (always in the plain launcher, where it opens the assistant)
+        if (q !== "" && !clear) return first.slice(0, 4).concat([{ kind: "ai", name: "Ask \u201c" + query + "\u201d", sub: merged ? "Tab" : "Assistant", glyph: "sparkle", s: 0 }]);
+        return first.slice(0, 5);
     }
     // the first non-ask result is a clear match when it starts with what was typed (or equals it) and the query is short
     readonly property var best: { const r = results.find(x => x.kind !== "ai"); return r || null; }
     readonly property bool clearMatch: merged && !prefixAsk && best !== null && query !== "" && (best.kind === "calc" || (best.s >= 80 && query.split(/\s+/).length <= 3))
-    // what Enter will do, shown on the orb's pill: Search | Open | Calculate | Ask
+    readonly property int sel: results.length === 0 ? -1 : (navigated ? Math.min(cur, results.length - 1) : (merged && !clearMatch && query !== "" ? results.length - 1 : 0))
+    // what Enter will do: Search | Open | Calculate | Ask (for the test hooks)
     readonly property string mode: !merged ? "Search" : (query === "" && !prefixAsk ? "Search" : (prefixAsk ? "Ask" : (clearMatch ? (best.kind === "calc" ? "Calculate" : (best.kind === "act" ? "Run" : "Open")) : "Ask")))
     function ask(text) {
         const t = (text || "").trim();
-        if (t === "") return;
-        if (merged) { Island.spotView = "answer"; AiService.ask(t); }
+        if (t === "" || (merged && AiService.busy)) return;
+        if (merged) { Island.spotView = "answer"; AiService.ask(t); field.text = ""; navigated = false; }
         else Island.openAi(c.scrName, t, true);
     }
     function choose(r) {
@@ -113,98 +133,94 @@ Item {
         else if (r.kind === "calc") { Island.copy(r.value); Island.osd("custom", "", "Copied", -1, 1400, r.value); }
     }
     function enter() {
-        if (!merged) { choose(results[list.currentIndex]); return; }
-        if (navigated) { choose(results[list.currentIndex]); return; }
-        if (rawQuery === "") { choose(results[list.currentIndex]); return; }
+        if (!merged || navigated) { choose(results[sel]); return; }
+        if (rawQuery === "") return;
         if (clearMatch) choose(best); else ask(query);
     }
-    onVisibleChanged: if (visible) { field.text = ""; list.currentIndex = 0; navigated = false; if (merged && Island.spotPrefill !== "") { field.text = Island.spotPrefill; Island.spotPrefill = ""; field.input.cursorPosition = field.text.length; }
-        AiService.refreshQuota(); if (answerView) follow.focusEntry(); else field.focusEntry(); }
-    onAnswerViewChanged: { if (answerView) { follow.text = ""; follow.focusEntry(); } else { field.focusEntry(); } }
-
-    // ================= search view
-    Item {
-        id: search
-        visible: !c.answerView
-        anchors.fill: parent
-        AiOrb { id: orb; visible: c.merged; x: Theme.sp(14); y: Theme.sp(16) + (field.height - height) / 2; width: Theme.sp(34); height: width
-            amp: AiService.busy ? 1 : (c.mode === "Ask" ? 0.7 : 0.12) }
-        Field { id: field; x: c.merged ? Theme.sp(54) : Theme.sp(16); y: Theme.sp(16); width: parent.width - x - Theme.sp(16); big: true; grabTab: c.merged
-            placeholder: c.merged ? "Search, or ask anything  (? to ask)" : "Search apps, windows, actions, or type a sum"
-            onTextChanged: c.navigated = false
-            onAccepted: t => c.enter()
-            onCtrlAccepted: t => { if (c.merged) c.ask(c.query); else c.enter(); }
-            onTabbed: c.ask(c.query)
-            Keys.onDownPressed: { list.currentIndex = Math.min(list.count - 1, list.currentIndex + 1); c.navigated = true; }
-            Keys.onUpPressed: { list.currentIndex = Math.max(0, list.currentIndex - 1); c.navigated = true; }
-            Keys.onTabPressed: if (!c.merged) { list.currentIndex = Math.min(list.count - 1, list.currentIndex + 1); c.navigated = true; }
-            Rectangle { visible: c.merged && c.rawQuery !== ""; anchors.right: parent.right; anchors.rightMargin: Theme.sp(10); anchors.verticalCenter: parent.verticalCenter
-                height: Theme.sp(24); width: mp.implicitWidth + Theme.s3 * 2; radius: height / 2; color: c.mode === "Ask" ? Theme.accent : Theme.chipHover
-                Label { id: mp; anchors.centerIn: parent; text: c.mode + (c.clearMatch && c.best ? "" : ""); font.pixelSize: Theme.fsSmall; font.weight: Font.DemiBold; color: c.mode === "Ask" ? Theme.accentText : Theme.text; elide: Text.ElideNone } } }
-        ListView {
-            id: list
-            x: Theme.sp(10); y: field.y + field.height + Theme.sp(8); width: parent.width - Theme.sp(20); height: c.shownRows * c.rowH
-            clip: true; model: c.results; currentIndex: 0; reuseItems: true; boundsBehavior: Flickable.StopAtBounds
-            onCountChanged: currentIndex = 0
-            highlightFollowsCurrentItem: true; highlightMoveDuration: 0
-            delegate: Item {
-                id: row
-                required property var modelData
-                required property int index
-                width: list.width; height: c.rowH
-                readonly property bool cur: row.index === list.currentIndex
-                Rectangle { anchors.fill: parent; anchors.margins: 2; radius: height / 2.6; color: row.cur ? Theme.chipHover : "transparent"
-                    border.width: row.cur ? 1 : 0; border.color: Theme.rim }
-                Row { anchors.fill: parent; anchors.leftMargin: Theme.sp(12); spacing: Theme.sp(12)
-                    Item { width: Theme.sp(24); height: parent.height
-                        Image { id: ic; anchors.centerIn: parent; width: Theme.sp(24); height: width; sourceSize.width: 48; sourceSize.height: 48; fillMode: Image.PreserveAspectFit; asynchronous: true
-                            source: row.modelData.iconPath ? row.modelData.iconPath : (row.modelData.icon ? Quickshell.iconPath(row.modelData.icon, true) : ""); visible: status === Image.Ready }
-                        Icon { anchors.centerIn: parent; visible: ic.status !== Image.Ready; name: row.modelData.glyph || ""; color: row.modelData.kind === "ai" ? Theme.accent : Theme.muted; size: Theme.sp(20); check: "box" } }
-                    Label { anchors.verticalCenter: parent.verticalCenter; width: parent.width - Theme.sp(24) - Theme.sp(150); text: row.modelData.name; font.weight: row.modelData.kind === "calc" ? Font.DemiBold : Font.Normal; font.pixelSize: Theme.fs + 1 }
-                    Label { anchors.verticalCenter: parent.verticalCenter; width: Theme.sp(120); text: row.modelData.sub; color: Theme.muted; font.pixelSize: Theme.fsSmall; horizontalAlignment: Text.AlignRight } }
-                MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onPositionChanged: { list.currentIndex = row.index; c.navigated = true; }
-                    onClicked: c.choose(row.modelData) }
-            }
-        }
-        Label { visible: c.merged; x: Theme.sp(18); y: list.y + list.height + Theme.sp(6); width: parent.width - Theme.sp(36); color: Theme.muted; font.pixelSize: Theme.fsXs
-            text: c.rawQuery === "" ? "Type to search. Anything that is not a clear match goes to the assistant." : "Enter " + c.mode.toLowerCase() + "   ·   Tab or Ctrl+Enter ask   ·   ? always asks   ·   Esc closes" }
-        NotifBadge { id: badge; x: Theme.sp(16); y: list.y + list.height + Theme.sp(c.merged ? 32 : 8); width: parent.width - Theme.sp(32) }
-    }
-
-    // ================= answer view (same island)
-    ColumnLayout {
-        id: ans
-        visible: c.answerView
-        x: Theme.sp(16); y: Theme.sp(16); width: parent.width - Theme.sp(32); spacing: Theme.sp(10)
-        RowLayout { Layout.fillWidth: true; spacing: Theme.sp(12)
-            AiOrb { Layout.preferredWidth: Theme.sp(40); Layout.preferredHeight: Theme.sp(40); amp: AiService.busy ? 1 : 0.25 }
-            Field { id: follow; Layout.fillWidth: true; big: true; placeholder: AiService.busy ? "Thinking" : "Ask a follow-up"
-                onAccepted: t => { if (t.trim() !== "") { AiService.ask(t); text = ""; } } }
-        }
-        Label { visible: AiService.prompt !== ""; Layout.fillWidth: true; Layout.leftMargin: Theme.sp(4); text: AiService.prompt; color: Theme.muted; font.pixelSize: Theme.fsSmall; maximumLineCount: 2; wrapMode: Text.Wrap; elide: Text.ElideRight }
-        AnswerBody { Layout.fillWidth: true; widgetsMaxH: Math.max(Theme.sp(180), c.maxH - Theme.sp(250)); textMaxH: Theme.sp(220) }
-        // history of this session (memory only)
-        Flow { id: hist; Layout.fillWidth: true; spacing: Theme.s1; visible: AiService.history.length > 0 && c.showHist
-            Repeater { model: AiService.history.slice(-6)
-                Rectangle { required property var modelData; required property int index
-                    readonly property int hi: Math.max(0, AiService.history.length - 6) + index
-                    height: Theme.sp(24); width: Math.min(Theme.sp(170), hl.implicitWidth + Theme.s3 * 2); radius: height / 2; color: hm.containsMouse ? Theme.chipHover : Theme.chip
-                    Label { id: hl; anchors.centerIn: parent; width: parent.width - Theme.s3; text: modelData.prompt; font.pixelSize: Theme.fsSmall }
-                    MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: AiService.restore(parent.hi) } } } }
-        RowLayout { Layout.fillWidth: true; spacing: Theme.s2
-            Label { Layout.fillWidth: true; visible: AiService.minuteLeft >= 0; color: Theme.muted; font.pixelSize: Theme.fsSmall
-                text: AiService.minuteLeft + " left this minute, " + AiService.dayLeft + " today" + (AiService.model !== "" ? "  ·  " + AiService.model : "") }
-            Item { Layout.fillWidth: true; visible: AiService.minuteLeft < 0 }
-            Btn { visible: AiService.history.length > 0; Layout.preferredWidth: hb.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(26); active: c.showHist; onClicked: c.showHist = !c.showHist
-                Label { id: hb; anchors.centerIn: parent; text: "History " + AiService.history.length; font.pixelSize: Theme.fsSmall; color: parent.active ? Theme.accentText : Theme.text; elide: Text.ElideNone } }
-            Btn { Layout.preferredWidth: nb.implicitWidth + Theme.s4; Layout.preferredHeight: Theme.sp(26); onClicked: { AiService.newChat(); Island.spotView = "search"; }
-                Label { id: nb; anchors.centerIn: parent; text: "New chat"; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone } }
-            Btn { visible: !AiService.busy; Layout.preferredWidth: Theme.sp(34); Layout.preferredHeight: Theme.sp(26); onClicked: Island.spotView = "search"
-                Icon { anchors.centerIn: parent; name: "search"; size: Theme.sp(16); check: "box" } } }
-    }
-    property bool showHist: false
+    onVisibleChanged: if (visible) { appear = 0; appearAnim.restart(); field.text = ""; cur = 0; navigated = false; showActs = false;
+        if (merged && Island.spotPrefill !== "") { field.text = Island.spotPrefill; Island.spotPrefill = ""; field.input.cursorPosition = field.text.length; }
+        AiService.refreshQuota(); field.focusEntry(); }
+    property bool showActs: false
     function takePrefill() { if (merged && visible && Island.spotPrefill !== "") { field.text = Island.spotPrefill; Island.spotPrefill = ""; field.input.cursorPosition = field.text.length; navigated = false; } }
+
+    // pair folds away while a new question is typed
+    readonly property real pairTarget: hasPair && !typing ? 1 : 0
+    property real pairAmt: pairTarget
+    Behavior on pairAmt { enabled: Theme.motion; NumberAnimation { duration: 240; easing.type: Easing.InOutCubic } }
+    readonly property real qH: pairAmt > 0.5 ? Math.max(Theme.sp(32), qtxt.implicitHeight) : Theme.sp(32)
+    readonly property bool threadOn: hasPair || typing
+    readonly property int threadH: Theme.sp(24)
+    readonly property real fixedH: Theme.sp(32) + (threadOn ? threadH : 0) + (prevLine.visible ? prevLine.height : 0) + results.length * 0 + (shownRows > 0 ? shownRows * rowH + Theme.sp(8) : 0) + (badge.visible ? badge.height + Theme.sp(8) : 0) + Theme.sp(16)
+
+    Column {
+        id: col
+        x: c.padX; y: c.padY; width: parent.width - 2 * c.padX
+        spacing: 0
+        // the question that was typed before, folded to a small muted line while a new one is typed (Up brings it back)
+        Text { id: prevLine; visible: c.hasPair && c.typing; width: parent.width; height: visible ? Theme.sp(22) : 0; text: AiService.prompt
+            color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); elide: Text.ElideRight; textFormat: Text.PlainText; verticalAlignment: Text.AlignVCenter
+            opacity: 1 - c.pairAmt; renderType: Text.NativeRendering }
+        // the question: the live line of text, or (after asking) the large question
+        Item { id: qbox; width: parent.width; height: c.qH
+            Behavior on height { enabled: Theme.motion; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Field { id: field; opacity: 1 - c.pairAmt; width: parent.width; plain: true; big: true; grabTab: c.merged; placeholder: c.hasPair ? "" : "Ask or search"
+                caretHidden: c.pairAmt > 0.5
+                onTextChanged: { c.navigated = false; c.cur = 0; if (text !== "") { c.typingNow = true; typingCalm.restart(); th.pluck(field.caretX); } }
+                onAccepted: t => c.enter()
+                onCtrlAccepted: t => { if (c.merged) c.ask(c.query); else c.enter(); }
+                onTabbed: { if (c.rawQuery !== "") c.ask(c.query); else if (c.hasPair) c.showActs = !c.showActs; }
+                Keys.onDownPressed: { if (c.results.length > 0) { c.cur = Math.min(c.results.length - 1, (c.navigated ? c.cur : c.sel) + 1); c.navigated = true; } }
+                Keys.onUpPressed: {
+                    if (c.results.length > 0) { c.cur = Math.max(0, (c.navigated ? c.cur : c.sel) - 1); c.navigated = true; }
+                    else if (c.hasPair && c.typing) field.text = "";
+                    else if (c.merged && !AiService.busy && AiService.history.length > 0 && field.text === "") AiService.restore(AiService.history.length - 1);
+                }
+                Keys.onTabPressed: if (!c.merged) { c.cur = Math.min(c.results.length - 1, (c.navigated ? c.cur : c.sel) + 1); c.navigated = true; }
+            }
+            Text { id: qtxt; visible: c.pairAmt > 0.01; opacity: c.pairAmt; width: parent.width; text: AiService.prompt
+                color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(20); font.weight: Font.Medium; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                textFormat: Text.PlainText; renderType: Text.NativeRendering }
+            MouseArea { anchors.fill: parent; enabled: c.pairAmt > 0.5; cursorShape: Qt.IBeamCursor; onPressed: m => { field.focusEntry(); m.accepted = false; } }
+        }
+        // the thread: the hairline under the question, plucked by typing, braided while thinking
+        Item { id: threadRow; width: parent.width; height: c.threadOn ? c.threadH : 0; visible: c.threadOn; clip: false
+            AiThread { id: th; x: 0; y: (c.threadH - height) / 2; amp: Theme.sp(8); maxLen: Theme.sp(120); lenMax: Theme.sp(120); pluckOn: true
+                state: AiService.attention ? "confirm" : (AiService.busy ? "thinking" : (AiService.error !== "" ? "error" : "ready"))
+                stream: Math.min(1, AiService.response.length / 220) }
+            Text { x: Theme.sp(134); anchors.verticalCenter: parent.verticalCenter; visible: AiService.busy && AiService.status !== "" && c.pairAmt > 0.5
+                text: AiService.status; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(11); textFormat: Text.PlainText; elide: Text.ElideRight; width: parent.width - x }
+        }
+        // results: plain rows, one quiet sliding selection
+        Item { id: resBox; width: parent.width; height: c.shownRows > 0 ? c.shownRows * c.rowH + Theme.sp(8) : 0; visible: c.shownRows > 0
+            Rectangle { id: selBar; x: -Theme.sp(8); width: parent.width + Theme.sp(16); height: c.rowH; radius: Theme.sp(10); color: Theme.alpha(Theme.text, 0.06)
+                y: Theme.sp(8) + Math.max(0, c.sel) * c.rowH
+                Behavior on y { enabled: Theme.motion && resBox.visible; SpringAnimation { spring: 5; damping: 0.34; epsilon: 0.4 } } }
+            Column { y: Theme.sp(8); width: parent.width
+                Repeater { model: c.results
+                    Item { id: row; required property var modelData; required property int index; width: parent.width; height: c.rowH
+                        readonly property bool cu: row.index === c.sel
+                        Item { id: ib; width: Theme.sp(24); height: parent.height
+                            Image { id: ic; anchors.centerIn: parent; width: Theme.sp(20); height: width; sourceSize.width: 40; sourceSize.height: 40; fillMode: Image.PreserveAspectFit; asynchronous: true
+                                source: row.modelData.iconPath ? row.modelData.iconPath : (row.modelData.icon ? Quickshell.iconPath(row.modelData.icon, true) : ""); visible: status === Image.Ready }
+                            Icon { anchors.centerIn: parent; visible: ic.status !== Image.Ready; name: row.modelData.glyph || ""; color: row.modelData.kind === "ai" ? Theme.accent : Theme.muted; size: Theme.sp(20); check: "box" } }
+                        Text { x: ib.width + Theme.sp(12); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - (row.cu ? subT.implicitWidth + Theme.sp(16) : 0)
+                            text: row.modelData.name; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(15); elide: Text.ElideRight; textFormat: Text.PlainText; renderType: Text.NativeRendering }
+                        Text { id: subT; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width * 0.4); opacity: row.cu ? 1 : 0
+                            text: row.modelData.sub; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); elide: Text.ElideRight; textFormat: Text.PlainText
+                            Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: 140 } } }
+                        MouseArea { anchors.fill: parent; anchors.margins: -Theme.sp(4); hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onPositionChanged: { c.cur = row.index; c.navigated = true; }
+                            onClicked: c.choose(row.modelData) } } } }
+        }
+        // the answer (widgets, text, confirmation, error) with soft edges; folds away while a new question is typed
+        Item { id: ansBox; width: parent.width; visible: c.pairAmt > 0.01 && body.hasBody || (c.pairAmt > 0.01 && AiService.busy)
+            height: visible ? (body.implicitHeight + Theme.sp(12)) * c.pairAmt : 0; opacity: c.pairAmt; clip: true
+            AnswerBody { id: body; y: Theme.sp(12); width: parent.width; showActs: c.showActs
+                maxH: Math.max(Theme.sp(120), c.capH - 2 * c.padY - Theme.sp(32) - c.threadH - Theme.sp(24))
+                onNewChat: { AiService.newChat(); Island.spotView = "search"; field.text = ""; field.focusEntry(); } }
+        }
+        NotifBadge { id: badge; width: parent.width; anchors.leftMargin: 0 }
+    }
     Connections { target: Island; function onSpotPrefillChanged() { Qt.callLater(c.takePrefill); } }
     Connections { target: Island; function onSpotEnter() { if (c.visible) c.enter(); } }
     Binding { target: Island; property: "spotModeText"; value: c.mode; when: c.visible }

@@ -9,23 +9,30 @@ Rectangle {
     property string placeholder: ""
     property bool releaseOnAccept: false
     property bool big: false
+    property bool plain: false           // no box, no border: large plain text on the surface (assistant)
+    property color caretColor: Theme.accent
+    property int plainPx: Theme.sp(20)
+    readonly property real caretX: input.cursorRectangle.x
+    property bool caretHidden: false
     property bool secret: false          // masked entry (passwords)
     property bool grabTab: false         // Tab emits tabbed() instead of moving focus
     signal accepted(string text)
     signal ctrlAccepted(string text)     // Ctrl+Enter
     signal tabbed()
-    implicitHeight: Theme.sp(big ? 46 : 32)
-    radius: big ? height / 2 : Theme.radius * 0.7
-    color: big ? Theme.chip : Theme.chip
-    border.width: input.activeFocus ? 1 : 0
+    implicitHeight: plain ? Theme.sp(32) : Theme.sp(big ? 46 : 32)
+    radius: plain ? 0 : (big ? height / 2 : Theme.radius * 0.7)
+    color: plain ? "transparent" : Theme.chip
+    border.width: !plain && input.activeFocus ? 1 : 0
     border.color: Theme.accent
     function focusEntry() { Ui.grab(); input.forceActiveFocus(); }
     TextInput {
         id: input
-        anchors.fill: parent; anchors.leftMargin: Theme.pad + (f.big ? Theme.sp(6) : 0); anchors.rightMargin: Theme.pad
+        anchors.fill: parent; anchors.leftMargin: f.plain ? 0 : Theme.pad + (f.big ? Theme.sp(6) : 0); anchors.rightMargin: f.plain ? 0 : Theme.pad
         verticalAlignment: TextInput.AlignVCenter
         color: Theme.text; selectionColor: Theme.accent; selectedTextColor: Theme.accentText
-        font.family: Theme.font; font.pixelSize: f.big ? Theme.sp(17) : Theme.fs + 1
+        font.family: Theme.font; font.pixelSize: f.plain ? f.plainPx : (f.big ? Theme.sp(17) : Theme.fs + 1)
+        font.weight: f.plain ? Font.Medium : Font.Normal
+        cursorDelegate: Rectangle { width: f.plain ? 2 : 1; radius: 1; color: f.plain ? f.caretColor : Theme.text; visible: input.cursorVisible && !f.caretHidden }
         clip: true
         selectByMouse: true
         echoMode: f.secret ? TextInput.Password : TextInput.Normal

@@ -10,15 +10,16 @@ WidgetBase {
     pinnable: false
     property var wd: ({})
     readonly property var rows: wd.items || []
-    implicitHeight: col.implicitHeight + Theme.s3 * 2
-    Column { id: col; x: Theme.s4; y: Theme.s3; width: parent.width - Theme.s4 * 2; spacing: Theme.s1
-        Label { width: parent.width; visible: (wd.title || "") !== ""; text: wd.title || ""; font.weight: Font.DemiBold; font.pixelSize: Theme.fsBig }
+    implicitHeight: col.implicitHeight
+    Column { id: col; width: parent.width; spacing: Theme.sp(4)
+        Label { width: parent.width; visible: (wd.title || "") !== ""; text: wd.title || ""; font.weight: Font.Medium; font.pixelSize: Theme.sp(16); bottomPadding: Theme.sp(8) }
         Repeater { model: w.rows
-            Row { required property var modelData; width: col.width; spacing: Theme.s2
-                Icon { name: modelData.done ? "check-circle" : "circle"; size: Theme.sp(16); color: modelData.done ? Theme.good : Theme.muted; anchors.verticalCenter: parent.verticalCenter }
-                Column { width: parent.width - Theme.sp(28); anchors.verticalCenter: parent.verticalCenter
-                    Label { width: parent.width; text: modelData.text; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: modelData.done ? 0.6 : 1; font.strikeout: modelData.done }
-                    Label { width: parent.width; visible: modelData.sub !== ""; text: modelData.sub; color: Theme.muted; font.pixelSize: Theme.fsSmall; wrapMode: Text.Wrap; elide: Text.ElideNone } } } }
+            Item { required property var modelData; width: col.width; height: Math.max(Theme.sp(32), tx.implicitHeight + Theme.sp(8))
+                Item { id: ib; width: Theme.sp(24); height: Theme.sp(32)
+                    Icon { anchors.centerIn: parent; name: modelData.done ? "check-circle" : "circle"; size: Theme.sp(16); color: modelData.done ? Theme.good : Theme.muted; check: "box" } }
+                Column { id: tx; x: ib.width + Theme.sp(8); width: parent.width - x; anchors.verticalCenter: parent.verticalCenter
+                    Label { width: parent.width; text: modelData.text; font.pixelSize: w.fsBody; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: modelData.done ? 0.55 : 1; font.strikeout: modelData.done }
+                    Label { width: parent.width; visible: modelData.sub !== ""; text: modelData.sub; color: Theme.muted; font.pixelSize: w.fsLabel; wrapMode: Text.Wrap; elide: Text.ElideNone } } } }
         Label { width: parent.width; visible: w.rows.length === 0; text: "Nothing to show"; color: Theme.muted }
     }
 }

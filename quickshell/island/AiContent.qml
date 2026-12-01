@@ -1,38 +1,60 @@
 import QtQuick
-import QtQuick.Layouts
 import "../core"
 import "../services"
 import "../components"
 
-// Siri-like assistant. `answerOnly` is the short, non-exclusive "answer ready" view.
+// The assistant on its own island (plain launcher mode, or the short "answer ready" view). Same look as the spotlight: the question as large
+// plain text, the thread under it, the answer flowing below. `answerOnly` is the short, non-exclusive "answer ready" view.
 Item {
     id: c
     property string scrName: ""
     property bool answerOnly: false
+    readonly property int padX: Theme.sp(24)
+    readonly property int padY: Theme.sp(20)
     function takePrefill() { if (Island.aiPrefill !== "" && !answerOnly && visible) { field.text = Island.aiPrefill; field.input.cursorPosition = field.text.length; Island.aiPrefill = ""; } }
     Connections { target: Island; function onAiPrefillChanged() { Qt.callLater(c.takePrefill); } }
-    implicitWidth: Theme.sp(540 * Settings.islandScale)
-    implicitHeight: Math.min(Theme.sp(720), col.implicitHeight + Theme.sp(32))
-    onVisibleChanged: if (visible) { AiService.refreshQuota(); if (!answerOnly) field.focusEntry(); takePrefill(); }
+    implicitWidth: Theme.sp(560 * Settings.islandScale)
+    implicitHeight: Math.min(Theme.sp(720), col.implicitHeight + 2 * padY)
+    readonly property bool typing: field.text !== ""
+    readonly property bool hasPair: AiService.prompt !== ""
+    property bool typingNow: false
+    readonly property real rimAmtWant: AiService.busy ? 1 : (typingNow ? 0.8 : (hasPair ? 0.42 : 0.55))
+    readonly property real rimSpeedWant: AiService.busy ? 1.6 : (typingNow ? 0.5 : 0)
+    Timer { id: calm; interval: 1400; onTriggered: c.typingNow = false }
+    property real appear: 0
+    opacity: appear
+    SequentialAnimation { id: appearAnim
+        PauseAnimation { duration: Theme.motion ? 80 : 0 }
+        NumberAnimation { target: c; property: "appear"; to: 1; duration: Theme.motion ? 180 : 0; easing.type: Easing.OutCubic } }
+    onVisibleChanged: if (visible) { appear = 0; appearAnim.restart(); AiService.refreshQuota(); if (!answerOnly) field.focusEntry(); takePrefill(); }
+    Component.onCompleted: appearAnim.start()
+    property bool showActs: false
 
-    ColumnLayout {
+    Column {
         id: col
-        x: Theme.sp(16); y: Theme.sp(16); width: parent.width - Theme.sp(32); spacing: Theme.sp(10)
-        RowLayout { Layout.fillWidth: true; spacing: Theme.sp(12)
-            AiOrb { Layout.preferredWidth: Theme.sp(50); Layout.preferredHeight: Theme.sp(50); amp: AiService.busy ? 1 : (c.answerOnly ? 0.25 : 0.1) }
-            Field { id: field; visible: !c.answerOnly; Layout.fillWidth: true; big: true; placeholder: AiService.busy ? "Thinking" : "Ask, open an app, change a setting"
-                onAccepted: t => { if (t.trim() !== "") { AiService.ask(t); text = ""; } } }
-            Label { visible: c.answerOnly; Layout.fillWidth: true; text: AiService.prompt; color: Theme.muted; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+        x: c.padX; y: c.padY; width: parent.width - 2 * c.padX
+        Item { width: parent.width; height: !c.answerOnly && !(c.hasPair && !c.typing) ? Theme.sp(32) : Math.max(Theme.sp(32), qtxt.implicitHeight)
+            Field { id: field; visible: !c.answerOnly; width: parent.width; plain: true; big: true; placeholder: "Ask or search"; caretHidden: c.hasPair && !c.typing
+                onTextChanged: if (text !== "") { c.typingNow = true; calm.restart(); th.pluck(field.caretX); }
+                onAccepted: t => { if (t.trim() !== "" && !AiService.busy) { AiService.ask(t); text = ""; } }
+                onTabbed: c.showActs = !c.showActs
+                grabTab: true }
+            Text { id: qtxt; visible: c.answerOnly || (c.hasPair && !c.typing); width: parent.width; text: AiService.prompt
+                color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(20); font.weight: Font.Medium; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                textFormat: Text.PlainText; renderType: Text.NativeRendering }
         }
-        Label { visible: !c.answerOnly && AiService.prompt !== "" && (AiService.busy || AiService.response !== ""); Layout.fillWidth: true; Layout.leftMargin: Theme.sp(4)
-            text: AiService.prompt; color: Theme.muted; font.pixelSize: Theme.fsSmall; maximumLineCount: 1; elide: Text.ElideRight }
-        AnswerBody { Layout.fillWidth: true }
-        RowLayout { Layout.fillWidth: true; visible: !c.answerOnly || AiService.minuteLeft >= 0
-            Label { Layout.fillWidth: true; visible: AiService.minuteLeft >= 0; color: Theme.muted; font.pixelSize: Theme.fsSmall
-                text: AiService.minuteLeft + " left this minute, " + AiService.dayLeft + " today" + (AiService.model !== "" ? "  ·  " + AiService.model : "") }
-            Item { Layout.fillWidth: true; visible: AiService.minuteLeft < 0 }
+        Item { width: parent.width; height: Theme.sp(24); visible: c.hasPair || c.typing
+            AiThread { id: th; y: (Theme.sp(24) - height) / 2; amp: Theme.sp(8); maxLen: c.answerOnly ? c.width - 2 * c.padX : Theme.sp(200)
+                readyLen: c.answerOnly ? c.width - 2 * c.padX : Theme.sp(48)
+                state: AiService.attention ? "confirm" : (AiService.busy ? "thinking" : (AiService.error !== "" ? "error" : "ready"))
+                stream: Math.min(1, AiService.response.length / 220) }
+            Text { x: Theme.sp(216); anchors.verticalCenter: parent.verticalCenter; visible: AiService.busy && AiService.status !== ""; width: parent.width - x
+                text: AiService.status; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(11); textFormat: Text.PlainText; elide: Text.ElideRight }
         }
-        NotifBadge { Layout.fillWidth: true; visible: Notifs.toast !== null && !c.answerOnly }
+        Item { width: parent.width; height: body.implicitHeight + Theme.sp(12)
+            AnswerBody { id: body; y: Theme.sp(12); width: parent.width; showActs: c.showActs; maxH: Theme.sp(520)
+                onNewChat: { AiService.newChat(); field.text = ""; field.focusEntry(); } } }
+        NotifBadge { width: parent.width; visible: Notifs.toast !== null && !c.answerOnly }
     }
     MouseArea { visible: c.answerOnly; anchors.fill: parent; z: -1; onClicked: Island.answerShow = false }
 }

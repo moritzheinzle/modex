@@ -61,7 +61,8 @@ Item {
                         SequentialAnimation { running: bars.visible && c.visible && Theme.motion && (bars.recent || barsHover.hovered); loops: Animation.Infinite
                             YAnimator { target: bar; from: bars.height - Theme.sp(4); to: 0; duration: 380 + index * 90; easing.type: Easing.InOutSine }
                             YAnimator { target: bar; from: 0; to: bars.height - Theme.sp(4); duration: 420 + index * 70; easing.type: Easing.InOutSine } } } } } }
-        AiOrb { visible: AiService.busy; width: Theme.sp(22); height: width; amp: 1; anchors.verticalCenter: parent.verticalCenter }
+        AiThread { visible: AiService.busy; maxLen: Theme.sp(28); readyLen: Theme.sp(28); lenMin: Theme.sp(28); lenMax: Theme.sp(28); amp: Theme.sp(5); pluckOn: false
+            state: AiService.attention ? "confirm" : "thinking"; anchors.verticalCenter: parent.verticalCenter }
         Rectangle { visible: Shelf.items.length > 0; width: Math.max(Theme.sp(20), dc.implicitWidth + Theme.sp(10)); height: Theme.sp(20); radius: height / 2; color: Theme.chipHover
             anchors.verticalCenter: parent.verticalCenter
             Row { anchors.centerIn: parent; spacing: Theme.sp(3)

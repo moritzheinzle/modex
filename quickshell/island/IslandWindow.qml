@@ -155,8 +155,10 @@ PanelWindow {
         flatTL: Island.attached; flatTR: Island.attached
         // at rest the only hover feedback is a faint brightening (and the glass glow that follows the pointer)
         tint: win.restHover ? Qt.tint(Theme.surface, "#1CFFFFFF") : (win.st === "idle" || win.st === "activity" || win.st === "osd" ? Theme.surface : Theme.panel)
-        rimAmt: Island.rimActive && win.name === Island.evScreen ? (AiService.busy ? 1 : 0.6) : 0
-        Behavior on rimAmt { enabled: Theme.motion; NumberAnimation { duration: 400 } }
+        // the coloured rim belongs to the assistant states; each content says how bright and how fast (see Light.qml)
+        rimAmt: win.curItem && win.curItem.rimAmtWant !== undefined ? win.curItem.rimAmtWant : 0
+        Behavior on rimAmt { enabled: Theme.motion; NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
+        Binding { target: isC.surf; property: "rimSpeed"; value: win.curItem && win.curItem.rimSpeedWant !== undefined ? win.curItem.rimSpeedWant : 0 }
 
         Slot { id: sIdle; st: win.st; sw: isC.surf.width; names: ["idle", "activity"]; sourceComponent: Component { IdleContent { scrName: win.name; screenObj: win.scr } } }
         Slot { id: sOsd; st: win.st; sw: isC.surf.width; names: ["osd"]; sourceComponent: Component { OsdContent {} } }

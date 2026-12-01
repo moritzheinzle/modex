@@ -38,15 +38,36 @@ layout(std140, binding = 0) uniform buf {
     float frost;      // extra milky veil 0..1
     float topClamp;   // never sample the backdrop above this screen y (resting island)
     float enforce;    // 1: raise tint so text keeps 4.5:1
+    float rimPlain;   // 1: plain accent line instead of the colour gradient
+    vec2 attach;      // 1: the left / right top corner is flat on the screen edge: join it with a concave meniscus
+    float filletK;    // meniscus blend size in px
 } u;
 layout(binding = 1) uniform sampler2D backdrop;
 layout(binding = 2) uniform sampler2D capture;
 
-float sdBox(vec2 p, vec2 b, vec4 rr) {
+// Rounded box with superellipse corners (curvature continuous into the straight sides), plus a liquid meniscus that joins
+// a corner lying on the screen edge: a smooth union with the edge slab, tangent to the edge and to the (near vertical) side.
+float sdBoxSE(vec2 p, vec2 b, vec4 rr) {
     float r = p.x < 0.0 ? (p.y < 0.0 ? rr.x : rr.w) : (p.y < 0.0 ? rr.y : rr.z);
     r = min(r, min(b.x, b.y));
     vec2 q = abs(p) - b + r;
-    return min(max(q.x, q.y), 0.0) + length(max(q, vec2(0.0))) - r;
+    vec2 qp = max(q, vec2(0.0));
+    float corner = r > 0.5 ? pow(pow(qp.x, 2.6) + pow(qp.y, 2.6), 1.0 / 2.6) : length(qp);
+    return min(max(q.x, q.y), 0.0) + corner - r;
+}
+float sdBox(vec2 p, vec2 b, vec4 rr) {
+    float d = sdBoxSE(p, b, rr);
+    if (u.attach.x + u.attach.y > 0.5) {
+        float k = u.filletK;
+        float ex = k * 0.9;
+        float x0 = -b.x - u.attach.x * ex, x1 = b.x + u.attach.y * ex;
+        vec2 hs = vec2((x1 - x0) * 0.5, 200.0);
+        vec2 qq = abs(p - vec2((x0 + x1) * 0.5, -b.y - 200.0)) - hs;
+        float dp = length(max(qq, vec2(0.0))) + min(max(qq.x, qq.y), 0.0);
+        float h = max(k - abs(d - dp), 0.0) / k;
+        d = min(d, dp) - h * h * k * 0.25;
+    }
+    return d;
 }
 vec4 over(vec4 top, vec4 bot) { return top + bot * (1.0 - top.a); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -176,15 +197,41 @@ void main() {
         float ob = (1.0 - smoothstep(u.outlineW - 0.6, u.outlineW + 0.4, -d)) * cov;
         col = over(pm(u.rimColor, ob), col);
     }
-    // moving colour rim while the assistant listens or thinks
+    // colour rim of the assistant: 1.5 px core plus a soft glow, one smooth gradient along the exact perimeter
+    // (arc length, not angle), so speed and width are even on the long sides and in the corners
     if (u.rimAmt > 0.001) {
-        float a = atan(p.y, p.x);
-        float w = 0.5 + 0.5 * sin(a * 2.0 + u.phase);
-        float w2 = 0.5 + 0.5 * sin(a * 3.0 - u.phase * 1.3 + 1.7);
-        vec4 c = mix(mix(u.colA, u.colB, w), u.colC, w2 * 0.6);
-        float inner = (1.0 - smoothstep(0.3, 2.6, -d)) * cov;
-        float outer = d > 0.0 ? exp(-d / 7.0) * (1.0 - cov) * 0.55 : 0.0;
-        col = over(pm(c, (inner + outer) * u.rimAmt), col);
+        vec4 rr = min(u.radii, vec4(min(b.x, b.y)));
+        float Lt = 2.0 * b.x - rr.x - rr.y, Lr = 2.0 * b.y - rr.y - rr.z, Lb = 2.0 * b.x - rr.z - rr.w, Ll = 2.0 * b.y - rr.w - rr.x;
+        float hp = 1.5707963;
+        float o1 = Lt, o2 = o1 + hp * rr.y, o3 = o2 + Lr, o4 = o3 + hp * rr.z, o5 = o4 + Lb, o6 = o5 + hp * rr.w, o7 = o6 + Ll;
+        float per = max(o7 + hp * rr.x, 1.0);
+        bool rt = p.x >= 0.0, bt = p.y >= 0.0;
+        float r = rt ? (bt ? rr.z : rr.y) : (bt ? rr.w : rr.x);
+        vec2 q = abs(p) - b + r;
+        float s;
+        if (q.x > 0.0 && q.y > 0.0) {
+            if (rt && !bt) s = o1 + r * atan(q.x, q.y);
+            else if (rt && bt) s = o3 + r * atan(q.y, q.x);
+            else if (!rt && bt) s = o5 + r * atan(q.x, q.y);
+            else s = o7 + r * atan(q.y, q.x);
+        } else if (q.x > q.y) {
+            if (rt) s = o2 + clamp(p.y + b.y - rr.y, 0.0, Lr);
+            else s = o6 + clamp(b.y - rr.w - p.y, 0.0, Ll);
+        } else {
+            if (!bt) s = clamp(p.x + b.x - rr.x, 0.0, Lt);
+            else s = o4 + clamp(b.x - rr.z - p.x, 0.0, Lb);
+        }
+        float tt = s / per + u.phase;
+        float ang = 6.2831853 * tt;
+        vec3 wv = vec3(0.5 + 0.5 * cos(ang), 0.5 + 0.5 * cos(ang - 2.0943951), 0.5 + 0.5 * cos(ang - 4.1887902));
+        wv = wv * wv;
+        vec3 rc = (wv.x * u.colA.rgb + wv.y * u.colB.rgb + wv.z * u.colC.rgb) / (wv.x + wv.y + wv.z);
+        if (u.rimPlain > 0.5) rc = u.colA.rgb;
+        float core = (1.0 - smoothstep(1.05, 1.65, -d)) * cov;
+        float glowIn = u.rimPlain > 0.5 ? 0.0 : exp(-max(-d, 0.0) / 4.2) * cov * 0.22;
+        float glowOut = (u.rimPlain > 0.5 || d <= 0.0) ? 0.0 : exp(-d / 5.0) * (1.0 - cov) * 0.26;
+        float ra = clamp((core * 0.92 + glowIn + glowOut) * u.rimAmt, 0.0, 1.0);
+        col = over(vec4(rc * ra, ra), col);
     }
     fragColor = col * u.qt_Opacity;
 }

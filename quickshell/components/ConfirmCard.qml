@@ -4,29 +4,33 @@ import "../core"
 import "../services"
 import "."
 
-// Confirmation for an assistant command. The exact command is shown in full as plain text and only
-// runs on an explicit click.
-Rectangle {
+// Confirmation for an assistant command, without a card: the question as text, the exact command in mono on a quiet fill, two text
+// buttons. The command is shown in full as plain text and only runs on an explicit click, 700 ms after it appeared; there is no keyboard path.
+Item {
     id: c
-    // Run arms 700 ms after the command appears, so a click meant for something else can never run it
     property bool armed: false
     property string cmd: AiService.confirmCmd
     onCmdChanged: { armed = false; if (cmd !== "") arm.restart(); }
     Component.onCompleted: if (cmd !== "") arm.restart()
     Timer { id: arm; interval: 700; onTriggered: c.armed = true }
-    implicitHeight: cc.implicitHeight + Theme.sp(20)
-    radius: Theme.radius * 0.7
-    color: Theme.chip; border.width: 1; border.color: Theme.warn
-    ColumnLayout { id: cc; x: Theme.sp(12); y: Theme.sp(10); width: parent.width - Theme.sp(24); spacing: Theme.sp(6)
-        Title { text: "Run this command?"; color: Theme.warn }
-        Label { Layout.fillWidth: true; visible: AiService.confirmReason !== ""; text: AiService.confirmReason; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone }
-        Rectangle { Layout.fillWidth: true; implicitHeight: cmd.implicitHeight + 12; radius: 6; color: Theme.surfaceAlt
-            TextEdit { id: cmd; x: 6; y: 6; width: parent.width - 12; readOnly: true; selectByMouse: true; text: AiService.confirmCmd
-                textFormat: TextEdit.PlainText; wrapMode: TextEdit.WrapAnywhere; color: Theme.text; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Theme.fs } }
-        RowLayout { Layout.fillWidth: true; spacing: Theme.sp(8)
-            Btn { active: c.armed; opacity: c.armed ? 1 : 0.4; implicitWidth: Theme.sp(70); implicitHeight: Theme.sp(28); onClicked: if (c.armed) AiService.runConfirmed()
-                Label { anchors.centerIn: parent; text: c.armed ? "Run" : "Wait"; color: c.armed ? Theme.accentText : Theme.text; font.weight: Font.DemiBold } }
-            Chip { implicitWidth: Theme.sp(70); implicitHeight: Theme.sp(28); onClicked: AiService.declineConfirm()
-                Label { anchors.centerIn: parent; text: "Cancel" } } }
+    implicitHeight: cc.implicitHeight
+    ColumnLayout { id: cc; width: parent.width; spacing: Theme.sp(8)
+        Label { text: "Run this?"; font.pixelSize: Theme.sp(16); font.weight: Font.Medium; elide: Text.ElideNone }
+        Label { Layout.fillWidth: true; visible: AiService.confirmReason !== ""; text: AiService.confirmReason; color: Theme.muted; font.pixelSize: Theme.sp(12); wrapMode: Text.Wrap; elide: Text.ElideNone }
+        Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.sp(4); implicitHeight: cmd.implicitHeight + Theme.sp(24); radius: Theme.sp(10); color: Theme.alpha(Theme.text, 0.06)
+            TextEdit { id: cmd; x: Theme.sp(12); y: Theme.sp(12); width: parent.width - Theme.sp(24); readOnly: true; selectByMouse: true; text: AiService.confirmCmd
+                textFormat: TextEdit.PlainText; wrapMode: TextEdit.WrapAnywhere; color: Theme.text; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Theme.sp(12) } }
+        RowLayout { Layout.fillWidth: true; Layout.topMargin: Theme.sp(4); spacing: Theme.sp(8)
+            Repeater { model: [{ t: "Run", run: true }, { t: "Cancel", run: false }]
+                Item { required property var modelData
+                    readonly property bool on: modelData.run ? c.armed : true
+                    implicitWidth: bl.implicitWidth + Theme.sp(24); implicitHeight: Theme.sp(32)
+                    Rectangle { anchors.fill: parent; radius: Theme.sp(10); color: Theme.alpha(Theme.text, 0.06); opacity: bm.containsMouse && parent.on ? 1 : 0
+                        Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: 120 } } }
+                    Label { id: bl; anchors.centerIn: parent; text: modelData.t; font.pixelSize: Theme.sp(14); font.weight: Font.Medium; elide: Text.ElideNone
+                        color: modelData.run ? Theme.text : Theme.muted; opacity: parent.on ? 1 : 0.4 }
+                    MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: { if (modelData.run) { if (c.armed) AiService.runConfirmed(); } else AiService.declineConfirm(); } } } }
+        }
     }
 }

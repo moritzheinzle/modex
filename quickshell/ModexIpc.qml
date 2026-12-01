@@ -1,4 +1,5 @@
 import QtQuick
+import "light"
 import Quickshell
 import Quickshell.Io
 import "core"
@@ -137,6 +138,8 @@ Item {
         function testEvent(json: string): string { if (!root.test) return "test mode off"; AiService.handle(json); return "widgets=" + AiService.widgets.length + " timers=" + AiService.timers.length; }
         function testClearWidgets(): string { if (!root.test) return "test mode off"; AiService.widgets = []; AiService.timers = []; return "cleared"; }
         function spotFill(text: string): string { if (!root.test) return "test mode off"; Island.reset(); Island.openLauncher(root.scr()); Island.spotPrefill = text; return "filled"; }
+        function testBusy(on: bool): string { if (!root.test) return "test mode off"; AiService.busy = on; return "busy=" + on; }
+        function testSpeed(): string { return root.test ? "light.rate=" + Light.rate.toFixed(3) + " t=" + Light.t.toFixed(2) : "test mode off"; }
         function spotEnter(): string { if (!root.test) return "test mode off"; Island.spotEnter(); return "mode=" + Island.spotModeText; }
         function spotMode(): string { return root.test ? Island.spotModeText + "|" + Island.spotView + "|" + AiService.prompt : "test mode off"; }
         function ccEdit(on: bool): string { if (!root.test) return "test mode off"; Island.ccEditing = on; return "edit=" + on; }

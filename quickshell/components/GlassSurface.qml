@@ -1,5 +1,6 @@
 import QtQuick
 import "../core"
+import "../light"
 
 // The one surface every island and panel is drawn with. The item's own geometry is the visible
 // shape, so windows can use it directly for input masks and blur regions. A GPU shader draws the
@@ -18,7 +19,10 @@ Item {
     property bool shadowOn: true
     property bool plate: true         // draw the glass body at all
     property real rimAmt: 0          // moving colour rim strength (assistant)
-    property real phase: Island.rimPhase
+    property bool flatEdge: true          // flat top corners lie on the screen edge (set false for floating shapes with a flat corner)
+    property real rimSpeed: 0        // wanted clock speed of the shared light (0 still, 0.5 typing, 1.6 thinking)
+    property real phase: Light.cycles
+    readonly property bool rimPlain: !Theme.blur
     property real glass: Theme.glassAmt
     property alias hovered: hh.hovered
     property Item backdrop: null          // components/Backdrop of the window this surface lives in
@@ -29,6 +33,7 @@ Item {
 
     function v4(c) { return Qt.vector4d(c.r, c.g, c.b, c.a); }
 
+    Binding { target: Light; property: "speed"; value: g.rimSpeed; when: g.rimAmt > 0.01 }
     HoverHandler { id: hh }
     PointHandler { id: ph; acceptedButtons: Qt.LeftButton; grabPermissions: PointerHandler.ApprovesTakeOverByAnything }
     property real pressAmt: ph.active ? (g.height < 90 ? 1 : 0.35) : 0
@@ -64,9 +69,12 @@ Item {
         property real hardShadow: Theme.hardShadow
         property real gradAmt: Theme.gradAmt
         property vector4d tint2: g.v4(Theme.tint2)
-        property vector4d colA: g.v4(Qt.rgba(0.35, 0.62, 1.0, 1))
-        property vector4d colB: g.v4(Qt.rgba(0.80, 0.42, 1.0, 1))
-        property vector4d colC: g.v4(Qt.rgba(1.0, 0.55, 0.45, 1))
+        property vector4d colA: Light.colA
+        property vector4d colB: Light.colB
+        property vector4d colC: Light.colC
+        property real rimPlain: g.rimPlain ? 1 : 0
+        property vector2d attach: Qt.vector2d(g.tl < 0.5 && g.flatEdge ? 1 : 0, g.tr < 0.5 && g.flatEdge ? 1 : 0)
+        property real filletK: Theme.sp(28)
         property vector4d bdRect: Qt.vector4d(g.x, g.y + (g.backdrop ? g.backdrop.originY : 0), g.backdrop ? g.backdrop.sw : 1, g.backdrop ? g.backdrop.sh : 1)
         property vector4d txtCol: g.v4(Theme.text)
         property real refr: g.lensOn ? Settings.refractStrength * Theme.sp(22) : 0
