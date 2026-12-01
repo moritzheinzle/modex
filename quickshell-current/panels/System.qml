@@ -4,6 +4,7 @@ import QtQuick.Shapes
 import "../core"
 import "../services"
 import "../ui"
+import "../shared/ui"
 
 // Live system telemetry (polled only while visible) and quick-power actions in elevated cards.
 Item {
@@ -30,17 +31,7 @@ Item {
 
         CText { x: 0; y: 0; text: m.label; px: 12; color: Pal.muted; boxH: 18 }
         CText { x: m.width - width; y: 0; text: m.extra !== "" ? m.extra : (m.pct + "%"); px: 12; bold: true; color: m.tone; boxH: 18 }
-        Rectangle {
-            id: track
-            x: 0; y: 21; width: Math.max(20, m.width); height: 6; radius: 3
-            color: Pal.chipHover
-            Rectangle {
-                width: Math.max(0, Math.min(1, m.pct / 100)) * track.width
-                height: 6; radius: 3
-                color: m.tone
-                Behavior on width { enabled: Cfg.motion; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            }
-        }
+        Bar { x: 0; y: 20; width: Math.max(20, m.width); height: 8; value: m.pct / 100; fill: m.tone; ink: Pal.text; animate: Cfg.motion }
     }
 
     component PowerPill: Item {

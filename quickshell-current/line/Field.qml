@@ -106,6 +106,8 @@ Item {
     readonly property vector4d gV3: Qt.vector4d(sOf(0, 18), sOf(0, ow - 18), gf3, ga3)
     function showGauge(kind, v) {
         if (Cfg.gauges.indexOf(kind) < 0) return;
+        // one visual per change: an open sound panel already shows it
+        if (kind !== "battery" && sEdge.want && sEdge.kind === "sound") return;
         if (kind === "volume") { gf0 = v; ga0 = 1; gh0.restart(); }
         else if (kind === "brightness") { gf1 = v; ga1 = 1; gh1.restart(); }
         else if (kind === "battery") { gf2 = v; ga2 = 1; gh2.restart(); }
@@ -119,10 +121,10 @@ Item {
         const l = AiService.runningTimers; if (l.length === 0) return 0;
         const t = l[0]; return Math.max(0, Math.min(1, (t.endsAt - AiService.nowSec) / Math.max(1, t.durationSec)));
     }
-    readonly property bool timerLit: timerRunning && Cfg.gauges.indexOf("timer") >= 0
+    readonly property bool timerLit: timerRunning && Cfg.gauges.indexOf("timer") >= 0 && !splitOpen
     onTimerLitChanged: ga3 = timerLit ? 1 : 0
     // the assistant at work: a short light running along the bottom edge, only while it is busy
-    readonly property bool aiLit: AiService.busy && isFocus && Cfg.gauges.indexOf("ai") >= 0
+    readonly property bool aiLit: AiService.busy && isFocus && !aiOpen && Cfg.gauges.indexOf("ai") >= 0
     property real aiPos: 0.35
     property real ga4: aiLit ? 0.85 : 0
     Behavior on ga4 { enabled: Cfg.motion; NumberAnimation { duration: 260 } }
@@ -131,12 +133,10 @@ Item {
     onTimerFracChanged: gf3 = timerFrac
 
     // ---- the coloured light around the open assistant; it moves only while the assistant is open, faster while it thinks
-    readonly property bool thinking: AiService.busy && userKind === "ai"
     readonly property bool aiOpen: slotUser.kind === "ai" && slotUser.want
-    property real rimA: aiOpen ? 1 : 0
-    property real rimPh: 0
-    Behavior on rimA { enabled: Cfg.motion; NumberAnimation { duration: 500 } }
-    FrameAnimation { running: f.rimA > 0.01 && Cfg.motion; onTriggered: f.rimPh = (f.rimPh + frameTime * (f.thinking ? 0.45 : 0.08)) % 1 }
+    // the colour around the assistant is the glow of its surface (Surface.qml); the line's own coloured rim stays off
+    readonly property real rimA: 0
+    readonly property real rimPh: 0
     readonly property int aiBody: slotUser.kind === "ai" ? 1 : -1
 
     // ---- panels

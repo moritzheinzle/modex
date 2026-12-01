@@ -4,6 +4,7 @@ import QtQuick.Shapes
 import "../core"
 import "../services"
 import "../ui"
+import "../shared/ui"
 
 // Top edge: bold hero clock + date header, elevated rounded calendar card, and compact timer / now-playing / weather cards.
 Item {
@@ -413,20 +414,11 @@ Item {
                             
                             clip: true
 
-                            Image {
-                                id: artImg
-                                anchors.fill: parent
-                                source: Media.art
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                sourceSize.width: 80
-                                sourceSize.height: 80
-                                visible: status === Image.Ready
-                            }
+                            RoundImage { id: artImg; anchors.fill: parent; source: Media.art; radius: 9; pixels: 80 }
 
                             Item {
                                 anchors.fill: parent
-                                visible: artImg.status !== Image.Ready
+                                visible: !artImg.ready
                                 Icon { id: mFallbackIc; anchors.centerIn: parent; size: 17; name: "music"; color: Pal.muted }
                                 Item {
                                     visible: !mFallbackIc.visible
@@ -507,19 +499,11 @@ Item {
                         }
                     }
 
-                    Rectangle {
+                    Bar {
                         visible: Media.ready && Media.length > 0
                         width: mediaCol.width
-                        height: 4
-                        radius: 2
-                        color: Pal.chipHover
-
-                        Rectangle {
-                            width: Math.max(4, Math.min(1, Media.position / Math.max(1, Media.length)) * parent.width)
-                            height: 4
-                            radius: 2
-                            color: Pal.accent
-                        }
+                        height: 8
+                        value: Media.position / Math.max(1, Media.length); fill: Pal.accent; ink: Pal.text; animate: false
 
                         MouseArea {
                             anchors.fill: parent

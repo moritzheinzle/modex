@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import "../core"
 import "../services"
 import "../ui"
+import "../shared/ui"
 
 // Hovering the resting time: the activities hang from the top edge as separate liquid drops (clock in the middle, up to three
 // beside it). One shared spring `sep` pulls them out of the middle; line.frag draws them from a field of their own. The window
@@ -159,15 +160,15 @@ PanelWindow {
     Component { id: musicC
         Item { id: m
             Timer { interval: 1000; repeat: true; running: w.visible && Media.playing; triggeredOnStart: true; onTriggered: Media.sample() }
-            Rectangle { id: art; width: Math.round(52 * w.k); height: width; radius: 12; color: Pal.chip; clip: true; y: Math.round(6 * w.k)
-                Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 128; visible: status === Image.Ready }
+            Rectangle { id: art; width: Math.round(52 * w.k); height: width; radius: 12; color: Pal.chip; y: Math.round(6 * w.k)
+                RoundImage { anchors.fill: parent; source: Media.art; radius: parent.radius; pixels: 128 }
                 Icon { anchors.centerIn: parent; name: "music"; size: Math.round(20 * w.k); color: Pal.muted; visible: Media.art === "" } }
             Column { x: art.width + 12; width: parent.width - x; y: Math.round(8 * w.k)
                 T { text: Media.ready ? Media.title : "Sample track"; color: Pal.text; px: Math.round(14 * w.k); boxH: Math.round(22 * w.k) }
                 T { text: Media.ready ? Media.artist : "Sample artist" }
                 Item { width: parent.width; height: Math.round(12 * w.k)
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 2; radius: 1; color: Pal.chip
-                        Rectangle { width: parent.width * (Media.length > 0 ? Math.min(1, Media.position / Media.length) : 0.35); height: 2; radius: 1; color: Pal.text } } } }
+                    Bar { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: Math.round(6 * w.k); ink: Pal.text; fill: Pal.accent; animate: false
+                        value: Media.length > 0 ? Media.position / Media.length : 0.35 } } }
             Row { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; spacing: 16
                 Tap { icon: "previous"; onTapped: Media.prev() }
                 Tap { icon: Media.playing ? "pause" : "play"; onTapped: Media.toggle() }
@@ -180,8 +181,8 @@ PanelWindow {
                 Big { anchors.horizontalCenter: parent.horizontalCenter; text: AiService.fmtLeft(t.secs) }
                 T { anchors.horizontalCenter: parent.horizontalCenter; text: t.tm && t.tm.label !== "" ? t.tm.label : "Timer" }
                 Item { width: parent.width; height: Math.round(10 * w.k)
-                    Rectangle { anchors.centerIn: parent; width: parent.width * 0.7; height: 3; radius: 2; color: Pal.chip
-                        Rectangle { width: parent.width * (t.tm ? Math.max(0, Math.min(1, t.secs / Math.max(1, t.tm.durationSec))) : 0.6); height: 3; radius: 2; color: Pal.accent } } }
+                    Bar { anchors.centerIn: parent; width: parent.width * 0.7; height: Math.round(6 * w.k); ink: Pal.text; fill: Pal.accent
+                        value: t.tm ? t.secs / Math.max(1, t.tm.durationSec) : 0.6 } }
                 Item { width: parent.width; height: Math.round(22 * w.k)
                     Tap { anchors.centerIn: parent; icon: "close"; visible: t.tm !== null; onTapped: AiService.removeTimer(act.tid) } } } } }
     Component { id: aiC

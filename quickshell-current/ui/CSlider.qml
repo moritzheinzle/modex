@@ -1,6 +1,7 @@
 import QtQuick
 import "../core"
 import "."
+import "../shared/ui"
 
 // Thin flat slider with an icon box on the left. Dragging tells the output (field.dragging) so the panel stays open.
 Item {
@@ -38,10 +39,8 @@ Item {
         MouseArea { id: icMa; anchors.fill: parent; enabled: s.iconClickable; hoverEnabled: s.iconClickable
             cursorShape: s.iconClickable ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: s.iconClicked() }
     }
-    Rectangle { id: track; x: s.tx; y: Math.round(s.height / 2 - 2); width: s.tw; height: 4; radius: 2; color: Pal.chipHover
-        Rectangle { width: Math.max(4, track.width * s.v); height: 4; radius: 2; color: s.tone } }
-    Rectangle { x: track.x + track.width * s.v - 7; y: Math.round(s.height / 2 - 7); width: 14; height: 14; radius: 7; color: Pal.text
-        scale: ma.pressed ? 1.15 : 1; Behavior on scale { enabled: Cfg.motion; NumberAnimation { duration: 120 } } }
+    Bar { id: track; x: s.tx; y: Math.round(s.height / 2 - 5); width: s.tw; height: 10; value: s.v; fill: s.tone; ink: Pal.text; knob: true
+        animate: Cfg.motion && !ma.pressed }
     function pick(px) { if (s.tw <= 1) return; s.moved(Math.max(0, Math.min(1, (px - s.tx) / s.tw))); }
     MouseArea {
         id: ma

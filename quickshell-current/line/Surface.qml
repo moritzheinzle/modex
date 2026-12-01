@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../core"
 import "../services"
+import "../shared/ui"
 
 // The surface of one panel slot: pre-sized to the largest the panel will be, 1x1 while idle. It draws the same line field as
 // the strips (they step aside in its area while it is live) and hosts the panel content, which appears only when the bump
@@ -101,6 +102,14 @@ PanelWindow {
         y: !w.horiz ? hit.y : (slot.edge === 0 ? hit.y : hit.y + hit.height - w.vis)
         width: slot.want && w.show > 0.5 ? (w.horiz ? hit.width : w.vis) : 0
         height: slot.want && w.show > 0.5 ? (w.horiz ? w.vis : hit.height) : 0
+    }
+
+    // the assistant's glow follows the bump as it grows; the surface's own margins leave room for it
+    AiGlow {
+        x: holder.x; y: holder.y; width: holder.width; height: holder.height
+        on: w.slot.kind === "ai" && w.slot.want; radius: Cfg.corner; margin: Math.round(52 * Cfg.scale)
+        motion: Cfg.motion; light: Pal.light; level: AiInput.level
+        mood: AiInput.recording ? "listening" : AiService.busy ? "thinking" : AiService.response !== "" ? "answer" : "idle"
     }
 
     // warm-up: compile the panels this surface can host while the shell is idle, so the first open does not hitch

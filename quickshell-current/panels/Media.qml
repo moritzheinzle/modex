@@ -4,6 +4,7 @@ import QtQuick.Shapes
 import "../core"
 import "../services"
 import "../ui"
+import "../shared/ui"
 
 // Media control panel: elevated card with album art, status badge, track info, inline transport controls, and seekable progress.
 Item {
@@ -166,20 +167,11 @@ Item {
                             
                             clip: true
 
-                            Image {
-                                id: artImg
-                                anchors.fill: parent
-                                source: Media.art
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                sourceSize.width: 112
-                                sourceSize.height: 112
-                                visible: status === Image.Ready
-                            }
+                            RoundImage { id: artImg; anchors.fill: parent; source: Media.art; radius: 11; pixels: 112 }
 
                             Item {
                                 anchors.fill: parent
-                                visible: artImg.status !== Image.Ready
+                                visible: !artImg.ready
                                 Icon { id: artMusicIc; anchors.centerIn: parent; size: 22; name: "music"; color: Pal.muted }
                                 Item {
                                     visible: !artMusicIc.visible
@@ -337,33 +329,13 @@ Item {
                             width: parent.width
                             height: 16
 
-                            Rectangle {
+                            Bar {
                                 id: seekTrack
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width
-                                height: 4
-                                radius: 2
-                                color: Pal.chipHover
-
-                                Rectangle {
-                                    width: Math.max(4, seekTrack.width * p.progressFrac)
-                                    height: 4
-                                    radius: 2
-                                    color: Pal.accent
-                                }
+                                width: parent.width; height: 8
+                                value: p.progressFrac; fill: Pal.accent; ink: Pal.text; knob: true; animate: false
                             }
 
-                            Rectangle {
-                                x: Math.max(0, Math.min(seekTrack.width - width, seekTrack.width * p.progressFrac - width / 2))
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 12
-                                height: 12
-                                radius: 6
-                                color: Pal.text
-                                opacity: (seekMa.containsMouse || seekMa.pressed) ? 1 : 0.85
-                                scale: seekMa.pressed ? 1.18 : 1
-                                Behavior on scale { enabled: Cfg.motion; NumberAnimation { duration: 100 } }
-                            }
 
                             MouseArea {
                                 id: seekMa
