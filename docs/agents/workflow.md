@@ -16,7 +16,8 @@ has no `ai/.venv`; point to the one in `~/modex/ai/.venv`.
 
 There is no automated QML test suite. Verify in a scratch environment, away from the live desktop:
 
-- run a nested niri with its own config and a scratch `HOME`/`MODEX_*`, and start the shell from the worktree
+- `tests/nested.sh islands|current OUT [script]` does this;
+- or run a nested niri with its own config and a scratch `HOME`/`MODEX_*`, and start the shell from the worktree
   inside it;
 - set `MODEX_TEST=1`: the assistant is faked, nothing is spawned, and extra IPC calls drive states
   (`testEvent`, `testWidget`, `hoverModule`, `layoutCheck`, `alignCheck`; Current: `hoverEdge`, `pose`);

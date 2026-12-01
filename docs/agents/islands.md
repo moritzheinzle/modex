@@ -29,13 +29,20 @@ A new singleton or type needs a line in the folder's `qmldir` where one exists.
   unknown keys are kept. Layouts, materials, presets and module ids are lists at the top of the file.
 - **`core/Theme.qml`** reads the resolved `theme.json` and applies material, scale and accent overrides. Sizes go
   through `Theme.sp()`.
-- **`services/AiService.qml`** is the only owner of the AI process; `sanitize()` validates every widget.
-- **`services/AiInput.qml`** (same file in both shells) owns voice, selection and screen-region input and the
+- **`shared/AiService.qml`** is the only owner of the AI process; `sanitize()` validates every widget.
+- **`shared/AiInput.qml`** owns voice, selection and screen-region input and the
   `capture.py` processes. It emits `show`/`gone`; the shell calls `closed()` when the assistant is left, which discards
   everything. These always use the `ai` island state, also with `spotlightMerge` on. `components/AskCard.qml` draws the
   wave, the chips and the thumbnail; a recording without a visible card is cancelled. Size surfaces from `AskCard.tall`,
   never from a positioner's `implicitHeight` (it is 0 while hidden and froze the Current shell in a polish loop).
 - **`ModexIpc.qml`** is the IPC surface, including `test*` calls that work only with `MODEX_TEST=1`.
+
+## Shared services
+
+`shared/` holds `AiService`, `AiInput` and `Clock` for both shells. Each shell links it as `<shell>/shared`
+(a symlink, loaded fine through `qs -c modex`), lists the singletons in `services/qmldir` as `../shared/X.qml`, and
+answers what they need in `host/Host.qml`. Shared files import only `../host`; a new `Host.` member must be added to
+both shells (`tests/test_shared.py`).
 
 ## Windows
 

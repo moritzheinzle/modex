@@ -7,8 +7,8 @@ singleton Bt Bt.qml
 singleton Media Media.qml
 singleton Notifs Notifs.qml
 singleton Pocket Pocket.qml
-singleton Clock Clock.qml
-singleton AiService AiService.qml
+singleton Clock ../shared/Clock.qml
+singleton AiService ../shared/AiService.qml
 singleton Clip Clip.qml
 singleton SysStats SysStats.qml
-singleton AiInput AiInput.qml
+singleton AiInput ../shared/AiInput.qml

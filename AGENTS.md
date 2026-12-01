@@ -9,6 +9,7 @@ Read this file first, then only the page for the area you touch.
 |---|---|---|
 | Islands shell (default) | `quickshell/` | [docs/agents/islands.md](docs/agents/islands.md) |
 | Current shell (second version) | `quickshell-current/` | [docs/agents/current.md](docs/agents/current.md) |
+| Services both shells share | `shared/` | [docs/agents/islands.md](docs/agents/islands.md) |
 | AI backend | `ai/` | [docs/agents/ai.md](docs/agents/ai.md), [ai/PROTOCOL.md](ai/PROTOCOL.md) |
 | Scripts, themes, settings, niri | `scripts/`, `themes/`, `config/niri/` | [docs/agents/system.md](docs/agents/system.md) |
 | Running tests, safe development | `tests/` | [docs/agents/workflow.md](docs/agents/workflow.md) |

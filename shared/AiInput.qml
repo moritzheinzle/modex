@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // Input for the assistant that is not typed: a recording, the selected text, a region of the screen. All capturing is done by
 // ai/capture.py; nothing is sent until the user stops the recording, picks a chip or presses Enter.
-// This file is the same in both shells. Shell parts: `show` asks to open the assistant, `gone` to hide it for the screen picker,
+// Shared by both shells. Shell parts: `show` asks to open the assistant, `gone` to hide it for the screen picker,
 // and the shell calls closed() when the user closes the assistant.
 // A recording runs only while a wave is on screen (`indicators`); without one it is cancelled.
 Singleton {

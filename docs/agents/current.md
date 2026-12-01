@@ -30,16 +30,14 @@ plus `setMode` (clean|liquid), `setStatusStyle` (notches|bezel|hidden) and test 
 
 ## Voice, selection, screen region
 
-`services/AiInput.qml` is a copy of the islands file (keep them identical); `core/Cur.qml` opens and closes the `ai`
-panel for it and `ui/AskCard.qml` draws the wave, chips and thumbnail inside `panels/Ai.qml`. While recording the
-panel's depth follows the loudness. Size it from `AskCard.tall` only (see [islands.md](islands.md)). Test IPC as in the
-islands shell.
+`core/Cur.qml` opens and closes the `ai` panel for the shared `AiInput` and `ui/AskCard.qml` draws the wave, chips and
+thumbnail inside `panels/Ai.qml`. While recording the panel's depth follows the loudness. Size it from `AskCard.tall`
+only (see [islands.md](islands.md)). Test IPC as in the islands shell.
 
-## Services are duplicated
+## Shared services
 
-`quickshell/services` and `quickshell-current/services` are separate files that have drifted apart (including
-`AiService`). A fix or protocol change usually has to be made in both. The user chose shared settings, AI and
-services for the two versions, so merging them is the intended direction, not yet done.
+`AiService`, `AiInput` and `Clock` exist once, in `shared/` (see [islands.md](islands.md)). The other services in
+`quickshell/services` and `quickshell-current/services` differ in behaviour and stay separate.
 
 ## Design direction (user's words, 2026-12-01)
 

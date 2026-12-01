@@ -2,8 +2,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "../core"
+import "../host"
 
+// Shared by both shells (see shared/qmldir); the shell parts come from its host/Host.qml.
 // The only AI process owner. argv lists only; nothing runs without a click.
 // Everything that comes from the model or a widget event is untrusted: types are checked, lengths and
 // counts are clamped, unknown kinds are ignored and nothing is ever loaded from a URL in it.
@@ -37,8 +38,8 @@ Singleton {
     readonly property bool attention: confirmCmd !== ""
     readonly property bool test: Quickshell.env("MODEX_TEST") === "1"
 
-    readonly property var env: ({ MODEX_CONFIG_DIR: Cfg.configDir, MODEX_STATE_DIR: Cfg.stateDir })
-    readonly property string script: Cfg.aiDir + "/modex_ai.py"
+    readonly property var env: ({ MODEX_CONFIG_DIR: Host.configDir, MODEX_STATE_DIR: Host.stateDir })
+    readonly property string script: Host.aiDir + "/modex_ai.py"
 
     // ---- validation helpers
     function str(x, n) { return typeof x === "string" ? x.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").slice(0, n) : ""; }
@@ -50,7 +51,7 @@ Singleton {
     function okPath(p) {
         if (typeof p !== "string" || p.length > 600 || p.charAt(0) !== "/" || /[\u0000-\u001f\u007f]/.test(p)) return false;
         if (p.split("/").some(x => x === "..")) return false;
-        return Cfg.home !== "" && p.indexOf(Cfg.home + "/") === 0;
+        return Host.home !== "" && p.indexOf(Host.home + "/") === 0;
     }
     function baseName(p) { return p.slice(p.lastIndexOf("/") + 1); }
     function openFile(p) {
@@ -181,7 +182,7 @@ Singleton {
         case "status": status = str(e.text, 120); break;
         case "transcript": { const t = str(e.text, 2000); if (t !== "") { prompt = t; lastPrompt = t; status = ""; } break; }
         case "delta": if (typeof e.text === "string") { pendingDelta += str(e.text, 2000); if (!deltaTimer.running) deltaTimer.start(); } break;
-        case "response": pendingDelta = ""; response = str(e.text, 8000); status = ""; Bus.answerReady(); break;
+        case "response": pendingDelta = ""; response = str(e.text, 8000); status = ""; Host.answerReady(); break;
         case "error": error = str(e.text, 600); break;
         case "quota": minuteLeft = num(e.minuteLeft, 0, 1e6, -1); dayLeft = num(e.dayLeft, 0, 1e7, -1); break;
         }
@@ -201,8 +202,8 @@ Singleton {
     function newChat() { cancel(); copyable = false; lastPrompt = ""; prompt = ""; response = ""; error = ""; status = ""; pendingDelta = ""; model = ""; tools = []; widgets = []; confirmCmd = ""; confirmReason = ""; confirmId = ""; runOutput = ""; nextFresh = true; }
     // how the assistant is started: the venv python when it exists (fast), else uv
     property bool hasVenv: false
-    Process { running: !root.test; command: ["test", "-x", Cfg.aiDir + "/.venv/bin/python"]; onExited: code => root.hasVenv = code === 0 }
-    function base() { return hasVenv ? [Cfg.aiDir + "/.venv/bin/python", script] : [Cfg.uvPath, "run", "--project", Cfg.aiDir, script]; }
+    Process { running: !root.test; command: ["test", "-x", Host.aiDir + "/.venv/bin/python"]; onExited: code => root.hasVenv = code === 0 }
+    function base() { return hasVenv ? [Host.aiDir + "/.venv/bin/python", script] : [Host.uvPath, "run", "--project", Host.aiDir, script]; }
     // runs in its own session; the first line it prints is the group id, so cancel can end the whole child tree
     function wrap(argv) { return ["setsid", "sh", "-c", "echo \"$$\"; exec \"$@\"", "sh"].concat(argv); }
     property int pgid: 0
@@ -311,6 +312,10 @@ Singleton {
             timer: { id: "t-test-1", label: "Pasta", durationSec: 300, startedAt: now - 60, endsAt: now + 240, status: "running" },
             math: { operation: "definite_integral", input: "integrate x^2 from 0 to 1", result: "1/3", numeric: "0.3333333333", latex: "\\int_{0}^{1} x^{2}\\,dx = \\frac{1}{3}" },
             system: { load1: 0.84, cpuCount: 16, uptimeSec: 14230, ramUsedGb: 8.4, ramTotalGb: 32, ramPct: 26, diskUsedGb: 142.3, diskTotalGb: 930, diskPct: 15, batteryPct: 82, batteryStatus: "Discharging" },
+            files: { query: "report", count: 2, truncated: false, files: [
+                { name: "Report 2026.pdf", path: Host.home + "/Documents/Report 2026.pdf", dir: Host.home + "/Documents" },
+                { name: "report-draft.odt", path: Host.home + "/Downloads/report-draft.odt", dir: Host.home + "/Downloads" }] },
+            list: { title: "To-do", icon: "☑", footer: "1 open", items: [{ id: 1, text: "buy milk", done: false }, { id: 2, text: "call mom", done: true }] },
             sources: { items: [{ title: "kernel.org", url: "https://www.kernel.org/" }, { title: "Arch Linux news", url: "https://archlinux.org/news/" }] },
             card: { title: "USD to EUR", subtitle: "Approximate conversion", icon: "⇄", items: [{ label: "100 USD", value: "94.20 EUR" }, { label: "1 USD", value: "0.942 EUR" }], footer: "Updated today" }
         };
@@ -326,7 +331,7 @@ Singleton {
             const q = fake.q;
             root.testEvent({ type: "route", model: "local-fastpath", tier: "Fast" });
             let any = false;
-            for (const k of ["weather", "timer", "math", "system", "card", "list", "sources"]) if (q.indexOf(k) >= 0) { root.testEvent({ type: "widget", kind: k, data: root.testSet(k) }); any = true; }
+            for (const k of ["weather", "timer", "math", "system", "card", "files", "list", "sources"]) if (q.indexOf(k) >= 0) { root.testEvent({ type: "widget", kind: k, data: root.testSet(k) }); any = true; }
             if (q.indexOf("evil") >= 0) root.testEvent({ type: "widget", kind: "weather", data: { location: "<b>x</b>".repeat(100), tempC: "hot", icon: "lava", forecast: "no" } });
             if (q.indexOf("unknown") >= 0) root.testEvent({ type: "widget", kind: "hologram", data: { a: 1 } });
             if (q.indexOf("confirm") >= 0) root.testEvent({ type: "confirm", command: "rm -rf ~/test", reason: "test" });

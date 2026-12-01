@@ -2,10 +2,10 @@ singleton Niri Niri.qml
 singleton Media Media.qml
 singleton Notifs Notifs.qml
 singleton Sys Sys.qml
-singleton AiService AiService.qml
+singleton AiService ../shared/AiService.qml
 singleton Shelf Shelf.qml
 singleton Focus Focus.qml
-singleton Clock Clock.qml
+singleton Clock ../shared/Clock.qml
 singleton Connect Connect.qml
 singleton Clipboard Clipboard.qml
-singleton AiInput AiInput.qml
+singleton AiInput ../shared/AiInput.qml

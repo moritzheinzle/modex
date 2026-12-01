@@ -1,0 +1,3 @@
+singleton AiService AiService.qml
+singleton AiInput AiInput.qml
+singleton Clock Clock.qml
