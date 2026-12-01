@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """modex-theme: validate, render and atomically apply a Modex theme.
 
-  modex-theme list | current | apply <id> | refresh  [--out DIR] [--dry-run]
+  modex-theme list | current | apply <id> | refresh | wallpaper-palette [--image FILE]  [--out DIR] [--dry-run]
 
 Environment: MODEX_STATE_DIR (default ~/.local/state/modex),
              MODEX_CONFIG_DIR (default ~/.config/modex),
@@ -157,9 +157,9 @@ def load_theme(tid: str) -> dict:
 
 # ---------------------------------------------------------------- matugen
 
-def matugen_palette(base: dict) -> dict | None:
+def matugen_palette(base: dict, image: Path | None = None) -> dict | None:
     """Derive a palette from the wallpaper via matugen; None on any failure."""
-    wp = config_dir() / "wallpaper"
+    wp = image or (config_dir() / "wallpaper")
     try:
         img = wp.resolve(strict=True)
         if not img.is_file():
@@ -170,7 +170,7 @@ def matugen_palette(base: dict) -> dict | None:
     if not exe:
         return None
     try:
-        r = subprocess.run([exe, "image", str(img), "--json", "hex", "--dry-run"],
+        r = subprocess.run([exe, "image", str(img), "--json", "hex", "--dry-run", "--prefer", "saturation"],
                            capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
         if r.returncode != 0:
             return None
@@ -560,12 +560,21 @@ def main(argv: list[str]) -> int:
                 print(i)
         elif cmd == "current" and len(args) == 1:
             print(current_id(out or state_dir()))
+        elif cmd == "wallpaper-palette" and len(args) in (1, 3):
+            # read-only: prints the palette derived from the wallpaper (or --image FILE); fails when matugen or the image is missing
+            img = Path(args[2]) if len(args) == 3 and args[1] == "--image" else None
+            if len(args) == 3 and img is None:
+                raise ThemeError("usage: wallpaper-palette [--image FILE]")
+            d = matugen_palette(load_theme("wallpaper"), img)
+            if not d:
+                raise ThemeError("no wallpaper palette (matugen or the image is missing)")
+            print(json.dumps(d))
         elif cmd == "apply" and len(args) == 2:
             apply(args[1], out, dry)
         elif cmd == "refresh" and len(args) == 1:
             apply(current_id(out or state_dir()), out, dry)
         else:
-            print("usage: modex-theme list | current | apply <id> | refresh  [--out DIR] [--dry-run]", file=sys.stderr)
+            print("usage: modex-theme list | current | apply <id> | refresh | wallpaper-palette [--image FILE]  [--out DIR] [--dry-run]", file=sys.stderr)
             return 2
     except ThemeError as e:
         print(f"modex-theme: {e}", file=sys.stderr)

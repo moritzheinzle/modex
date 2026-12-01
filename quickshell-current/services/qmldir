@@ -1,0 +1,11 @@
+singleton Niri Niri.qml
+singleton Audio Audio.qml
+singleton Bright Bright.qml
+singleton Power Power.qml
+singleton Net Net.qml
+singleton Bt Bt.qml
+singleton Media Media.qml
+singleton Notifs Notifs.qml
+singleton Pocket Pocket.qml
+singleton Clock Clock.qml
+singleton AiService AiService.qml

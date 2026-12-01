@@ -1,0 +1,4 @@
+singleton Bus Bus.qml
+singleton Cfg Cfg.qml
+singleton Pal Pal.qml
+singleton Cur Cur.qml

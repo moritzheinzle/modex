@@ -66,7 +66,7 @@ Singleton {
         right: ["tray", "volume", "network", "battery", "notifications"],
         hub: ["ask", "calendar", "notifications", "system", "media", "shelf"],
         refraction: "wallpaper", refractStrength: 0.6, dispersion: 0.35, glassTint: 0.5, blurLook: 0.35,
-        statusStyle: "rings", spotlightMerge: true, mediaHover: true, hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
+        statusStyle: "rings", spotlightMerge: true, mediaHover: true, splitOn: true, splitKinds: ["music", "timer", "focus", "ai", "charging", "files"], hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
         barOpacity: 1, wallpaper: "", ai: { perMinute: 10, perDay: 200 }, osd: true, focusMinutes: 25
     })
 
@@ -122,6 +122,8 @@ Singleton {
         o.statusStyle = statusStyles.indexOf(c.statusStyle) >= 0 ? c.statusStyle : d.statusStyle;
         o.spotlightMerge = bool(c.spotlightMerge, d.spotlightMerge);
         o.mediaHover = bool(c.mediaHover, d.mediaHover);
+        o.splitOn = bool(c.splitOn, d.splitOn);
+        o.splitKinds = Array.isArray(c.splitKinds) ? c.splitKinds.filter(x => d.splitKinds.indexOf(x) >= 0) : d.splitKinds;
         o.hubWidget = widgetKinds.indexOf(c.hubWidget) >= 0 ? c.hubWidget : "";
         o.ccExpanded = bool(c.ccExpanded, d.ccExpanded);
         o.focusSleepMute = bool(c.focusSleepMute, d.focusSleepMute);
@@ -203,6 +205,9 @@ Singleton {
     readonly property string statusStyle: v.statusStyle
     readonly property bool spotlightMerge: v.spotlightMerge
     readonly property bool mediaHover: v.mediaHover          // hovering the media art in the centre island expands the media card
+    readonly property bool splitOn: v.splitOn                // hovering the centre island separates it into one sub-island per activity
+    readonly property var splitKinds: v.splitKinds
+    function setSplitKind(k, on) { set("splitKinds", on ? splitKinds.filter(x => x !== k).concat([k]) : splitKinds.filter(x => x !== k)); }
     readonly property string hubWidget: v.hubWidget
     readonly property bool ccExpanded: v.ccExpanded
     readonly property bool focusSleepMute: v.focusSleepMute

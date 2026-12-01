@@ -194,5 +194,25 @@ class Migrate(unittest.TestCase):
             self.assertEqual(os.readlink(d / "niri/theme.kdl"), str(d / "old.kdl"))
 
 
+class WallpaperPalette(unittest.TestCase):
+    def test_missing_image_fails_cleanly(self):
+        r = run(THEME, "wallpaper-palette", "--image", "/nonexistent/none.jpg")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+
+    def test_bad_usage(self):
+        self.assertNotEqual(run(THEME, "wallpaper-palette", "--bogus", "x").returncode, 0)
+
+    @unittest.skipUnless(shutil.which("matugen"), "matugen not installed")
+    def test_palette_is_readable(self):
+        with tempfile.TemporaryDirectory() as d:
+            img = Path(d) / "w.ppm"
+            img.write_bytes(b"P6 4 4 255\n" + bytes([40, 90, 160]) * 16)
+            r = run(THEME, "wallpaper-palette", "--image", img)
+            if r.returncode == 0:
+                t = json.loads(r.stdout)
+                self.assertGreaterEqual(mt.contrast(t["text"], t["surface"]), 4.5)
+
+
 if __name__ == "__main__":
     unittest.main()

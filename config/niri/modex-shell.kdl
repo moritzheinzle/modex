@@ -4,10 +4,12 @@
 //   Mod+Space      assistant        Mod+D          launcher
 //   Mod+Shift+C    calendar         Mod+S          settings
 //   Mod+Shift+T    cycle theme      Mod+Backspace  dismiss any overlay
+//   Mod+Shift+S    switch between the islands shell and Current (modex-ctl shell toggle)
 // Never bind bare Escape: niri would take it away from every application.
 //
 
-spawn-at-startup "qs" "-c" "modex"
+// starts exactly one shell: the one chosen in shell.json ("shell": "islands" | "current")
+spawn-at-startup "/home/mo/modex/scripts/modex-ctl" "start"
 
 binds {
     Mod+Space hotkey-overlay-title="Modex: Assistant" { spawn "/home/mo/modex/scripts/modex-ctl" "assistant"; }
@@ -15,5 +17,6 @@ binds {
     Mod+Shift+C hotkey-overlay-title="Modex: Calendar" { spawn "/home/mo/modex/scripts/modex-ctl" "calendar"; }
     Mod+S hotkey-overlay-title="Modex: Settings" { spawn "/home/mo/modex/scripts/modex-ctl" "settings"; }
     Mod+Shift+T hotkey-overlay-title="Modex: Cycle theme" { spawn "/home/mo/modex/scripts/modex-ctl" "theme" "cycle"; }
+    Mod+Shift+S hotkey-overlay-title="Modex: Switch shell" { spawn "/home/mo/modex/scripts/modex-ctl" "shell" "toggle"; }
     Mod+Backspace hotkey-overlay-title="Modex: Dismiss" { spawn "/home/mo/modex/scripts/modex-ctl" "dismiss"; }
 }

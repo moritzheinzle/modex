@@ -142,9 +142,11 @@ Item {
                 Section { title: "Spotlight and assistant"; desc: "Mod+Space and Mod+D open the same field."; visible: c.m("spotlight assistant launcher ask merge separate")
                     SettingRow { label: "One field for apps and the assistant"; desc: "Apps, windows, settings and the calculator answer instantly; anything else is asked. Turn off to keep launcher and assistant separate."
                         Toggle { checked: Settings.spotlightMerge; onToggled: v => Settings.set("spotlightMerge", v) } } }
-                Section { title: "Media"; desc: "The centre island opens nothing by hovering, except this."; visible: c.m("media hover album art player")
-                    SettingRow { label: "Expand the media card on hover"; desc: "Hover the album art in the centre island to open the player card."
-                        Toggle { checked: Settings.mediaHover; onToggled: v => Settings.set("mediaHover", v) } } }
+                Section { title: "Activities"; desc: "Hover the centre island and it separates into one sub-island per activity."; visible: c.m("activities hover split media music timer focus charging files sub island")
+                    SettingRow { label: "Separate on hover"; desc: "Clock, music, timers, focus, assistant, charging and the drop shelf, side by side."
+                        Toggle { checked: Settings.splitOn; onToggled: v => Settings.set("splitOn", v) } }
+                    Repeater { model: [{ k: "music", n: "Music" }, { k: "timer", n: "Timers" }, { k: "focus", n: "Focus session" }, { k: "ai", n: "Assistant" }, { k: "charging", n: "Charging" }, { k: "files", n: "Drop shelf" }]
+                        SettingRow { required property var modelData; label: modelData.n; Toggle { checked: Settings.splitKinds.indexOf(modelData.k) >= 0; onToggled: v => Settings.setSplitKind(modelData.k, v) } } } }
                 Section { title: "Shown in the island"; desc: "Which events may pop into the island."; visible: c.m("events volume brightness microphone battery wi-fi bluetooth workspace theme focus notification")
                     Repeater { model: Settings.eventKeys
                         SettingRow { required property string modelData; label: Settings.eventNames[modelData]; Toggle { checked: Settings.events[modelData] !== false; onToggled: v => Settings.setEvent(modelData, v) } } }

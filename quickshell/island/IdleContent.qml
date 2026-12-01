@@ -24,7 +24,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 48; visible: status === Image.Ready }
             Icon { anchors.centerIn: parent; name: "music"; size: Theme.sp(12); color: Theme.muted; visible: Media.art === "" }
-            HoverHandler { enabled: Settings.mediaHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) } }
+            }
         // assistant timers: a small progress ring and the live countdown (the end date drives it, so it cannot drift)
         Row { id: tmr; visible: AiService.runningTimers.length > 0; spacing: Theme.sp(5); anchors.verticalCenter: parent.verticalCenter
             readonly property var t: AiService.runningTimers.length > 0 ? AiService.runningTimers[0] : null
@@ -52,7 +52,7 @@ Item {
             readonly property string trackKey: Media.title + "|" + c.playing
             onTrackKeyChanged: { recent = true; calm.restart(); }
             Timer { id: calm; interval: 4000; onTriggered: bars.recent = false }
-            HoverHandler { id: barsHover; enabled: Settings.mediaHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) }
+            HoverHandler { id: barsHover }
             // bars slide inside a clipped cell with render-thread animators: no per-frame JS on the GUI thread
             Repeater { model: 4
                 Item { required property int index

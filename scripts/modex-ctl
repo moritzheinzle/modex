@@ -21,7 +21,9 @@ Usage: modex-ctl <command> [args]
   osd <volume|brightness|mic|power|network|bluetooth|workspace|theme|focus> [0..1]
   brightness <up|down|0-100>   backlight (works without the shell and without brightnessctl)
   doctor                check tools, versions, config, links and the running shell (read-only, prints fixes)
-  restart               restart the shell (qs -c modex)
+  shell <islands|current|toggle|which>   choose the shell (key shell in shell.json), exactly one runs
+  start                 start the configured shell unless one runs (used at login)
+  restart               restart the configured shell
   state                 island state as "state|output|kbd"
   assistant [prompt]
   custom <title> [subtitle] [icon] [durationMs]
@@ -35,12 +37,100 @@ in_list() { # in_list <word> <list>
     case " $2 " in *" $1 "*) return 0 ;; *) return 1 ;; esac
 }
 
-ipc_call() { # ipc_call <function> [args...]
-    local out rc=0
-    command -v qs >/dev/null 2>&1 || die "qs (quickshell) not found in PATH"
-    out=$(qs -c modex ipc call modex "$@" 2>&1) || rc=$?
+# ---- which shell: "islands" (qs -c modex) or "current" (qs -p quickshell-current); both answer to IPC target "modex"
+QS="${MODEX_QS:-qs}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CUR_DIR="${MODEX_CURRENT_DIR:-$HERE/../quickshell-current}"
+CONF_DIR="${MODEX_CONFIG_DIR:-$HOME/.config/modex}"
+
+shell_conf() { # the validated "shell" key of shell.json: islands (default) or current
+    python3 - "$CONF_DIR/shell.json" <<'PY' 2>/dev/null || echo islands
+import json, sys
+try:
+    v = json.load(open(sys.argv[1])).get("shell")
+except Exception:
+    v = None
+print(v if v in ("islands", "current") else "islands")
+PY
+}
+shell_save() { # shell_save islands|current : atomic, every other key kept
+    mkdir -p "$CONF_DIR"
+    python3 - "$CONF_DIR/shell.json" "$1" <<'PY'
+import json, os, sys, tempfile
+p, v = sys.argv[1], sys.argv[2]
+try:
+    d = json.load(open(p))
+    if not isinstance(d, dict):
+        d = {}
+except Exception:
+    d = {}
+d["shell"] = v
+fd, t = tempfile.mkstemp(dir=os.path.dirname(p), prefix=".shell.json.")
+with os.fdopen(fd, "w") as f:
+    json.dump(d, f, indent=2)
+    f.write("\n")
+os.replace(t, p)
+PY
+}
+probe() { # probe islands|current: does that shell answer on IPC?
+    case "$1" in
+        islands) "$QS" -c modex ipc call modex islandState >/dev/null 2>&1 ;;
+        current) "$QS" -p "$CUR_DIR" ipc call modex islandState >/dev/null 2>&1 ;;
+        *) return 1 ;;
+    esac
+}
+running() { # prints the running shell, nothing when none
+    local s
+    for s in current islands; do probe "$s" && { echo "$s"; return 0; }; done
+    return 1
+}
+qs_target() { # qs_target <which> args... : run qs against that shell
+    local w="$1"; shift
+    if [ "$w" = current ]; then "$QS" -p "$CUR_DIR" "$@"; else "$QS" -c modex "$@"; fi
+}
+stop_shell() { qs_target "$1" kill >/dev/null 2>&1 || true; }
+start_shell() { # start_shell <which> : detached
+    if [ "$1" = current ]; then nohup "$QS" -p "$CUR_DIR" >/dev/null 2>&1 &
+    else nohup "$QS" -c modex >/dev/null 2>&1 &
+    fi
+}
+wait_up() { # wait_up <which> <seconds>
+    local n=$(( $2 * 5 ))
+    while [ "$n" -gt 0 ]; do probe "$1" && return 0; sleep 0.2; n=$((n - 1)); done
+    return 1
+}
+wait_none() { # both gone: the old one has released its notification service name
+    local n=25
+    while [ "$n" -gt 0 ]; do
+        if ! probe islands && ! probe current; then sleep 0.3; return 0; fi
+        sleep 0.2; n=$((n - 1))
+    done
+    return 1
+}
+switch_to() { # exactly one shell runs afterwards; falls back to islands if the new one is not up within 5 s
+    local want="$1" o
+    command -v "$QS" >/dev/null 2>&1 || die "qs (quickshell) not found in PATH"
+    if [ "$(running || true)" = "$want" ]; then echo "$want already running"; return 0; fi
+    for o in islands current; do probe "$o" && stop_shell "$o"; done
+    wait_none || die "the old shell did not exit within 5 s; not starting a second one"
+    start_shell "$want"
+    if wait_up "$want" 5; then echo "$want"; return 0; fi
+    echo "modex-ctl: $want did not start within 5 s, falling back to islands" >&2
+    stop_shell "$want"; wait_none || true
+    shell_save islands
+    start_shell islands
+    wait_up islands 5 || die "islands did not start either"
+    echo "islands (fallback)"; return 1
+}
+
+ipc_call() { # ipc_call <function> [args...]: reaches whichever shell is running
+    local out rc=0 w
+    command -v "$QS" >/dev/null 2>&1 || die "qs (quickshell) not found in PATH"
+    w=$(running || true)
+    [ -n "$w" ] || die "no shell is running (start one: modex-ctl start)"
+    out=$(qs_target "$w" ipc call modex "$@" 2>&1) || rc=$?
     if [ "$rc" -ne 0 ]; then
-        die "shell not running or call '$1' failed (is 'qs -c modex' started?): ${out:-no output}"
+        die "call '$1' failed on the $w shell: ${out:-no output}"
     fi
     [ -z "$out" ] || printf '%s\n' "$out"
 }
@@ -113,15 +203,36 @@ PY
             else warn "$l missing"; fi
         done
         echo "Shell"
-        if command -v qs >/dev/null 2>&1 && st=$(qs -c modex ipc call modex islandState 2>&1); then ok "running: $st"; else fail "shell not running. Start it: modex-ctl restart"; fi
+        ok "configured: $(shell_conf) (modex-ctl shell islands|current|toggle)"
+        if command -v "$QS" >/dev/null 2>&1; then
+            n=0
+            for w in islands current; do
+                if probe "$w"; then n=$((n + 1)); ok "running: $w ($(qs_target "$w" ipc call modex islandState 2>&1))"; fi
+            done
+            [ "$n" -eq 0 ] && fail "no shell running. Start it: modex-ctl start"
+            [ "$n" -gt 1 ] && fail "both shells run (two notification servers). Fix: modex-ctl shell $(shell_conf)"
+        fi
+        [ -d "$CUR_DIR" ] && ok "current shell files: $CUR_DIR" || warn "current shell files missing: $CUR_DIR"
         exit $bad
         ;;
+    shell)
+        case "${1:-}" in
+            islands|current) shell_save "$1"; switch_to "$1" || true ;;
+            toggle) if [ "$(running || shell_conf)" = current ]; then t=islands; else t=current; fi
+                    shell_save "$t"; switch_to "$t" || true ;;
+            which) shell_conf ;;
+            *) die "shell needs islands, current, toggle or which" ;;
+        esac
+        ;;
+    start)
+        r=$(running || true)
+        if [ -n "$r" ]; then echo "$r already running"; else switch_to "$(shell_conf)" || true; fi
+        ;;
     restart)
-        command -v qs >/dev/null 2>&1 || die "qs (quickshell) not found in PATH"
-        qs -c modex kill >/dev/null 2>&1 || true
-        sleep 0.5
-        nohup qs -c modex >/dev/null 2>&1 &
-        echo "restarted"
+        w=$(shell_conf)
+        for o in islands current; do probe "$o" && stop_shell "$o"; done
+        wait_none || die "the old shell did not exit"
+        switch_to "$w" || true
         ;;
     state)     ipc_call islandState ;;
     brightness)
@@ -140,7 +251,7 @@ PY
         raw=$(( (max * pct + 50) / 100 )); [ "$raw" -ge 1 ] || raw=1
         busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetBrightness ssu backlight "$name" "$raw" >/dev/null 2>&1 \
             || { command -v brightnessctl >/dev/null 2>&1 && brightnessctl -q set "${pct}%" >/dev/null 2>&1; } || die "could not set brightness (logind refused and brightnessctl is missing)"
-        qs -c modex ipc call modex showOsd brightness "$(awk -v p="$pct" 'BEGIN{printf "%.2f", p/100}')" >/dev/null 2>&1 || true
+        ( ipc_call showOsd brightness "$(awk -v p="$pct" 'BEGIN{printf "%.2f", p/100}')" ) >/dev/null 2>&1 || true
         echo "brightness=$pct"
         ;;
     osd)
