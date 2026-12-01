@@ -57,6 +57,8 @@ Singleton {
 
     // ---- hover split: the resting pill separates into one sub-island per current activity (see island/SplitContent.qml)
     property string splitScreen: ""      // output whose pill is split by hover (set after 60 ms of intent; cleared 250 ms after leaving)
+    property bool splitPinned: false     // a click on the group keeps it open until dismissed
+    property string splitPending: ""
     property var testActs: []            // test only: force activities on ("music", "timer", "focus", "ai", "charging", "files")
     readonly property var activitiesRaw: {
         const t = testActs, has = k => t.indexOf(k) >= 0, on = k => Settings.splitKinds.indexOf(k) >= 0;
@@ -82,7 +84,7 @@ Singleton {
         if (others.length > 4) others = others.slice(0, 3).concat([{ id: "more", kind: "more", w: 140, n: others.length - 3 }]);
         const left = [], right = [];
         others.forEach((a, i) => { if (i % 2 === 0) right.push(a); else left.push(a); });
-        return left.reverse().concat([{ id: "clock", kind: "clock", w: others.length === 0 ? 190 : 130 }], right);
+        return left.reverse().concat([{ id: "clock", kind: "clock", w: others.length === 0 ? 200 : 160 }], right);
     }
     // Pure: widths in, rectangles out (relative to the group box). One row when it fits (odd count: the clock is exactly in the
     // middle of the box, even count: the whole row is centred), otherwise two rows below each other, each centred.
@@ -123,6 +125,7 @@ Singleton {
             if (answerShow) return "answer";
             if (osdItem !== null && osdItem.screen === s) return "osd";
         }
+        if (splitScreen === s && userState === "" && Settings.splitOn) return "split";
         if (mediaOpen && mediaScreen === s && Media.has) return "media";
         return hasActivity ? "activity" : "idle";
     }
@@ -259,8 +262,14 @@ Singleton {
     function dragLeave(s) { if (dragScreen === s) dragScreen = ""; }
     function dropped(s) { dragScreen = ""; dropHold = true; dropScreen = s; dropTimer.restart(); }
     function mediaIn(s) { mediaTimer.stop(); mediaOpen = true; mediaScreen = s; }
-    function splitIn(s) { splitScreen = s; }
-    function splitOut(s) { if (splitScreen === s) splitScreen = ""; }
+    // pointer over the pill or one of the drops of output s: split after 60 ms, flow back 250 ms after leaving
+    function splitHover(s, on) {
+        if (on) { splitOutT.stop(); if (splitScreen !== s) { splitPending = s; splitInT.restart(); } }
+        else { if (splitPending === s) { splitPending = ""; splitInT.stop(); } if (splitScreen === s && !splitPinned) splitOutT.restart(); }
+    }
+    function splitClose() { splitInT.stop(); splitOutT.stop(); splitPending = ""; splitPinned = false; splitScreen = ""; }
+    Timer { id: splitInT; interval: 60; onTriggered: { if (root.splitPending !== "") { root.splitPinned = false; root.splitScreen = root.splitPending; } root.splitPending = ""; } }
+    Timer { id: splitOutT; interval: 250; onTriggered: if (!root.splitPinned) root.splitScreen = "" }
     function mediaOut() { mediaTimer.restart(); }
     function copy(text) { copyProc.command = ["wl-copy", "--", text]; copyProc.running = true; }
 
@@ -268,7 +277,10 @@ Singleton {
     function closeUser() { userState = ""; }
     // input that is not typed (voice, selection, screen region) always uses the assistant island; leaving it discards the input
     property bool switching: false
-    onUserStateChanged: if (userState !== "ai" && !switching) AiInput.closed()
+    onUserStateChanged: {
+        if (userState !== "") splitClose();
+        if (userState !== "ai" && !switching) AiInput.closed();
+    }
     Connections { target: AiInput
         function onShow() {
             if (root.userState === "ai") return;
@@ -279,7 +291,7 @@ Singleton {
         }
         function onGone() { root.switching = true; root.userState = ""; root.switching = false; } }
     function reset() {
-        AiInput.closed();
+        AiInput.closed(); splitClose();
         userState = ""; answerShow = false; dropHold = false; dragScreen = ""; mediaOpen = false;
         osdItem = null; Notifs.clearToasts();
     }

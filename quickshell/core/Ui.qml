@@ -27,7 +27,7 @@ Singleton {
     function grab() { grabKey = Island.ownerKey; grabbed = true; }
     function release() { grabbed = false; }
 
-    readonly property bool needsCatcher: pinned || kbd || Island.userState !== ""
+    readonly property bool needsCatcher: pinned || kbd || Island.userState !== "" || Island.splitPinned
 
     function hover(id, screenName, x, side) {
         if (Island.userState !== "") return;   // a user-opened island owns the pointer

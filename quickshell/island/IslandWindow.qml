@@ -24,7 +24,7 @@ PanelWindow {
     readonly property bool conn: Settings.layout === "connected"
     readonly property bool hair: Settings.layout === "hairline"
     readonly property bool plateSides: !frame && Settings.layout !== "strip"
-    readonly property bool cRest: st === "idle" || st === "activity"
+    readonly property bool cRest: st === "idle" || st === "activity" || st === "split"
     readonly property real padS: Theme.sp(10)
     readonly property real maxIslandH: scr.height - (frame ? Theme.bar + Island.frameW : topY) - Theme.glassMargin - Theme.sp(8)
     property bool dock: false
@@ -40,9 +40,11 @@ PanelWindow {
     // ---- buffer: small while all islands are small, big while one is large; never resized mid-morph
     readonly property real compactLimit: Theme.sp(84)
     readonly property real compactH: topY + compactLimit + Theme.glassMargin
-    readonly property real tallNeed: Math.min(scr.height, Math.max(isL.ty + isL.th, isC.ty + isC.th, isR.ty + isR.th) + Theme.glassMargin * 2)
-    readonly property bool needTall: Math.max(isL.ty + isL.th, isC.ty + isC.th, isR.ty + isR.th) > topY + compactLimit
-    readonly property bool settledSmall: Math.max(isL.surf.y + isL.surf.height, isC.surf.y + isC.surf.height, isR.surf.y + isR.surf.height) <= topY + compactLimit + 1
+    readonly property real splitBottom: st === "split" || splitShown ? topY + splitLay.ch : 0
+    readonly property real lowest: Math.max(isL.ty + isL.th, isC.ty + isC.th, isR.ty + isR.th, splitBottom)
+    readonly property real tallNeed: Math.min(scr.height, lowest + Theme.glassMargin * 2)
+    readonly property bool needTall: lowest > topY + compactLimit
+    readonly property bool settledSmall: Math.max(isL.surf.y + isL.surf.height, isC.surf.y + isC.surf.height, isR.surf.y + isR.surf.height) <= topY + compactLimit + 1 && !splitShown
     property real bufH: compactH
     onTallNeedChanged: if (needTall) bufH = Math.max(bufH, Math.min(scr.height, Math.ceil(tallNeed / 80) * 80))
     onNeedTallChanged: { if (needTall) bufH = Math.max(bufH, Math.min(scr.height, Math.ceil(tallNeed / 80) * 80)); else if (settledSmall) bufH = compactH; }
@@ -54,20 +56,43 @@ PanelWindow {
         wantCapture: win.needTall || win.openSide !== "" || win.st === "media" || win.st === "drop" || win.st === "confirm" }
     mask: Region {
         Region { item: isL.maskItem }
-        Region { item: isC.maskItem }
+        Region { item: win.splitShown ? null : isC.maskItem }
         Region { item: isR.maskItem }
+        // split: the drops only, plus the resting pill's place so the pointer never falls into a gap as they part
+        Region { item: win.st === "split" ? pillMask : null }
+        Region { item: m0 } Region { item: m1 } Region { item: m2 } Region { item: m3 } Region { item: m4 }
     }
     BackgroundEffect.blurRegion: Theme.blur ? blurReg : null
     Region { id: blurReg
         Region { item: isL.plate && isL.tw > 1 ? isL.surf : null; radius: isL.surf.blurRadius }
-        Region { item: isC.plate && isC.tw > 1 ? isC.surf : null; radius: isC.surf.blurRadius }
+        Region { item: isC.plate && isC.tw > 1 && !win.splitShown ? isC.surf : null; radius: isC.surf.blurRadius }
+        Region { item: win.splitShown ? m0 : null; radius: Theme.radius } Region { item: win.splitShown ? m1 : null; radius: Theme.radius }
+        Region { item: win.splitShown ? m2 : null; radius: Theme.radius } Region { item: win.splitShown ? m3 : null; radius: Theme.radius }
+        Region { item: win.splitShown ? m4 : null; radius: Theme.radius }
         Region { item: isR.plate && isR.tw > 1 ? isR.surf : null; radius: isR.surf.blurRadius } }
+
+    // ---- hover split: one shared spring `sep` moves every drop from the resting pill to its slot
+    readonly property real splitK: Theme.sp(100) / 100
+    readonly property var splitLay: Island.splitLayout(Island.splitOrder(Island.activities),
+        width - 2 * (marginX + gapX + Math.max(wL[wL.length - 1] || 0, wR[wR.length - 1] || 0)), Theme.sp(8), Theme.sp(96), splitK)
+    property real sep: st === "split" && gate ? 1 : 0
+    Behavior on sep { enabled: Theme.motion && (win.cRest); SpringAnimation { spring: 3.4; damping: 0.34; epsilon: 0.002 } }
+    readonly property bool splitShown: cRest && sep > 0.004
+    readonly property real restW: sIdle.item ? sIdle.item.implicitWidth : Theme.sp(Settings.islandWidth)
+    readonly property rect pill: Qt.rect((width - restW) / 2, topY, restW, rowH)
+    readonly property bool splitHov: (st === "split" && splitArea.hovered) || (cRest && st !== "split" && isC.hovered)
+    onSplitHovChanged: if (Settings.splitOn) Island.splitHover(name, splitHov)
+    component DropBox: Item { property int i: 0
+        readonly property var b: win.splitShown && i < split.boxes.length ? split.boxes[i] : Qt.vector4d(0, 0, 0, 0)
+        x: b.x; y: b.y; width: b.z; height: b.w }
+    DropBox { id: m0; i: 0 } DropBox { id: m1; i: 1 } DropBox { id: m2; i: 2 } DropBox { id: m3; i: 3 } DropBox { id: m4; i: 4 }
+    Item { id: pillMask; x: win.pill.x; y: win.pill.y; width: win.pill.width; height: win.pill.height }
 
     // ---- centre content size
     readonly property var slotFor: ({ idle: sIdle, activity: sIdle, osd: sOsd, notification: sNotif, media: sMedia, ai: sAi, answer: sAnswer,
                                       launcher: sLauncher, drop: sDrop, confirm: sConfirm, timer: sTimer, settings: sSettings })
     readonly property var curItem: { const s = slotFor[st]; return s && s.item ? s.item : null; }
-    readonly property real cWant: curItem ? curItem.implicitWidth : Theme.sp(Settings.islandWidth)
+    readonly property real cWant: st === "split" ? splitLay.cw : curItem ? curItem.implicitWidth : Theme.sp(Settings.islandWidth)
     readonly property real cHWant: Math.min(maxIslandH, curItem ? curItem.implicitHeight : rowH) + (conn && (st === "idle" || st === "activity") ? Theme.sp(8) : 0)
 
     // ---- sides
@@ -162,8 +187,9 @@ PanelWindow {
 
     MorphIsland {
         id: isC
+        visible: !win.splitShown
         edge: "centre"; backdrop: bd; ty: win.frame && !win.cRest ? Theme.bar : win.topY; gate: win.gate
-        tx: win.lay.cx; tw: win.lay.cw; th: win.cHWant
+        tx: win.st === "split" ? win.pill.x : win.lay.cx; tw: win.st === "split" ? win.pill.width : win.lay.cw; th: win.cHWant
         plate: !win.frame || !win.cRest
         flatTL: Island.attached; flatTR: Island.attached
         attachTL: win.frame ? !win.cRest : flatTL
@@ -205,6 +231,18 @@ PanelWindow {
             }
         }
     }
+
+    Item { id: splitArea
+        readonly property alias hovered: splitHh.hovered
+        visible: win.splitShown
+        x: Math.min((win.width - win.splitLay.cw) / 2, win.pill.x); y: win.topY
+        width: Math.max(win.splitLay.cw, win.pill.width); height: win.splitLay.ch
+        HoverHandler { id: splitHh }
+        MouseArea { anchors.fill: parent; onClicked: Island.splitPinned = true } }
+    SplitShape { anchors.fill: parent; shown: win.splitShown; boxes: split.boxes; attach: Island.attached
+        blend: Theme.sp(44) * Math.max(0, 1 - Math.pow(Math.min(1, win.sep), 3)) }
+    SplitContent { id: split; anchors.fill: parent; scrName: win.name; items: win.splitLay.items; sep: win.splitShown ? win.sep : 0
+        pill: win.pill; originX: (win.width - win.splitLay.cw) / 2; originY: win.topY; enabled: win.st === "split" }
 
     Item { id: keys; focus: true; Keys.onEscapePressed: Ui.dismiss() }
 

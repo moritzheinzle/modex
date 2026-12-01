@@ -10,7 +10,7 @@ Item {
     property var boxes: []          // array of vector4d (x, y, w, h) in window px, up to 5
     property real blend: 0          // px
     property bool shown: false
-    property real radius: Theme.radius
+    property real radius: Math.min(Theme.sp(26), Theme.radius * 1.4)
     property bool attach: false
     visible: shown
     function box(i) { return i < boxes.length ? boxes[i] : Qt.vector4d(0, 0, 0, 0); }

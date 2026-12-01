@@ -41,7 +41,7 @@ Item {
             Rectangle { visible: c.playing && Media.length > 0; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                 height: Math.max(2, Theme.sp(2)); color: Theme.alpha("#000000", 0.35)
                 Rectangle { height: parent.height; width: parent.width * Math.max(0, Math.min(1, Media.position / Math.max(1, Media.length))); color: Theme.accent } }
-            HoverHandler { enabled: Settings.mediaHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) } }
+            HoverHandler { enabled: Settings.mediaHover && !Settings.splitOn; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) } }
         // assistant timers: a small progress ring and the live countdown (the end date drives it, so it cannot drift)
         Row { id: tmr; visible: AiService.runningTimers.length > 0; spacing: Theme.sp(5); anchors.verticalCenter: parent.verticalCenter
             readonly property var t: AiService.runningTimers.length > 0 ? AiService.runningTimers[0] : null
@@ -69,7 +69,7 @@ Item {
             readonly property string trackKey: Media.title + "|" + c.playing
             onTrackKeyChanged: { recent = true; calm.restart(); }
             Timer { id: calm; interval: 4000; onTriggered: bars.recent = false }
-            HoverHandler { id: barsHover; enabled: Settings.mediaHover; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) }
+            HoverHandler { id: barsHover; enabled: Settings.mediaHover && !Settings.splitOn; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) }
             // bars slide inside a clipped cell with render-thread animators: no per-frame JS on the GUI thread
             Repeater { model: 4
                 Item { required property int index

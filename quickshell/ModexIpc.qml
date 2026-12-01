@@ -88,6 +88,13 @@ Item {
         }
         function settingsPage(id: string): string { if (!root.test) return "test mode off"; Island.settingsPage = id; return "page=" + id; }
         function toggleMedia(): string { const s = root.scr(); if (Island.mediaOpen) { Island.mediaOpen = false; return "media=closed"; } Ui.closePanels(); Island.mediaPeek(s); return "media=open"; }
+        // test-only: force activities ("music,timer,focus,ai,charging,files") and open or close the split group
+        function splitTest(kinds: string, open: bool): string {
+            if (!root.test) return "test mode off";
+            Island.testActs = kinds === "" ? [] : kinds.split(",");
+            if (open) { Island.splitPinned = true; Island.splitScreen = root.scr(); } else Island.splitClose();
+            return "split=" + (open ? Island.activities.length : "closed");
+        }
         function toggleSettings(): string { return "settings=" + root.toggleOn("settings"); }
         function toggleLauncher(): string {
             const s = root.scr();

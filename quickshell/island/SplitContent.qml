@@ -14,12 +14,9 @@ Item {
     property real originX: 0             // window x of the group box
     property real originY: 0
     property string scrName: ""
-    property bool on: false
     readonly property int count: items.length
     readonly property var boxes: { const r = []; for (let i = 0; i < drops.count; i++) { const d = drops.itemAt(i); r.push(d ? Qt.vector4d(d.x, d.y, d.width, d.height) : Qt.vector4d(0, 0, 0, 0)); } return r; }
-    signal pinRequested()
     visible: sep > 0.003
-    MouseArea { x: sc.originX; y: sc.originY; width: sc.width; height: sc.height; onClicked: sc.pinRequested() }
 
     function isoWeek(d) {
         const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), n = t.getUTCDay() || 7;
@@ -46,6 +43,7 @@ Item {
             width: sc.pill.width + (modelData.w - sc.pill.width) * sc.sep
             height: sc.pill.height + (modelData.h - sc.pill.height) * sc.sep
             HoverHandler { id: hh }
+            clip: true
             Item { id: body; x: (dr.width - modelData.w) / 2; y: 0; width: modelData.w; height: modelData.h; opacity: dr.reveal
                 Loader { anchors.fill: parent; anchors.margins: Theme.sp(14)
                     sourceComponent: ({ clock: clockC, music: musicC, timer: timerC, focus: focusC, ai: aiC, charging: chargeC, files: filesC, more: moreC })[dr.modelData.a.kind]
@@ -96,11 +94,11 @@ Item {
     Component { id: timerC
         Item { id: t
             readonly property var tm: act.tid === "" ? null : (AiService.timers.find(x => x.id === act.tid) || null)
-            readonly property int left: tm ? AiService.timerLeft(tm) : 192
-            readonly property real frac: tm ? left / Math.max(1, tm.durationSec) : 0.64
+            readonly property int secs: tm ? AiService.timerLeft(tm) : 192
+            readonly property real frac: tm ? secs / Math.max(1, tm.durationSec) : 0.64
             Ring { id: rg; width: Theme.sp(44); height: width; thickness: Theme.sp(2); track: Theme.alpha(Theme.text, 0.14); value: t.frac; animate: false; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
             Column { x: rg.width + Theme.sp(12); width: parent.width - x; anchors.verticalCenter: parent.verticalCenter
-                Text { text: AiService.fmtLeft(t.left); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(20); font.weight: Font.Light; font.features: { "tnum": 1 }; textFormat: Text.PlainText }
+                Text { text: AiService.fmtLeft(t.secs); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(20); font.weight: Font.Light; font.features: { "tnum": 1 }; textFormat: Text.PlainText }
                 Text { width: parent.width; text: t.tm ? (t.tm.label !== "" ? t.tm.label : "Timer") : "Pasta"; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); elide: Text.ElideRight; textFormat: Text.PlainText } }
             Item { anchors.right: parent.right; anchors.top: parent.top; width: Theme.sp(22); height: width; opacity: hovered ? 1 : 0; visible: t.tm !== null
                 Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: 140 } }
