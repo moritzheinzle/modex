@@ -16,7 +16,7 @@ has no `ai/.venv`; point to the one in `~/modex/ai/.venv`.
 
 There is no automated QML test suite. Verify in a scratch environment, away from the live desktop:
 
-- `tests/nested.sh islands|current OUT [script]` does this;
+- `tests/nested.sh islands|current OUT [script]` does this (use a fresh OUT folder per run);
 - or run a nested niri with its own config and a scratch `HOME`/`MODEX_*`, and start the shell from the worktree
   inside it;
 - set `MODEX_TEST=1`: the assistant is faked, nothing is spawned, and extra IPC calls drive states
@@ -37,5 +37,5 @@ After a shader edit, rebuild its `.qsb` with `/usr/lib/qt6/bin/qsb --qt6 -o name
 
 Rollback: `git reset --keep <commit>`, then restart. It does not touch `~/.config/modex`.
 
-Commit subjects are short plain sentences ("Clean AI mode, thread animation, liquid edge joins"). Local branch
-`main` tracks a remote that is shown as gone.
+Commit subjects are short plain sentences ("Clean AI mode, thread animation, liquid edge joins"). The live tree is
+on branch `live-snapshot`.

@@ -19,7 +19,7 @@ Gemini also writes code here, and once asked to leave `ai/` alone during a shell
 | `comm_tools.py` | WhatsApp and e-mail drafts, local calendar and `.ics` |
 | `math_engine.py` | arithmetic and sandboxed SymPy |
 | `netsafe.py`, `proc.py`, `state_io.py`, `i18n.py` | safe HTTP, child processes, atomic 0600 state, DE/EN |
-| `memory_store.py` | memory vault of Markdown notes, daily notes, routine reports |
+| `memory_store.py` | memory vault of Markdown notes, daily notes, routine reports; forgetting for the settings page and Undo |
 | `knowledge.py` | FTS5 search index over the user's files |
 | `cron_jobs.py` | routines as systemd user timers, daily run cap |
 | `autonomy.py` | allowlist of everyday changes that run without asking (argv rebuilt, no shell) |
@@ -62,7 +62,7 @@ Gemini also writes code here, and once asked to leave `ai/` alone during a shell
 Handler `tool_<name>` in `modex_ai.py`, an `_fn(...)` entry in `TOOLS_SCHEMA`, an entry in `TOOL_IMPLS`
 (looked up by `execute_tool`), argument checks with the `_str/_int/_enum` helpers, a label in the user's language,
 tests with a fake client (`tests/test_ai_tools.py`). A new widget or event type also needs `PROTOCOL.md` and
-**both** shells' `AiService.qml`.
+`shared/AiService.qml` (listings: `shared/AiSettings.qml`), drawn by **both** shells.
 
 Theme, bar style and preset ids are copied into `modex_ai.py`; tests compare some of these lists.
 

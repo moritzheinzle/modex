@@ -5,12 +5,12 @@ This document defines the CLI interface and newline-delimited JSON (NDJSON) even
 ## Invocation
 
 ```bash
-uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py <prompt>
-uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --new <prompt>
-uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --quota
-uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --timers
-uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --clear-session
-uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --warm
+uv run --project ~/modex/ai ~/modex/ai/modex_ai.py <prompt>
+uv run --project ~/modex/ai ~/modex/ai/modex_ai.py --new <prompt>
+uv run --project ~/modex/ai ~/modex/ai/modex_ai.py --quota
+uv run --project ~/modex/ai ~/modex/ai/modex_ai.py --timers
+uv run --project ~/modex/ai ~/modex/ai/modex_ai.py --clear-session
+uv run --project ~/modex/ai ~/modex/ai/modex_ai.py --warm
 uv run ... modex_ai.py --memory | --routines | --index --status      # JSON listings, no quota
 uv run ... modex_ai.py --index                                       # update the search index
 uv run ... modex_ai.py --memory-forget <note> [mark]                 # remove Modex's own lines (one with mark)
@@ -56,6 +56,7 @@ Every line on `stdout` is a single JSON object with a `"type"` field. Existing U
 |---|---|---|
 | `transcript` | `text: string` | `--voice` only: what was said. Show it as the question; the events of a normal turn follow. |
 | `route` | `model: string`, `tier: "Fast" \| "Balanced" \| "Local"`, `lang: "de" \| "en"` | Emitted once, before any output. `model` is `"local-fastpath"`, the local model name (tier `"Local"`, no `quota` events), `"gemini-3.5-flash-lite"`, or `"gemini-4-hydrogen"`. `lang` is the detected language of the question (answers use it). |
+| `remembered` | `note: string`, `mark: string`, `text: string` | Something new was saved to memory. Show "saved to memory" with Undo (`--memory-forget note mark`). |
 | `status` | `text: string` | Short progress line while a slow tool runs ("Looking up weather"), in the user's language. Replace the previous status; not part of the answer. |
 | `delta` | `text: string` | A chunk of streamed model text (only for model turns, only if the SDK streams). Append to a live bubble. See "Streaming". |
 | `tool` | `icon: string`, `label: string` | Compact pill/badge for each executed tool action. |
@@ -106,9 +107,6 @@ Each prints one line and exits.
 
 - `--memory-forget` prints `{"type":"memory_forget","note","mark","ok",...}`; text the user wrote or edited stays.
 - `--routine` prints `{"type":"routine","ok":bool,"error"?}`.
-
-A turn that saved something new to memory also emits `{"type":"remembered","note","mark","text"}`; the shells show it
-with Undo (`--memory-forget note mark`).
 
 ## Confirm and continue
 
@@ -356,6 +354,8 @@ site name. Show them as plain text and open one in the browser only on a click.
 - Window titles and the playing track in the desktop context do not count as outside content.
 
 ## Capabilities Summary
+
+- **All tools** (`TOOL_IMPLS`): `set_theme set_bar_style set_preset focus_mode set_brightness focus_window window_action focus_workspace launch_app open_url open_file find_files toggle_overview take_screenshot set_volume toggle_mute set_wifi set_bluetooth solve_math capture_screen mouse_move mouse_click mouse_scroll mouse_drag type_text press_keys wait compose_whatsapp compose_email calendar_event get_weather set_timer list_timers cancel_timer get_system_status media_control clipboard_read clipboard_write web_search read_page routine show_card package_info get_time convert_units remember recall forget search_knowledge todo run_shell_command propose_shell_command`.
 
 - **Local Fast-Path ($0 API cost, <50ms)**:
   - Bare app names (`firefox`, `alacritty`, `code`, `browser`, `files`) and `open/launch <app>`

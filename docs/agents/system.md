@@ -2,10 +2,11 @@
 
 ## Scripts
 
-- `scripts/modex-ctl` (bash): front end for shell IPC (including `voice`, `ask-selection`, `ask-screen`; binds
-- `scripts/modex-suggest` (Python): `watch` prints one JSON offer per line (clipboard link, screenshot, battery, calendar, download); local rules only, seen ids kept hashed in `suggest-seen.json`. `MODEX_SCREENSHOTS`, `MODEX_DOWNLOADS`, `MODEX_POWER_SUPPLY` override folders.
-  Mod+Ctrl+Space and Mod+A), plus `shell islands|current|toggle|which`, `start`,
-  `restart`, `brightness`, `doctor` (read-only), `fix-ydotool` (asks for root).
+- `scripts/modex-ctl` (bash): front end for shell IPC (the commands are listed in the README), plus `shell
+  islands|current|toggle|which`, `start`, `restart`, `brightness`, `doctor` (read-only), `fix-ydotool` (asks for root).
+- `scripts/modex-suggest` (Python): `watch` prints one JSON offer per line (clipboard link, screenshot, battery,
+  calendar, download); local rules only, seen ids kept hashed in `suggest-seen.json`. `MODEX_SCREENSHOTS`,
+  `MODEX_DOWNLOADS`, `MODEX_POWER_SUPPLY` override the folders.
 - `scripts/modex-theme` (Python; with `shell: current` it turns niri borders off and sets struts from `current.rest`): `list|current|apply <id>|refresh [--out DIR] [--dry-run]`. Validates a theme
   and writes `theme.json`, `niri.kdl` (checked with `niri validate` first), `alacritty.toml`, `rofi.rasi`,
   `gtk.css` into the state folder, adds a marked `@import` to the user's gtk.css and sets gsettings. A failed step
@@ -46,6 +47,6 @@ Test overrides: `MODEX_STATE_DIR`, `MODEX_CONFIG_DIR`, `MODEX_THEMES_DIR`, `MODE
 Check with `niri validate -c <file>` before it reaches the live config.
 
 Links on this machine: `~/.config/quickshell/modex`, `~/.config/niri/config.kdl`, `~/.config/niri/modex`,
-`~/.config/niri/theme.kdl`, `~/.config/modex/themes`. There is no installer. `~/.local/bin/modex-ctl` does not
-exist (binds call the script by full path), and `doctor` and the README expect `~/.config/niri/modex-shell.kdl`,
-so doctor warns about both links.
+`~/.config/niri/theme.kdl`, `~/.config/modex/themes`. There is no installer (the README lists the steps).
+`~/.local/bin/modex-ctl` is not needed (binds call the script by full path), but `doctor` looks for it and for
+`~/.config/niri/modex-shell.kdl`, so it warns about both.

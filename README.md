@@ -1,25 +1,77 @@
 # modex
 
-A Quickshell shell for niri: three floating glass islands (left: workspaces and the hub, centre: the dynamic island, right: status).
+A desktop shell for the niri compositor on Quickshell, with a built-in assistant. Two versions that share settings and
+services: **islands** (default: workspaces and hub left, dynamic island centre, status right) and **Current** (liquid drops
+that hang from the screen edges). `Mod+Shift+S` switches.
 
-## Install and links
-Repo lives at `~/modex`. Needed links (the installer sets them; `modex-ctl doctor` checks them):
-`~/.config/quickshell/modex -> ~/modex/quickshell`, `~/.config/niri/modex-shell.kdl` (included from your niri config), `modex-ctl` in `~/.local/bin`.
-Start with `qs -c modex` (niri does it through `spawn-at-startup`). Restart: `modex-ctl restart`.
+## Install
 
-## Keys (niri config.kdl)
-Mod+Space spotlight and assistant, Mod+D same field, brightness keys call `modex-ctl brightness up|down`, `modex-ctl hub|settings|calendar|media|dismiss`.
-Mod+Ctrl+Space asks by voice (press, speak, press again; Esc cancels), Mod+A asks about the selected text, the Screen button (or `modex-ctl ask-screen`) about a screen region.
+There is no installer. The paths below assume the repo is at `~/modex`; the niri files contain `/home/mo/modex`, adjust
+them for another user.
 
-## Settings
-Open with the gear or `modex-ctl settings`; stored in `~/.config/modex/shell.json` (written atomically, `version` key, unknown keys kept).
-Presets: `modex-ctl preset <id|cycle>` (default Liquid Islands). Themes: `modex-ctl theme <id|cycle>`.
+1. Packages (Arch): `quickshell niri uv python`. Optional, per feature: `networkmanager bluez-utils wl-clipboard
+   pipewire playerctl brightnessctl wtype ydotool matugen poppler librsvg ollama` (`ollama-vulkan` for the iGPU).
+2. Assistant: `uv sync --project ~/modex/ai`. Put `GEMINI_API_KEY=...` in `~/.config/modex/ai.env` (chmod 600) for the
+   online models.
+3. Links: `~/.config/quickshell/modex -> ~/modex/quickshell`, `~/.config/modex/themes -> ~/modex/themes`,
+   `~/.config/niri/modex -> ~/modex/config/niri`, `~/.config/niri/theme.kdl -> ~/.local/state/modex/niri.kdl`
+   (create it with `~/modex/scripts/modex-theme apply glass`).
+4. niri: `config.kdl` includes `theme.kdl` and `modex/modex-shell.kdl` (startup and keys). `config/niri/config.kdl` is
+   the author's complete config and also binds the volume, media and brightness keys.
+5. Local model (answers simple questions offline):
 
-## Troubleshooting
-`modex-ctl doctor` prints what is missing and how to fix it (read only). Invalid JSON in shell.json or theme.json is ignored with defaults.
-Wi-Fi needs nmcli, Bluetooth bluetoothctl, copy buttons wl-copy. Logs: `qs -c modex log`.
+       systemctl --user link ~/modex/config/systemd/modex-ollama.service
+       systemctl --user enable --now modex-ollama
+       OLLAMA_HOST=127.0.0.1:11435 ollama pull gemma4:e4b
 
-## Rollback
-`git reset --keep <commit>` in the repo, then `modex-ctl restart`. Your files in `~/.config/modex` are untouched.
+6. Pointer and keyboard control by the assistant needs ydotool: `systemctl --user enable --now ydotool`. If it cannot
+   open `/dev/uinput`, run `~/modex/scripts/modex-ctl fix-ydotool` (asks for root; lasts until reboot. Permanent:
+   `sudo usermod -aG input $USER`, then log in again).
+7. Check with `~/modex/scripts/modex-ctl doctor` (read only). It also looks for `~/.config/niri/modex-shell.kdl` and
+   `~/.local/bin/modex-ctl`; the layout above does not need them, so those two warnings are harmless.
 
-More detail: docs/contract.md.
+## Keys (`config/niri/modex-shell.kdl`)
+
+| Key | Action |
+|---|---|
+| Mod+Space | assistant (one field for search and questions) |
+| Mod+D | launcher |
+| Mod+Ctrl+Space | ask by voice: press, speak, press again (Esc cancels) |
+| Mod+A | ask about the selected text |
+| Mod+S, Mod+Alt+Comma | settings |
+| Mod+Shift+C | calendar |
+| Mod+Alt+M | media |
+| Mod+Shift+T | next theme |
+| Mod+Shift+S | switch between islands and Current |
+| Mod+Backspace | close any overlay |
+| Mod+Alt+V, Mod+Ctrl+N, Mod+Alt+P, Mod+Alt+T | clipboard, notes, power, themes (**Current only**) |
+
+A screen region is asked about with the Screen button in the assistant or `modex-ctl ask-screen`.
+
+## modex-ctl (`scripts/modex-ctl`)
+
+    shell <islands|current|toggle|which>   start   restart   state   doctor   fix-ydotool
+    theme <id|cycle>   preset <id|cycle>   bar|layout <style|cycle>        (preset and bar: islands)
+    mode <clean|liquid>   rest <hidden|minimal|line>                      (Current)
+    assistant [prompt]   spotlight   launcher   voice   ask-selection   ask-screen
+    settings   calendar   media   hub   focus   dismiss
+    clipboard   notes   power   themes                                    (Current)
+    brightness <up|down|0-100>   osd <kind> [0..1]   custom <title> [subtitle] [icon] [ms]
+
+## What it does
+
+- Hovering the centre island (islands) or the resting time (Current) shows what is going on as separate drops.
+- Thin lights along the screen edges for volume, brightness, battery, timers and the assistant.
+- Quiet offers for a copied link, a new screenshot, low battery, an event soon or a finished download. Local rules only.
+- Assistant: local model first, then Gemini; memory as Markdown notes, file search, routines. It shows its steps, can be
+  stopped, and asks before risky actions.
+
+Each of these can be switched off in the settings.
+
+## Settings, logs, rollback
+
+`modex-ctl settings` or the gear. Stored in `~/.config/modex/shell.json` (unknown keys are kept). Invalid `shell.json` or
+`theme.json` is ignored. Logs: `qs -c modex log` (Current: `qs -p ~/modex/quickshell-current log`). Rollback:
+`git reset --keep <commit>`, then `modex-ctl restart`; your files in `~/.config/modex` are untouched.
+
+For development see [AGENTS.md](AGENTS.md) and [docs/contract.md](docs/contract.md).

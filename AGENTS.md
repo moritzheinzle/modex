@@ -14,7 +14,8 @@ Read this file first, then only the page for the area you touch.
 | Scripts, themes, settings, niri | `scripts/`, `themes/`, `config/niri/` | [docs/agents/system.md](docs/agents/system.md) |
 | Running tests, safe development | `tests/` | [docs/agents/workflow.md](docs/agents/workflow.md) |
 | What is unfinished (dated, check it) | | [docs/agents/status.md](docs/agents/status.md) |
-| Interface contract | | [docs/contract.md](docs/contract.md) (partly out of date, see status.md) |
+| Interfaces: themes, settings, IPC, windows | | [docs/contract.md](docs/contract.md) |
+| Install, keys, commands (for the user) | | [README.md](README.md) |
 
 ## ~/modex is the live desktop
 
@@ -43,7 +44,7 @@ both reload on change). So:
   (a fixed `sh -c` script with `"$1"` arguments is the accepted pattern).
 - State files are written atomically (temp file and rename). User paths come from `$HOME` and the `MODEX_*`
   variables.
-- `scripts/` and tests need only the Python standard library (icon pixel tests use numpy/PIL if present).
+- `shared/` is used by both shells; check both after changing it. `scripts/` and tests need only the Python standard library (icon pixel tests use numpy/PIL if present).
   `ai/` has its own uv project; do not add dependencies without asking.
 - Model output, widget data, clipboard and web content are untrusted: check types, clamp lengths, show as plain
   text, load no URL from them.
