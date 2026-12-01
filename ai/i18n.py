@@ -102,6 +102,7 @@ STATUS: dict[str, tuple[str, str]] = {
     "solve_math": ("Calculating", "Rechne"),
     "capture_screen": ("Looking at the screen", "Schaue auf den Bildschirm"),
     "find_files": ("Searching files", "Suche Dateien"),
+    "search_knowledge": ("Searching your files", "Suche in deinen Dateien"),
     "compose_whatsapp": ("Preparing WhatsApp message", "WhatsApp-Nachricht wird vorbereitet"),
     "compose_email": ("Preparing email draft", "E-Mail-Entwurf wird vorbereitet"),
     "calendar_event": ("Updating calendar", "Kalender wird aktualisiert"),

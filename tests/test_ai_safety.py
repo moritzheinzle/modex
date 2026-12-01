@@ -371,7 +371,7 @@ class RoutingAndTools(unittest.TestCase):
             self.assertIn(needle, s)
         self.assertNotIn('"windows"', s)  # windows are only sent when the question is about windows
         self.assertIn('"windows"', ai.build_system("en", {}, {"windows": [{"id": 1}]}, None, "close the firefox window"))
-        self.assertLess(len(ai.build_system("en", {}, None, None)), 2200)
+        self.assertLess(len(ai.build_system("en", {}, None, None)), 2400)
 
 
 class Ndjson(Base):
