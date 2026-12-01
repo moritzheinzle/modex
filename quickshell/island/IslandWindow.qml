@@ -80,7 +80,7 @@ PanelWindow {
     readonly property bool splitShown: cRest && sep > 0.004
     readonly property real restW: sIdle.item ? sIdle.item.implicitWidth : Theme.sp(Settings.islandWidth)
     readonly property rect pill: Qt.rect((width - restW) / 2, topY, restW, rowH)
-    readonly property bool splitHov: (st === "split" && splitArea.hovered) || (cRest && st !== "split" && isC.hovered)
+    readonly property bool splitHov: st === "split" ? (splitArea.hovered || split.anyHovered || isC.hovered) : (cRest && isC.hovered)
     onSplitHovChanged: if (Settings.splitOn) Island.splitHover(name, splitHov)
     component DropBox: Item { property int i: 0
         readonly property var b: win.splitShown && i < split.boxes.length ? split.boxes[i] : Qt.vector4d(0, 0, 0, 0)
@@ -235,7 +235,7 @@ PanelWindow {
 
     Item { id: splitArea
         readonly property alias hovered: splitHh.hovered
-        visible: win.splitShown
+        visible: win.st === "split" || win.splitShown
         x: Math.min((win.width - win.splitLay.cw) / 2, win.pill.x); y: win.topY
         width: Math.max(win.splitLay.cw, win.pill.width); height: win.splitLay.ch
         HoverHandler { id: splitHh }

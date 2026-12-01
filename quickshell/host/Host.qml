@@ -19,6 +19,8 @@ Singleton {
     // an offer may only appear when nothing else is going on
     readonly property bool suggestFree: Island.userState === "" && !Island.answerShow && Island.osdItem === null && Island.dragScreen === "" && !Island.dropHold
         && !Island.mediaOpen && Island.splitScreen === "" && Ui.openId === "" && (Notifs.toast === null || !Settings.eventOn("notifications")) && !AiService.busy && !AiService.attention && AiService.ringing.length === 0
+    readonly property var aiRaw: Settings.cfg.ai
+    function setAi(o) { Settings.set("ai", o); }
     function ask(text) { Island.openAi(Island.focusScreen, text, true); }
     function openCalendar() { Island.reset(); Ui.pin("hub", Island.focusScreen, 0, "left"); }
 }

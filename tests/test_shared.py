@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SHELLS = ("quickshell", "quickshell-current")
-NAMES = ("AiService", "AiInput", "Clock", "Suggest")
+NAMES = ("AiService", "AiInput", "Clock", "Suggest", "AiSettings")
 
 
 class SharedTest(unittest.TestCase):

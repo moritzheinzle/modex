@@ -83,6 +83,10 @@ Item {
             width: fl.width
             spacing: 28
 
+            Seg { width: col.width; current: Bus.settingsPage; onPicked: id => { Bus.settingsPage = id; fl.contentY = 0; }
+                options: [{ id: "shell", label: "Shell" }, { id: "assistant", label: "Assistant" }] }
+            Loader { width: col.width; active: Bus.settingsPage === "assistant"; visible: active; sourceComponent: Component { AiPrefs { field: p.field; idx: p.idx } } }
+            Column { width: col.width; spacing: 28; visible: Bus.settingsPage === "shell"
             Section {
                 width: col.width; title: "At rest"
                 Seg { width: col.width; current: Cfg.rest; onPicked: id => Cfg.set("rest", id)
@@ -144,6 +148,18 @@ Item {
                 CText { text: Cfg.ai.perMinute + " questions a minute, " + Cfg.ai.perDay + " a day" + (AiService.dayLeft >= 0 ? "  (" + AiService.dayLeft + " left today)" : ""); px: 12; color: Pal.muted; maxW: col.width }
             }
             Section {
+                width: col.width; title: "On hover and at the edges"; spacing: 4
+                Row1 { width: col.width; icon: "layers"; label: "Hovering the time shows activities"; sub: Cfg.splitOn ? "on" : "off"; onClicked: Cfg.set("splitOn", !Cfg.splitOn) }
+                Head { text: "Edge lights" }
+                Repeater { model: [{ k: "volume", n: "Volume" }, { k: "brightness", n: "Brightness" }, { k: "battery", n: "Battery" }, { k: "timer", n: "Running timer" }, { k: "ai", n: "Assistant at work" }]
+                    Row1 { required property var modelData; width: col.width; label: modelData.n; readonly property bool has: Cfg.gauges.indexOf(modelData.k) >= 0; sub: has ? "on" : "off"
+                        onClicked: Cfg.set("gauges", has ? Cfg.gauges.filter(x => x !== modelData.k) : Cfg.gauges.concat([modelData.k])) } }
+                Head { text: "Suggestions" }
+                Repeater { model: [{ k: "link", n: "Copied link" }, { k: "screenshot", n: "New screenshot" }, { k: "battery", n: "Low battery" }, { k: "calendar", n: "Event soon" }, { k: "download", n: "Finished download" }]
+                    Row1 { required property var modelData; width: col.width; label: modelData.n; readonly property bool has: Cfg.suggest.indexOf(modelData.k) >= 0; sub: has ? "on" : "off"
+                        onClicked: Cfg.set("suggest", has ? Cfg.suggest.filter(x => x !== modelData.k) : Cfg.suggest.concat([modelData.k])) } }
+            }
+            Section {
                 width: col.width; title: "Shell"; spacing: 4
                 Row1 { width: col.width; icon: "layers"; label: "Switch to Islands"; onClicked: p.switchToIslands() }
                 Row1 { width: col.width; icon: "undo"; label: "Back to the defaults"; onClicked: Cfg.reset() }
@@ -151,6 +167,7 @@ Item {
                     model: Quickshell.screens
                     CText { required property var modelData; x: 8; text: modelData ? (modelData.name + "  " + modelData.width + " x " + modelData.height) : ""; px: 12; color: Pal.muted; maxW: col.width - 8 }
                 }
+            }
             }
         }
     }

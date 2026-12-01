@@ -21,7 +21,7 @@ Four slots per screen: edge (hover), user, notification, drop. Panel surfaces ar
 Shader inputs are uniforms, so change `Field.qml`, `LineFx.qml` and `line.frag` together and rebuild the `.qsb`.
 
 `current.rest` in `shell.json` decides what shows at rest: `minimal` (default; `RestBar`: pips, time, status as bare
-text and icons), `hidden`, or `line` (a thin line at the top; waves, the pointer droplet and the timer gauge exist only
+text and icons), `hidden`, or `line` (a thin line at the top; waves and the pointer droplet exist only
 here). Without the line the edge slab sits 1 px outside the screen. `Reserve` keeps only what that content needs; for
 `hidden`, `modex-theme` writes negative niri struts so windows use the whole screen.
 
@@ -35,6 +35,14 @@ Window namespaces: `modex-line`, `modex-panel` (blur layer rule), `modex-status`
 IPC is in `Ipc.qml`: the islands' function names, answering "not in Current" where there is no equivalent,
 plus `setRest`, `setMaterial`, `setMode` (clean|liquid) and test calls (`MODEX_TEST=1`, among them `testQuiet` to keep
 notifications out of pictures and `pose` to open any panel).
+
+## Hover split, edge lights, offers
+
+Hovering the resting time (`rest: minimal` only; click on it still opens the time panel) hangs up to four activity drops
+from the top (`line/SplitDrops.qml`, own field for `line.frag`; beyond three activities a "+N" drop). Gauges are
+`g0..g4` in `line.frag` (`g4`: the assistant's travelling light), switched by `gauges`; the timer light no longer needs
+the line. Offers use the drop slot (`panels/Suggest.qml`). Assistant settings are `ui/AiPrefs.qml`. See
+[islands.md](islands.md) for the shared keys and test IPC.
 
 ## Design rules (user's words)
 

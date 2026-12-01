@@ -13,6 +13,8 @@ uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --clear-session
 uv run --project /home/mo/modex/ai /home/mo/modex/ai/modex_ai.py --warm
 uv run ... modex_ai.py --memory | --routines | --index --status      # JSON listings, no quota
 uv run ... modex_ai.py --index                                       # update the search index
+uv run ... modex_ai.py --memory-forget <note> [mark]                 # remove Modex's own lines (one with mark)
+uv run ... modex_ai.py --routine toggle|remove <id>
 uv run ... modex_ai.py --cron-run <routine id>                       # one unattended run (systemd timer)
 uv run ... modex_ai.py [--new] --voice <path>                        # a recording in the runtime folder
 printf %s "$text" | uv run ... modex_ai.py [--new] --selection explain|translate|rewrite|summarize
@@ -101,6 +103,12 @@ Each prints one line and exits.
 - `--index --status`: `{"type":"index","roots":[{path,mode}],"files":n,"updated":ts,"complete":bool,"running":bool,"bytes":n}`
 - `--index` prints `{"type":"index","ok":true,"running":bool,"files":n,"changed":n,"removed":n,"complete":bool}`
   (`running: true`, nothing else, when another run holds the lock).
+
+- `--memory-forget` prints `{"type":"memory_forget","note","mark","ok",...}`; text the user wrote or edited stays.
+- `--routine` prints `{"type":"routine","ok":bool,"error"?}`.
+
+A turn that saved something new to memory also emits `{"type":"remembered","note","mark","text"}`; the shells show it
+with Undo (`--memory-forget note mark`).
 
 ## Confirm and continue
 

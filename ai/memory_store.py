@@ -220,6 +220,7 @@ def remember(vault: Path, state_dir: Path, text: Any, *, name: Any = None, kind:
     except OSError:
         return {"ok": False, "error": "The memory folder cannot be written."}
     return {"ok": True, "stored": text, "note": title, "kind": kind, "path": str(path),
+            "mark": _line(f"- {text}")[-8:],
             **({"duplicate": True} if state.get("duplicate") else {})}
 
 
@@ -387,6 +388,30 @@ def import_notes(vault: Path, state_dir: Path) -> int:
     except OSError:
         pass  # try again next time
     return done
+
+
+def forget_note(vault: Path, state_dir: Path, note: str, mark: str | None = None) -> dict[str, Any]:
+    """The settings page and Undo: remove Modex's unchanged lines of exactly this note, or only the one with `mark`."""
+    with _lock(state_dir):
+        hit = next((p for _, n, p in notes(vault) if n == note), None)
+        if hit is None:
+            return {"ok": False, "error": "That note is not in the memory."}
+        drop = {line for line in (_read(hit) or "").splitlines()
+                if _own(line) is not None and (mark is None or line.endswith(f" ^m-{mark}"))}
+        if not drop:
+            return {"ok": False, "error": "Only text written or edited by you is left; it stays."}
+
+        def change(old: str) -> str:
+            return "".join(x for x in old.splitlines(keepends=True) if x.rstrip("\r\n") not in drop)
+
+        if not _update(vault, hit, change):
+            return {"ok": False, "error": "The note could not be written safely."}
+        skeleton = (rf"---\ntype: \w+\nsource: modex\n---\n# {re.escape(hit.stem)}\n\s*"
+                    r"(?:Related: [^\n]* \^m-[0-9a-f]{8}\n\s*)*")
+        if re.fullmatch(skeleton, _read(hit) or ""):
+            hit.unlink(missing_ok=True)
+        _write_index(vault)
+    return {"ok": True, "forgotten": len(drop)}
 
 
 def listing(vault: Path) -> dict[str, Any]:

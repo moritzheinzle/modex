@@ -3,6 +3,7 @@
 ## Scripts
 
 - `scripts/modex-ctl` (bash): front end for shell IPC (including `voice`, `ask-selection`, `ask-screen`; binds
+- `scripts/modex-suggest` (Python): `watch` prints one JSON offer per line (clipboard link, screenshot, battery, calendar, download); local rules only, seen ids kept hashed in `suggest-seen.json`. `MODEX_SCREENSHOTS`, `MODEX_DOWNLOADS`, `MODEX_POWER_SUPPLY` override folders.
   Mod+Ctrl+Space and Mod+A), plus `shell islands|current|toggle|which`, `start`,
   `restart`, `brightness`, `doctor` (read-only), `fix-ydotool` (asks for root).
 - `scripts/modex-theme` (Python; with `shell: current` it turns niri borders off and sets struts from `current.rest`): `list|current|apply <id>|refresh [--out DIR] [--dry-run]`. Validates a theme

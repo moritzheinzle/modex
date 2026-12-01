@@ -25,6 +25,7 @@ Singleton {
     property int minuteLeft: -1
     property int dayLeft: -1
     property string runOutput: ""
+    property var remembered: []        // what this turn saved to memory: {note, mark, text, state: "" | "undoing" | "undone" | "kept"}
     property var widgets: []          // validated widgets of the current answer, max 6: {key, kind, data}
     property var history: []          // this session only, in memory: {prompt, response, widgets, tools, model, error}
     property var lastByKind: ({})     // last validated data per widget kind (hub pin, control center weather tile)
@@ -179,6 +180,12 @@ Singleton {
         case "tool": tools = tools.concat([{ icon: str(e.icon, 4), label: str(e.label, 60) }]).slice(-12); break;
         case "widget": addWidget(e.kind, e.data); break;
         case "confirm": confirmTool = e.kind === "tool"; confirmCmd = String(e.command || "").slice(0, 4000); confirmReason = str(e.reason, 300); confirmId = typeof e.id === "string" ? str(e.id, 64).replace(/[^A-Za-z0-9_.-]/g, "") : ""; break;
+        case "remembered": {
+            const m = str(e.mark, 8), n = str(e.note, 120);
+            if (n !== "" && /^[0-9a-f]{8}$/.test(m)) remembered = remembered.concat([{ note: n, mark: m, text: str(e.text, 200), state: "" }]).slice(-4);
+            break;
+        }
+        case "memory_forget": setRemembered(str(e.mark, 8), e.ok === true ? "undone" : "kept"); break;
         case "status": status = str(e.text, 120); break;
         case "transcript": { const t = str(e.text, 2000); if (t !== "") { prompt = t; lastPrompt = t; status = ""; } break; }
         case "delta": if (typeof e.text === "string") { pendingDelta += str(e.text, 2000); if (!deltaTimer.running) deltaTimer.start(); } break;
@@ -187,6 +194,18 @@ Singleton {
         case "quota": minuteLeft = num(e.minuteLeft, 0, 1e6, -1); dayLeft = num(e.dayLeft, 0, 1e7, -1); break;
         }
     }
+    function setRemembered(mark, state) { remembered = remembered.map(r => r.mark === mark ? Object.assign({}, r, { state: state }) : r); }
+    function undoRemember(i) {
+        const r = remembered[i];
+        if (!r || r.state !== "" || undoProc.running) return;
+        setRemembered(r.mark, "undoing");
+        if (test) { handle(JSON.stringify({ type: "memory_forget", mark: r.mark, ok: true })); return; }
+        const n = r.note.charAt(0) === "-" ? " " + r.note : r.note;
+        undoProc.command = base().concat(["--memory-forget", n, r.mark]);
+        undoProc.running = true;
+    }
+    Process { id: undoProc; environment: root.env; stdout: SplitParser { onRead: l => root.handle(l) }
+        onExited: root.remembered = root.remembered.map(r => r.state === "undoing" ? Object.assign({}, r, { state: "kept" }) : r) }
     // streamed text is gathered and shown at most ten times a second, so the answer grows smoothly instead of jumping
     property string pendingDelta: ""
     function flushDelta() { if (pendingDelta !== "") { response = (response + pendingDelta).slice(0, 8000); pendingDelta = ""; } }
@@ -197,9 +216,9 @@ Singleton {
     }
     function restore(i) {
         const h = history[i]; if (!h || busy) return;
-        prompt = h.prompt; lastPrompt = ""; copyable = false; response = h.response; widgets = h.widgets; tools = h.tools; model = h.model; error = h.error; confirmCmd = "";
+        prompt = h.prompt; lastPrompt = ""; copyable = false; response = h.response; widgets = h.widgets; tools = h.tools; model = h.model; error = h.error; confirmCmd = ""; remembered = [];
     }
-    function newChat() { cancel(); copyable = false; lastPrompt = ""; prompt = ""; response = ""; error = ""; status = ""; pendingDelta = ""; model = ""; tools = []; widgets = []; confirmCmd = ""; confirmReason = ""; confirmId = ""; runOutput = ""; nextFresh = true; }
+    function newChat() { cancel(); copyable = false; lastPrompt = ""; prompt = ""; response = ""; error = ""; status = ""; pendingDelta = ""; model = ""; tools = []; widgets = []; confirmCmd = ""; confirmReason = ""; confirmId = ""; runOutput = ""; remembered = []; nextFresh = true; }
     // how the assistant is started: the venv python when it exists (fast), else uv
     property bool hasVenv: false
     Process { running: !root.test; command: ["test", "-x", Host.aiDir + "/.venv/bin/python"]; onExited: code => root.hasVenv = code === 0 }
@@ -217,7 +236,7 @@ Singleton {
     function begin(label, again, noHistory) {
         if (!noHistory) pushHistory();
         const fresh = nextFresh; nextFresh = false;
-        prompt = label.slice(0, 2000); lastPrompt = again ? prompt : ""; response = ""; error = ""; tools = []; confirmCmd = ""; confirmId = ""; runOutput = ""; model = ""; widgets = []; status = ""; pendingDelta = ""; copyable = false;
+        prompt = label.slice(0, 2000); lastPrompt = again ? prompt : ""; response = ""; error = ""; tools = []; confirmCmd = ""; confirmId = ""; runOutput = ""; model = ""; widgets = []; status = ""; pendingDelta = ""; copyable = false; remembered = [];
         busy = true;
         return fresh ? ["--new"] : [];
     }

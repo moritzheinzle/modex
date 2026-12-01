@@ -80,6 +80,12 @@ Item {
         function bead(edge: string, frac: real): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.bead(e, f.length(e) * frac); return "bead"; }
         function testBusy(on: bool): string { if (!root.test) return "test mode off"; AiService.busy = on; return "busy=" + on; }
         function testSuggest(json: string): string { if (!root.test) return "test mode off"; return Suggest.take(json) ? "offer=" + Suggest.offer.kind : "rejected"; }
+        function settingsPage(id: string): string { if (!root.test) return "test mode off"; Bus.settingsPage = id; return "page=" + id; }
+        // test-only: change an assistant setting the way the settings page does ("ask", "local", "model", "folder")
+        function testAiSet(what: string, value: string): string { if (!root.test) return "test mode off";
+            if (what === "ask") AiSettings.setAskFirst(value === "1"); else if (what === "local") AiSettings.setLocal("enabled", value === "1");
+            else if (what === "model") return String(AiSettings.setModel(value)); else if (what === "folder") return String(AiSettings.addFolder(value)); else return "unknown";
+            return "ok"; }
         function testQuiet(): string { if (!root.test) return "test mode off"; Notifs.dnd = true; Notifs.clearQueue(); return "quiet"; }
         function clearNotes(): string { if (!root.test) return "test mode off"; Notifs.clearQueue(); return "cleared"; }
         function swaps(): string { return root.test ? JSON.stringify(Cur.swapMap) : "test mode off"; }

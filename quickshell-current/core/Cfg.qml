@@ -127,6 +127,8 @@ Singleton {
         if (key === "rest" || key === "shape") applyTheme(themeId);
     }
     function set(key, value) { snap(); put(key, value); }
+    // the assistant's keys are top level (the backend reads them); the caller passes the whole object, unknown keys included
+    function setAi(o) { snap(); raw = Object.assign({}, raw, { ai: o }); save.restart(); }
     // live changes while dragging: one undo step for the whole drag
     function begin() { snap(); }
     function live(key, value) { put(key, value); }

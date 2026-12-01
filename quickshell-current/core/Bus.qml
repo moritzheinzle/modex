@@ -13,6 +13,7 @@ Singleton {
     signal timerDone(string label)
     signal dropped(var urls)
     // what the interface currently needs (services start lazily and stop polling when false)
+    property string settingsPage: "shell"           // which page the settings drop shows
     property bool wantBrightness: false
     property bool wantNetwork: false
     property bool wantBluetooth: false

@@ -102,7 +102,7 @@ PanelWindow {
         x: r ? r.x : 0; y: 0; width: r ? r.w : 0; height: r ? r.h : 0 }
     Box { id: b0; i: 0 } Box { id: b1; i: 1 } Box { id: b2; i: 2 } Box { id: b3; i: 3 }
     // the middle stays part of the surface while the drops part, so the pointer is never lost
-    Item { id: mid; x: (w.width - width) / 2; width: w.pillW; height: Cfg.restH }
+    Item { id: mid; x: (w.width - width) / 2; width: Math.round(220 * w.k); height: Cfg.restH }
     mask: Region { Region { item: w.open ? mid : null } Region { item: b0 } Region { item: b1 } Region { item: b2 } Region { item: b3 } }
     BackgroundEffect.blurRegion: Pal.blur && w.visible && w.s > 0.5 ? blur : null
     Region { id: blur

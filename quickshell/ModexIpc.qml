@@ -96,6 +96,11 @@ Item {
             return "split=" + (open ? Island.activities.length : "closed");
         }
         function testSuggest(json: string): string { if (!root.test) return "test mode off"; return Suggest.take(json) ? "offer=" + Suggest.offer.kind : "rejected"; }
+        // test-only: change an assistant setting the way the settings page does ("ask", "local", "model", "folder")
+        function testAiSet(what: string, value: string): string { if (!root.test) return "test mode off";
+            if (what === "ask") AiSettings.setAskFirst(value === "1"); else if (what === "local") AiSettings.setLocal("enabled", value === "1");
+            else if (what === "model") return String(AiSettings.setModel(value)); else if (what === "folder") return String(AiSettings.addFolder(value)); else return "unknown";
+            return "ok"; }
         function toggleSettings(): string { return "settings=" + root.toggleOn("settings"); }
         function toggleLauncher(): string {
             const s = root.scr();

@@ -26,7 +26,8 @@ Item {
         { id: "control", icon: "sliders", label: "Control center", keys: ["hub", "focusMinutes"] },
         { id: "notifs", icon: "bell", label: "Notifications", keys: ["notifSeconds", "osd"] },
         { id: "wall", icon: "image", label: "Wallpaper", keys: ["wallpaper"] },
-        { id: "about", icon: "info", label: "About", keys: ["ai"] }]
+        { id: "assistant", icon: "sparkle", label: "Assistant", keys: ["ai"] },
+        { id: "about", icon: "info", label: "About", keys: [] }]
     readonly property var cur: ({ name: "Current", layout: Settings.layout, theme: Settings.theme, material: Settings.material, shape: Settings.shape, density: Settings.density, dock: Settings.dock })
     function pgKeys() { for (const p of pages) if (p.id === pg) return p.keys; return []; }
 
@@ -125,6 +126,11 @@ Item {
                         RowLayout { width: pagesCol.width - Theme.s4 * 3; Slider { Layout.fillWidth: true; from: 0.3; to: 1; step: 0.05; value: Settings.barOpacity; onMoved: x => Settings.set("barOpacity", Math.round(x * 100) / 100) }
                             Label { text: Math.round(Settings.barOpacity * 100) + "%"; Layout.preferredWidth: Theme.sp(52); horizontalAlignment: Text.AlignRight; elide: Text.ElideNone } } } }
             }
+
+            // ================= Assistant
+            ColumnLayout { visible: c.pg === "assistant" || (c.searching && c.m("assistant ai model memory routines folders search actions history vault")); Layout.fillWidth: true; spacing: Theme.s3
+                Label { visible: c.searching; text: "Assistant"; font.weight: Font.DemiBold; color: Theme.muted }
+                Loader { id: aiPage; Layout.fillWidth: true; active: parent.visible; Layout.preferredHeight: item ? item.implicitHeight : 0; sourceComponent: Component { AiSettingsPage { width: aiPage.width } } } }
 
             // ================= Islands
             ColumnLayout { visible: c.pg === "islands" || c.searching; Layout.fillWidth: true; spacing: Theme.s3

@@ -3,6 +3,13 @@
 Last commit in both trees: `65c8a9c`. It has the islands shell with the clean AI view, the thread animation and
 liquid edge joins.
 
+## Added in `rework` (stage 5, not live)
+
+Hover split in both shells, edge lights, local suggestions, step list with Stop and memory Undo, assistant settings in
+both shells. Checked with tests and nested niri pictures. Not tried: real hover and clicks (including pointer movement
+between drops), niri blur and input masks on the real desktop, the suggestion watcher against the real clipboard,
+folders and battery, the settings listings and routine switches from a real shell, several screens.
+
 ## Added later in `rework` (stage 2 of the plan, not live)
 
 Memory vault, file search, web grounding with sources, routines and the autonomy list with the taint rule are wired
@@ -37,8 +44,6 @@ by hovering a bare edge is not wired (keys, IPC and the resting content open the
 
 Both agents stopped on a usage limit at about 12:30 and nothing shows they were resumed there.
 
-- Splitting centre island on hover, one small island per activity (`SplitContent.qml`, `SplitShape.qml`,
-  `shaders/group.frag`): unfinished, unreviewed.
 - Its own `quickshell-current/`, `modex-ctl`, `modex-theme` changes.
 
 The two trees have diverged in the same files (`Island.qml`, `Settings.qml`, `IdleContent.qml`, `modex-ctl`,
@@ -46,7 +51,6 @@ The two trees have diverged in the same files (`Island.qml`, `Settings.qml`, `Id
 
 ## Asked for, not confirmed done
 
-- Hover split of the centre island (above).
 - Raised as an idea: a version in the manner of caelestia-shell.
 
 ## Documentation drift

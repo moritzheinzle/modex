@@ -29,15 +29,18 @@ Flickable {
             CText { id: pm; visible: AiService.model !== ""; x: col.width - width; y: 0; text: AiService.model; px: 12; color: Pal.muted; maxW: 160 }
         }
 
-        // Tool pills
-        Flow {
-            width: col.width; spacing: 6; visible: AiService.tools.length > 0
+        // the steps: one line per tool action, the running one last
+        Column {
+            width: col.width; spacing: 3; visible: AiService.tools.length > 0
             Repeater {
                 model: AiService.tools
-                Rectangle {
+                Row {
                     required property var modelData
-                    height: 22; width: Math.min(col.width, tl.width + 18); radius: 11; color: Pal.chip; 
-                    CText { id: tl; x: 9; y: 1; boxH: 20; text: (modelData.icon ? modelData.icon + " " : "") + (modelData.label || ""); px: 12; color: Pal.muted; maxW: Math.max(40, col.width - 18) }
+                    required property int index
+                    readonly property bool running: AiService.busy && index === AiService.tools.length - 1
+                    spacing: 8; height: 18
+                    Rectangle { y: 7; width: 5; height: 5; radius: 3; color: parent.running ? Pal.accent : Pal.muted }
+                    CText { boxH: 18; text: parent.modelData.label || ""; px: 12; color: parent.running ? Pal.text : Pal.muted; maxW: Math.max(40, col.width - 14) }
                 }
             }
         }
@@ -213,6 +216,20 @@ Flickable {
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AiService.retry() } }
         }
 
+        Repeater {
+            model: AiService.remembered
+            Item {
+                id: mem
+                required property var modelData
+                required property int index
+                width: col.width; height: 28
+                CText { y: 4; text: (mem.modelData.state === "undone" ? "Removed from memory: " : mem.modelData.state === "kept" ? "Still in memory: " : "Saved to memory: ") + mem.modelData.text; px: 12; color: Pal.muted; maxW: col.width - 76 }
+                Rectangle { visible: mem.modelData.state === ""; anchors.right: parent.right; width: 62; height: 28; radius: 14; color: um.containsMouse ? Pal.chipHover : Pal.chip
+                    CText { anchors.centerIn: parent; text: "Undo"; px: 12 }
+                    MouseArea { id: um; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: AiService.undoRemember(mem.index) } }
+            }
+        }
+
         // Confirm prompt: full command plain, Run arms 700 ms after appearing
         Item {
             id: cc; visible: AiService.attention; width: col.width; height: visible ? cb.implicitHeight + 20 : 0
@@ -256,8 +273,7 @@ Flickable {
 
         // Actions
         Row {
-            spacing: 14; visible: AiService.busy || AiService.response !== "" || AiService.widgets.length > 0 || AiService.error !== ""
-            Item { visible: AiService.busy; width: 44; height: 22; CText { text: "Stop"; color: Pal.bad; px: 12; boxH: 22 } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AiService.cancel() } }
+            spacing: 14; visible: !AiService.busy && (AiService.response !== "" || AiService.widgets.length > 0 || AiService.error !== "")
             Item { visible: !AiService.busy && AiService.response !== "" && !AiService.copyable; width: 52; height: 22; CText { text: a.copied ? "Copied" : "Copy"; color: a.copied ? Pal.accent : Pal.muted; px: 12; boxH: 22 } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Pocket.copyText(AiService.response); a.copied = true; copiedT.restart(); } } }
             Item { visible: !AiService.busy && AiService.lastPrompt !== ""; width: 44; height: 22; CText { text: "Retry"; color: Pal.muted; px: 12; boxH: 22 } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: AiService.retry() } }
             Item { visible: !AiService.busy; width: 70; height: 22; CText { text: "New chat"; color: Pal.muted; px: 12; boxH: 22 } MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: a.newChat() } }

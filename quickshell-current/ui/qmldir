@@ -5,5 +5,6 @@ Head Head.qml
 Icon Icon.qml
 Row1 Row1.qml
 AskCard AskCard.qml
+AiPrefs AiPrefs.qml
 Seg Seg.qml
 ThemeGrid ThemeGrid.qml

@@ -17,6 +17,7 @@ Item {
     readonly property int count: items.length
     readonly property var boxes: { const r = []; for (let i = 0; i < drops.count; i++) { const d = drops.itemAt(i); r.push(d ? Qt.vector4d(d.x, d.y, d.width, d.height) : Qt.vector4d(0, 0, 0, 0)); } return r; }
     visible: sep > 0.003
+    readonly property bool anyHovered: { for (let i = 0; i < drops.count; i++) { const d = drops.itemAt(i); if (d && d.hov) return true; } return false; }
 
     function isoWeek(d) {
         const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), n = t.getUTCDay() || 7;

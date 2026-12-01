@@ -21,7 +21,7 @@ A new singleton or type needs a line in the folder's `qmldir` where one exists.
 ## Who decides what
 
 - **`core/Island.qml`** is the state machine: `stateFor(screen)` picks each centre island's content. Priority:
-  launcher/AI/settings > confirm > drop > finished timer > notification > answer > OSD > media > activity > idle.
+  launcher/AI/settings > confirm > drop > finished timer > notification > answer > OSD > split > media > offer > activity > idle.
   `layoutFor()` is pure geometry: the centre is always exactly centred and side islands never move it.
 - **`core/Ui.qml`** holds transient UI: which side panel is open, hover intent (60 ms from rest, 120 ms while
   moving down, 250 ms close), pins, drags and the keyboard grab (tied to the surface it was taken in).
@@ -39,10 +39,22 @@ A new singleton or type needs a line in the folder's `qmldir` where one exists.
 
 ## Shared services
 
-`shared/` holds `AiService`, `AiInput` and `Clock` for both shells. Each shell links it as `<shell>/shared`
+`shared/` holds `AiService`, `AiInput`, `Clock`, `Suggest` and `AiSettings` for both shells. Each shell links it as `<shell>/shared`
 (a symlink, loaded fine through `qs -c modex`), lists the singletons in `services/qmldir` as `../shared/X.qml`, and
 answers what they need in `host/Host.qml`. Shared files import only `../host`; a new `Host.` member must be added to
 both shells (`tests/test_shared.py`).
+
+## Hover split, edge lights, offers
+
+- Hovering the centre (60 ms, back 250 ms after leaving, click pins) splits it into drops, one per activity:
+  `Island.splitOrder`/`splitLayout`, `IslandWindow` (spring `sep`, mask, blur), `SplitContent`, `SplitShape` with
+  `shaders/group.frag`. While `splitOn` is true the hover-on-art media peek is off. Test: IPC `splitTest kinds open`.
+- `island/EdgeGauges.qml`: edge lights (volume, brightness, battery, timer, assistant), fed by `Island.gauged`, empty input
+  mask, namespace `modex-gauge`.
+- `shared/Suggest.qml` runs `scripts/modex-suggest watch` (local rules, no model) and shows one offer while
+  `Host.suggestFree`. Test: IPC `testSuggest <json>`.
+- Shared top-level `shell.json` keys for both shells: `splitOn`, `splitKinds`, `gauges`, `suggest` (lists of enabled
+  kinds). `ai` is written only through `shared/AiSettings.qml` and `Host.setAi`, keeping unknown keys. Test: `testAiSet`.
 
 ## Windows
 

@@ -8,6 +8,7 @@ Usage:  modex_ai.py <prompt>            one turn, newline-delimited JSON events 
         modex_ai.py --selection ask <question>
         modex_ai.py --image <path> [question]     ask about a picked screen region
         modex_ai.py --memory | --routines | --index [--status]   listings and the search index
+    modex_ai.py --memory-forget <note> [mark] | --routine toggle|remove <id>
         modex_ai.py --cron-run <id>     run a saved cron job prompt and send desktop notification
         modex_ai.py --continue <id>     finish a turn that paused at a `confirm`; JSON outcome on stdin
         modex_ai.py --quota             print one quota event, spends nothing
@@ -1462,6 +1463,8 @@ def tool_remember(a: dict[str, Any]) -> dict[str, Any]:
                                 kind=kind, links=a.get("links"))
     if res.get("ok"):
         emit({"type": "tool", "icon": "✎", "label": f"Remembered: {res['note'][:40]}"})
+        if not res.get("duplicate"):  # the shells show "saved to memory" with Undo
+            emit({"type": "remembered", "note": res["note"], "mark": res["mark"], "text": res["stored"][:200]})
     return res
 
 
@@ -2407,6 +2410,14 @@ def _main(argv: list[str], client_factory: Callable[[str], Any], quota: Quota | 
         return 0
     if argv == ["--memory"]:
         emit({"type": "memory", "history": memory_store.history_enabled(cfg), **memory_store.listing(_vault())})
+        return 0
+    if len(argv) in (2, 3) and argv[0] == "--memory-forget":
+        res = memory_store.forget_note(_vault(), state_dir(), argv[1], argv[2] if len(argv) == 3 else None)
+        emit({"type": "memory_forget", "note": argv[1], "mark": argv[2] if len(argv) == 3 else "", **res})
+        return 0
+    if len(argv) == 3 and argv[0] == "--routine" and argv[1] in ("toggle", "remove"):
+        res = cron_jobs.cron_job(argv[1], state_dir(), job_id=argv[2], run_systemctl=_systemd_on())
+        emit({"type": "routine", "ok": bool(res.get("ok")), **({} if res.get("ok") else {"error": str(res.get("error", ""))})})
         return 0
     if argv == ["--index", "--status"]:
         emit({"type": "index", **knowledge.status(cfg, state_dir())})
