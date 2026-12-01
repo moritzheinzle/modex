@@ -2,6 +2,7 @@ import QtQuick
 import "../core"
 import "../services"
 import "../components"
+import "../shared/ui"
 
 // The sub-islands of the split group: one Drop per activity. A drop's rectangle moves from the resting pill to its slot with the shared
 // spring `sep` (set by the window), content cross-fades in as the drop frees itself, staggered from the centre. Hovering a drop lifts it
@@ -19,11 +20,6 @@ Item {
     visible: sep > 0.003
     readonly property bool anyHovered: { for (let i = 0; i < drops.count; i++) { const d = drops.itemAt(i); if (d && d.hov) return true; } return false; }
 
-    function isoWeek(d) {
-        const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), n = t.getUTCDay() || 7;
-        t.setUTCDate(t.getUTCDate() + 4 - n);
-        return Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 86400000 + 1) / 7);
-    }
     Repeater {
         id: drops
         model: sc.items
@@ -36,18 +32,21 @@ Item {
             readonly property bool hov: hh.hovered
             property real lift: hov ? Theme.sp(3) : 0
             Behavior on lift { enabled: Theme.motion; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            // stagger from the centre of the group: the drop nearest the middle appears first
+            // the content grows with the spring from the drop's centre; scaled by no more than `sep`, neighbours can never
+            // overlap; it fades in once the drops have begun to part, the middle one first
+            readonly property real grow: Math.max(0, Math.min(1, sc.sep))
             readonly property real dist: Math.abs(index - (sc.count - 1) / 2)
-            readonly property real reveal: Math.max(0, Math.min(1, (sc.sep - 0.42 - dist * 0.06) * 3.2))
+            readonly property real t: Math.max(0, Math.min(1, (sc.sep - 0.26 - dist * 0.05) / 0.55))
+            readonly property real reveal: t * t * (3 - 2 * t)
             x: sc.pill.x + (fx - sc.pill.x) * sc.sep
             y: sc.pill.y + (fy - sc.pill.y) * sc.sep - lift
             width: sc.pill.width + (modelData.w - sc.pill.width) * sc.sep
             height: sc.pill.height + (modelData.h - sc.pill.height) * sc.sep
             HoverHandler { id: hh }
-            clip: true
-            Item { id: body; x: (dr.width - modelData.w) / 2; y: 0; width: modelData.w; height: modelData.h; opacity: dr.reveal
+            Item { id: body; x: (dr.width - width) / 2; y: (dr.height - height) / 2; width: dr.modelData.w; height: dr.modelData.h
+                opacity: dr.reveal; visible: dr.reveal > 0.001; scale: dr.grow
                 Loader { anchors.fill: parent; anchors.margins: Theme.sp(14)
-                    sourceComponent: ({ clock: clockC, music: musicC, timer: timerC, focus: focusC, ai: aiC, charging: chargeC, files: filesC, more: moreC })[dr.modelData.a.kind]
+                    sourceComponent: ({ music: musicC, timer: timerC, focus: focusC, ai: aiC, charging: chargeC, files: filesC, more: moreC })[dr.modelData.a.kind]
                     property var act: dr.modelData.a
                     property bool hovered: dr.hov
                     property real bodyW: dr.modelData.w
@@ -57,30 +56,20 @@ Item {
 
     // ---- the drops
     readonly property color mute: Theme.muted
-    Component { id: clockC
-        Item {
-            readonly property var tm: AiService.runningTimers.length > 0 ? AiService.runningTimers[0] : null
-            readonly property var wx: AiService.lastByKind.weather
-            Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width; spacing: Theme.sp(2)
-                Text { text: Clock.time; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(28); font.weight: Font.Medium; font.features: { "tnum": 1 }; textFormat: Text.PlainText }
-                Text { text: Clock.dateLong; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); elide: Text.ElideRight; width: parent.width; textFormat: Text.PlainText }
-                Text { color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); elide: Text.ElideRight; width: parent.width; textFormat: Text.PlainText
-                    text: tm ? "Timer " + AiService.fmtLeft(AiService.timerLeft(tm)) : (wx ? Math.round(wx.tempC) + "° " + wx.condition : "Week " + sc.isoWeek(Clock.now)) } }
-        } }
     Component { id: musicC
         Item { id: m
             readonly property bool demo: !Media.has
             Component.onCompleted: { Media.watchers++; Media.sample(); }
             Component.onDestruction: Media.watchers--
-            Rectangle { id: art; width: Theme.sp(56); height: width; radius: Theme.sp(12); color: Theme.chip; clip: true; anchors.verticalCenter: parent.verticalCenter
-                Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 128; visible: status === Image.Ready }
+            Rectangle { id: art; width: Theme.sp(56); height: width; radius: Theme.sp(12); color: Theme.chip; anchors.verticalCenter: parent.verticalCenter
+                RoundImage { anchors.fill: parent; source: Media.art; radius: parent.radius; pixels: 128 }
                 Icon { anchors.centerIn: parent; name: "music"; size: Theme.sp(22); color: Theme.muted; visible: Media.art === "" } }
             Column { x: art.width + Theme.sp(12); width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; spacing: Theme.sp(2)
                 Text { width: parent.width; text: m.demo ? "Sample track" : Media.title; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(14); font.weight: Font.Medium; elide: Text.ElideRight; textFormat: Text.PlainText }
                 Text { width: parent.width; text: m.demo ? "Sample artist" : Media.artist; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); elide: Text.ElideRight; textFormat: Text.PlainText }
-                Item { width: parent.width; height: Theme.sp(10)
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: Theme.sp(2); radius: 1; color: Theme.alpha(Theme.text, 0.14)
-                        Rectangle { width: parent.width * (m.demo ? 0.35 : Math.min(1, Media.position / Math.max(1, Media.length))); height: parent.height; radius: 1; color: Theme.text } } }
+                Item { width: parent.width; height: Theme.sp(14)
+                    Bar { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: Theme.sp(6); ink: Theme.text; fill: Theme.accent; animate: false
+                        value: m.demo ? 0.35 : Media.position / Math.max(1, Media.length) } }
                 Item { width: parent.width; height: Theme.sp(24); opacity: hovered ? 1 : 0
                     Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: 140 } }
                     Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: Theme.sp(14)
@@ -97,7 +86,7 @@ Item {
             readonly property var tm: act.tid === "" ? null : (AiService.timers.find(x => x.id === act.tid) || null)
             readonly property int secs: tm ? AiService.timerLeft(tm) : 192
             readonly property real frac: tm ? secs / Math.max(1, tm.durationSec) : 0.64
-            Ring { id: rg; width: Theme.sp(44); height: width; thickness: Theme.sp(2); track: Theme.alpha(Theme.text, 0.14); value: t.frac; animate: false; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+            Ring { id: rg; width: Theme.sp(44); height: width; thickness: Theme.sp(4.5); track: Theme.alpha(Theme.text, 0.13); value: t.frac; animate: false; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
             Column { x: rg.width + Theme.sp(12); width: parent.width - x; anchors.verticalCenter: parent.verticalCenter
                 Text { text: AiService.fmtLeft(t.secs); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(20); font.weight: Font.Light; font.features: { "tnum": 1 }; textFormat: Text.PlainText }
                 Text { width: parent.width; text: t.tm ? (t.tm.label !== "" ? t.tm.label : "Timer") : "Pasta"; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); elide: Text.ElideRight; textFormat: Text.PlainText } }
@@ -108,7 +97,7 @@ Item {
         } }
     Component { id: focusC
         Item {
-            Ring { id: fr; width: Theme.sp(44); height: width; thickness: Theme.sp(2); track: Theme.alpha(Theme.text, 0.14); value: Focus.running ? Focus.progress : 0.4; animate: false; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+            Ring { id: fr; width: Theme.sp(44); height: width; thickness: Theme.sp(4.5); track: Theme.alpha(Theme.text, 0.13); value: Focus.running ? Focus.progress : 0.4; animate: false; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
             Column { x: fr.width + Theme.sp(12); width: parent.width - x; anchors.verticalCenter: parent.verticalCenter
                 Text { text: Focus.running ? Focus.text : "25:00"; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(20); font.weight: Font.Light; font.features: { "tnum": 1 }; textFormat: Text.PlainText }
                 Text { text: "Focus"; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); textFormat: Text.PlainText } }
@@ -124,7 +113,7 @@ Item {
                 Item { width: parent.width; height: Theme.sp(24)
                     AiThread { y: (parent.height - height) / 2; amp: Theme.sp(6); maxLen: Theme.sp(110); lenMin: Theme.sp(48); lenMax: Theme.sp(110); pluckOn: false; state: AiService.busy ? "thinking" : "ready" } }
                 Text { width: parent.width; text: AiService.prompt !== "" ? AiService.prompt : "Assistant"; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(12); elide: Text.ElideRight; textFormat: Text.PlainText } }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Island.openLauncher(sc.scrName) }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Island.openAi(sc.scrName, "", false) }
         } }
     Component { id: chargeC
         Item {

@@ -1,6 +1,7 @@
 import QtQuick
 import "../core"
 import "../components"
+import "../shared/ui"
 
 // Volume, brightness, mic, charging, connectivity, workspace and theme feedback.
 Item {
@@ -18,15 +19,15 @@ Item {
         if (s.kind === "theme") return "Theme  " + s.text;
         return s.text;
     }
-    implicitHeight: Theme.sp(valued ? 42 : 38)
+    implicitHeight: Theme.sp(valued ? 44 : 38)
     implicitWidth: valued ? Theme.sp(310) : Math.max(Theme.sp(150), plain.implicitWidth + Theme.sp(44))
     // valued: icon, thick bar, number
     Row { id: vrow; visible: c.valued; anchors.fill: parent; anchors.leftMargin: Theme.sp(16); anchors.rightMargin: Theme.sp(16); spacing: Theme.sp(12)
         Item { width: Theme.sp(24); height: Theme.sp(24); anchors.verticalCenter: parent.verticalCenter
             Icon { anchors.centerIn: parent; name: c.shown.icon !== "" ? c.shown.icon : c.iconFor(c.shown.kind); size: Theme.sp(20); check: "box" } }
-        Rectangle { id: track; anchors.verticalCenter: parent.verticalCenter; width: parent.width - Theme.sp(24) - Theme.sp(40) - parent.spacing * 2; height: Theme.sp(10); radius: height / 2; color: Theme.chipHover
-            Rectangle { height: parent.height; radius: height / 2; width: Math.max(height, parent.width * Math.min(1, Math.max(0, c.shown.value))); color: c.shown.text === "Muted" ? Theme.muted : (c.shown.kind === "power" && c.shown.value < 0.16 ? Theme.bad : Theme.accent)
-                Behavior on width { enabled: Theme.motion; NumberAnimation { duration: 110; easing.type: Easing.OutCubic } } } }
+        Bar { anchors.verticalCenter: parent.verticalCenter; width: parent.width - Theme.sp(24) - Theme.sp(40) - parent.spacing * 2; height: Theme.sp(14)
+            value: c.shown.value; ink: Theme.text; animate: Theme.motion
+            fill: c.shown.text === "Muted" ? Theme.muted : (c.shown.kind === "power" && c.shown.value < 0.16 ? Theme.bad : Theme.accent) }
         Label { anchors.verticalCenter: parent.verticalCenter; width: Theme.sp(40); horizontalAlignment: Text.AlignRight; text: Math.round(Math.max(0, c.shown.value) * 100); font.weight: Font.DemiBold; font.pixelSize: Theme.fs + 1; font.features: { "tnum": 1 } }
     }
     // text only

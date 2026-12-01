@@ -18,12 +18,13 @@ Item {
         Island.reset();
         Ui.pin(id, s, sw(s) / 2); return "open";
     }
-    function toggleHub() {
+    function toggleLeft(id) {
         const s = scr();
-        if (Ui.isOpen("hub", s) && Ui.pinned && Island.userState === "") { Ui.dismiss(); return "closed"; }
+        if (Ui.isOpen(id, s) && Ui.pinned && Island.userState === "") { Ui.dismiss(); return "closed"; }
         Island.reset();
-        Ui.pin("hub", s, 0, "left"); return "open";
+        Ui.pin(id, s, 0, "left"); return "open";
     }
+    function toggleHub() { return toggleLeft("hub"); }
     // "main" | wifi | bt | audio | display | focus | power (control center pages) or sound | net | power | notifs | tray | sys (focused views)
     function viewKeyFor(page) {
         const m = { sound: "v-sound", net: "v-net", wifi: "wifi", battery: "v-power", notifs: "v-notifs", tray: "v-tray", sys: "v-sys", power: "power" };
@@ -75,7 +76,7 @@ Item {
         function setLayout(id: string): string { Settings.setBarStyle(id); return "barStyle=" + Settings.layout; }
         function cycleLayout(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.layout; }
         // the hub lives in the left island: both open it there (pinned, like a click)
-        function toggleCalendar(): string { return "calendar=" + root.toggleHub(); }
+        function toggleCalendar(): string { return "calendar=" + root.toggleLeft("calendar"); }
         function toggleHub(): string { return "hub=" + root.toggleHub(); }
         // control center on the right island, optionally on a page or a focused view (see viewKeyFor)
         function toggleControlCenter(page: string): string {
@@ -146,7 +147,7 @@ Item {
             if (!root.test) return "test mode off";
             const s = root.scr();
             if (id === "") { Ui.closePanels(); return "hover=none"; }
-            if (Settings.left.indexOf(id) >= 0 || id === "hub") Ui.hover("hub", s, 0, "left"); else Ui.hover(id, s, 0, "right");
+            if (id === "clock" || id === "calendar") Ui.hover("calendar", s, 0, "left"); else if (id === "stats") Ui.hover("stats", s, 0, "left"); else if (Settings.left.indexOf(id) >= 0 || id === "hub") Ui.hover("hub", s, 0, "left"); else Ui.hover(id, s, 0, "right");
             return "hover=" + id;
         }
         // test-only: pick a status view (sound | net | battery | notifs | tray | sys | main | wifi ...) on the open right panel
@@ -159,6 +160,7 @@ Item {
         function testClearWidgets(): string { if (!root.test) return "test mode off"; AiService.widgets = []; AiService.timers = []; return "cleared"; }
         function spotFill(text: string): string { if (!root.test) return "test mode off"; Island.reset(); Island.openLauncher(root.scr()); Island.spotPrefill = text; return "filled"; }
         function testBusy(on: bool): string { if (!root.test) return "test mode off"; AiService.busy = on; return "busy=" + on; }
+        function testArt(path: string): string { if (!root.test) return "test mode off"; Media.testArt = path === "" ? "" : "file://" + path; return "art"; }
         function testSpeed(): string { return root.test ? "light.rate=" + Light.rate.toFixed(3) + " t=" + Light.t.toFixed(2) : "test mode off"; }
         function spotEnter(): string { if (!root.test) return "test mode off"; Island.spotEnter(); return "mode=" + Island.spotModeText; }
         function spotMode(): string { return root.test ? Island.spotModeText + "|" + Island.spotView + "|" + AiService.prompt : "test mode off"; }
@@ -179,6 +181,7 @@ Item {
             return (r.off.length === 0 ? "ok" : "off=" + r.off.length) + " icons=" + r.n + " rows=" + r.rows + " boxes=" + r.boxes + " worst=" + r.worst.toFixed(2) + "px unknown=" + JSON.stringify(Object.keys(Reg.unknown))
                 + (r.off.length ? " | " + r.off.slice(0, 12).join(" ; ") : "");
         }
+        function testSep(v: real): string { if (!root.test) return "test mode off"; Island.testSep = v; return "sep=" + v; }
         function layoutCheck(): string { return root.test ? Island.layoutCheck() : "test mode off"; }
         function perfStart(): string { if (!root.test) return "test mode off"; root.probe.start(); return "perf started"; }
         function perfStop(): string { return root.test ? root.probe.stop() : "test mode off"; }

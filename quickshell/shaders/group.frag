@@ -19,6 +19,7 @@ layout(std140, binding = 0) uniform buf {
     float rimK;
     float outlineW;
     float margin;
+    float cut;        // 1: b0 is a surface drawn by someone else; only what grows out of it is drawn
 } u;
 vec4 over(vec4 top, vec4 bot) { return top + bot * (1.0 - top.a); }
 vec4 pm(vec4 c, float k) { return vec4(c.rgb * c.a * k, c.a * k); }
@@ -58,6 +59,7 @@ void main() {
     float cov = clamp(0.5 - d, 0.0, 1.0);
     float ds = sdf(p - vec2(0.0, u.margin * 0.28));
     float sh = ds > 0.0 ? pow(1.0 - smoothstep(0.0, u.margin * 0.95, ds), 2.2) : 1.0;
+    if (u.cut > 0.5) { float own = clamp(box(p, u.b0) + 0.5, 0.0, 1.0); cov *= own; sh *= own; }
     vec4 col = pm(u.shadowColor, sh * (1.0 - cov));
     col = over(pm(u.tint, cov), col);
     float depth = max(-d, 0.0);

@@ -4,6 +4,7 @@ import Quickshell
 import "../core"
 import "../services"
 import "../components"
+import "../shared/ui"
 
 // Notification card. Drag up or sideways to dismiss, click for the default action, +N counts the queue.
 Item {
@@ -36,9 +37,9 @@ Item {
         RowLayout {
             id: body
             x: Theme.sp(16); y: Theme.sp(14); width: parent.width - Theme.sp(32); spacing: Theme.sp(12)
-            Rectangle { Layout.alignment: Qt.AlignTop; Layout.preferredWidth: Theme.sp(42); Layout.preferredHeight: Theme.sp(42); radius: Theme.sp(11); color: Theme.chipHover; clip: true
-                Image { id: img; anchors.fill: parent; source: c.iconSrc(c.shown); fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 96; visible: status === Image.Ready }
-                Icon { anchors.centerIn: parent; visible: img.status !== Image.Ready; name: "bell"; size: Theme.sp(20); color: Theme.accent } }
+            Rectangle { Layout.alignment: Qt.AlignTop; Layout.preferredWidth: Theme.sp(42); Layout.preferredHeight: Theme.sp(42); radius: Theme.sp(11); color: Theme.chipHover
+                RoundImage { id: img; anchors.fill: parent; source: c.iconSrc(c.shown); radius: parent.radius; pixels: 96 }
+                Icon { anchors.centerIn: parent; visible: !img.ready; name: "bell"; size: Theme.sp(20); color: Theme.accent } }
             ColumnLayout { Layout.fillWidth: true; spacing: Theme.sp(2)
                 RowLayout { Layout.fillWidth: true; spacing: Theme.sp(6)
                     Label { text: c.shown ? c.shown.app : ""; color: Theme.muted; font.pixelSize: Theme.fsSmall; font.weight: Font.Medium; Layout.fillWidth: true }

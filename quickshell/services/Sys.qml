@@ -12,7 +12,8 @@ Singleton {
 
     // --- demand flags, set by views via Ui/Settings
     readonly property bool hubOpen: Ui.openId === "hub"
-    readonly property bool wantStats: Settings.has("cpu") || Settings.has("ram") || Settings.has("disk") || Settings.has("temp") || Ui.openId === "cpu" || Ui.openId === "ram" || Ui.openId === "disk" || Ui.openId === "temp" || (hubOpen && Settings.hubHas("system"))
+    readonly property bool statsOpen: Ui.openId === "stats"
+    readonly property bool wantStats: statsOpen || Settings.has("stats") || Settings.has("cpu") || Settings.has("ram") || Settings.has("disk") || Settings.has("temp") || Ui.openId === "cpu" || Ui.openId === "ram" || Ui.openId === "disk" || Ui.openId === "temp" || (hubOpen && Settings.hubHas("system"))
     readonly property bool wantNet: Settings.has("network") || Ui.openId === "network"
     readonly property bool wantBt: Settings.has("bluetooth") || Ui.openId === "bluetooth"
 
@@ -28,7 +29,7 @@ Singleton {
         const idle = p[3] + (p[4] || 0), tot = p.reduce((a, b) => a + b, 0);
         if (root._prev[1] > 0 && tot > root._prev[1]) {
             root.cpu = Math.round(100 * (1 - (idle - root._prev[0]) / (tot - root._prev[1])));
-            const h = root.cpuHist.concat([root.cpu]); root.cpuHist = h.slice(-30);
+            const h = root.cpuHist.concat([root.cpu]); root.cpuHist = h.slice(-60);
         }
         root._prev = [idle, tot];
     } }
@@ -37,7 +38,18 @@ Singleton {
         const tot = g("MemTotal"), av = g("MemAvailable");
         root.ramTotalGb = tot / 1048576; root.ramUsedGb = (tot - av) / 1048576; root.ram = tot ? Math.round(100 * (tot - av) / tot) : 0;
     } }
-    Timer { interval: 2500; repeat: true; running: root.wantStats; triggeredOnStart: true; onTriggered: { stat.reload(); mem.reload(); } }
+    // slow while only the bar shows it, quicker while a panel does
+    Timer { interval: root.statsOpen ? 1500 : 3000; repeat: true; running: root.wantStats; triggeredOnStart: true; onTriggered: { stat.reload(); mem.reload(); } }
+    // the performance panel: per core, load, swap, disk and top processes from one helper that lives only while it is open
+    property var detail: null
+    Process {
+        running: root.statsOpen
+        command: [Settings.modexDir + "/scripts/modex-stats"]
+        stdout: SplitParser { onRead: l => { try { const d = JSON.parse(l); if (d && Array.isArray(d.cores)) {
+            root.detail = d;
+            if (d.disk && d.disk.total > 0) { root.diskTotalGb = d.disk.total; root.diskUsedGb = d.disk.used; root.disk = Math.round(100 * d.disk.used / d.disk.total); }
+        } } catch (e) {} } }
+    }
 
     // --- disk (root filesystem) and CPU temperature; both polled only while a module or panel shows them
     property int disk: 0
@@ -49,11 +61,11 @@ Singleton {
             const tot = Number(f[1]), used = Number(f[2]);
             if (tot > 0) { root.diskTotalGb = tot / 1048576; root.diskUsedGb = used / 1048576; root.disk = Math.round(100 * used / tot); }
         } } }
-    Timer { interval: 30000; repeat: true; running: root.wantStats && (Settings.has("disk") || root.hubOpen || Ui.openId === "disk"); triggeredOnStart: true; onTriggered: dfProc.running = true }
+    Timer { interval: 30000; repeat: true; running: root.wantStats && !root.statsOpen && (Settings.has("disk") || root.hubOpen || Ui.openId === "disk"); triggeredOnStart: true; onTriggered: dfProc.running = true }
     property int temp: 0
     property bool hasTemp: false
     property string tempPath: ""
-    Process { id: tempFind; running: Settings.has("temp") && root.tempPath === ""
+    Process { id: tempFind; running: (Settings.has("temp") || Settings.has("stats") || root.statsOpen) && root.tempPath === ""
         command: ["sh", "-c", "for d in /sys/class/hwmon/hwmon*; do n=$(cat $d/name 2>/dev/null); case $n in k10temp|coretemp|zenpower|cpu_thermal|acpitz|amdgpu) [ -r $d/temp1_input ] && { echo $d/temp1_input; exit 0; };; esac; done; exit 1"]
         stdout: SplitParser { onRead: l => { if (l.startsWith("/sys/")) { root.tempPath = l.trim(); root.hasTemp = true; } } } }
     FileView { id: tempFile; path: root.tempPath; printErrors: false; onLoaded: root.temp = Math.round(Number(text().trim()) / 1000) }

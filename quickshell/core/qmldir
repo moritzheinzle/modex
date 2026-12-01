@@ -2,3 +2,4 @@ singleton Settings Settings.qml
 singleton Theme Theme.qml
 singleton Ui Ui.qml
 singleton Island Island.qml
+singleton Glance Glance.qml

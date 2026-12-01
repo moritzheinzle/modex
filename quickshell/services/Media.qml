@@ -14,7 +14,8 @@ Singleton {
     readonly property bool playing: player ? player.isPlaying : false
     readonly property string title: player ? (player.trackTitle || "") : ""
     readonly property string artist: player ? (player.trackArtist || "") : ""
-    readonly property string art: player ? (player.trackArtUrl || "") : ""
+    property string testArt: ""        // test only: a picture to show as the cover
+    readonly property string art: testArt !== "" ? testArt : player ? (player.trackArtUrl || "") : ""
     readonly property real length: player ? player.length : 0
     property real position: 0
     property int watchers: 0     // views that need live position

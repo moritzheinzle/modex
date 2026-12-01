@@ -12,6 +12,8 @@ Item {
     property bool shown: false
     property real radius: Math.min(Theme.sp(26), Theme.radius * 1.4)
     property bool attach: false
+    property bool cut: false          // box 0 is drawn elsewhere (the status island under a falling drop)
+    property color tint: Theme.panel
     visible: shown
     function box(i) { return i < boxes.length ? boxes[i] : Qt.vector4d(0, 0, 0, 0); }
     ShaderEffect {
@@ -26,7 +28,7 @@ Item {
         property real rad: g.radius
         property real attach: g.attach ? 1 : 0
         property real fk: Theme.sp(28)
-        property vector4d tint: Qt.vector4d(Theme.panel.r, Theme.panel.g, Theme.panel.b, Theme.panel.a)
+        property vector4d tint: Qt.vector4d(g.tint.r, g.tint.g, g.tint.b, g.tint.a)
         property vector4d rimColor: Theme.mat === "outline" ? Qt.vector4d(Theme.text.r, Theme.text.g, Theme.text.b, 1)
             : (Theme.blur ? Qt.vector4d(1, 1, 1, Theme.light ? 0.85 : 0.55) : Qt.vector4d(Theme.rim.r, Theme.rim.g, Theme.rim.b, Theme.rim.a))
         property vector4d shadowColor: Qt.vector4d(Theme.shadowColor.r, Theme.shadowColor.g, Theme.shadowColor.b, Theme.shadowColor.a)
@@ -34,6 +36,7 @@ Item {
         property real rimK: Theme.rimK
         property real outlineW: Theme.outlineW
         property real margin: Theme.glassMargin
+        property real cut: g.cut ? 1 : 0
         fragmentShader: Qt.resolvedUrl("../shaders/group.frag.qsb")
     }
 }

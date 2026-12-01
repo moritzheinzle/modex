@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../core"
 import "../services"
 import "../components"
+import "../shared/ui"
 Column {
     id: v
     spacing: Theme.sp(8)
@@ -11,8 +12,8 @@ Column {
     Label { visible: !Media.has; width: parent.width; text: "Nothing playing"; color: Theme.muted }
     RowLayout {
         visible: Media.has; width: parent.width; spacing: Theme.sp(10)
-        Rectangle { Layout.preferredWidth: Theme.sp(48); Layout.preferredHeight: Theme.sp(48); radius: Theme.radius * 0.5; color: Theme.chip; clip: true
-            Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 96; visible: status === Image.Ready }
+        Rectangle { Layout.preferredWidth: Theme.sp(48); Layout.preferredHeight: Theme.sp(48); radius: Theme.radius * 0.5; color: Theme.chip
+            RoundImage { anchors.fill: parent; source: Media.art; radius: parent.radius; pixels: 96 }
             Icon { anchors.centerIn: parent; name: "music"; color: Theme.muted; visible: Media.art === ""; size: Theme.sp(16) } }
         ColumnLayout { Layout.fillWidth: true; spacing: 0
             Label { Layout.fillWidth: true; text: Media.title; font.weight: Font.DemiBold }

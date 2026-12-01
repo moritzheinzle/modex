@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../core"
 import "../services"
 import "../components"
+import "../shared/ui"
 
 // Expanded media activity: art, title, artist, seek bar and transport.
 Item {
@@ -12,8 +13,8 @@ Item {
     Component.onCompleted: { Media.watchers++; Media.sample(); }
     Component.onDestruction: Media.watchers--
     RowLayout { x: Theme.sp(16); y: Theme.sp(14); width: parent.width - Theme.sp(32); spacing: Theme.sp(14)
-        Rectangle { Layout.preferredWidth: Theme.sp(68); Layout.preferredHeight: Theme.sp(68); radius: Theme.sp(14); color: Theme.chip; clip: true
-            Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 160; visible: status === Image.Ready }
+        Rectangle { Layout.preferredWidth: Theme.sp(68); Layout.preferredHeight: Theme.sp(68); radius: Theme.sp(14); color: Theme.chip
+            RoundImage { anchors.fill: parent; source: Media.art; radius: parent.radius; pixels: 160 }
             Icon { anchors.centerIn: parent; name: "music"; size: Theme.sp(26); color: Theme.muted; visible: Media.art === "" } }
         ColumnLayout { Layout.fillWidth: true; spacing: Theme.sp(2)
             Label { Layout.fillWidth: true; text: Media.title; font.weight: Font.DemiBold; font.pixelSize: Theme.fs + 3 }

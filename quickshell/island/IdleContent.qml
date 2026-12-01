@@ -2,9 +2,11 @@ import QtQuick
 import "../core"
 import "../services"
 import "../components"
+import "../shared/ui"
 import "../bar"
 
-// Resting island: clock in the middle, compact live activity on both sides.
+// Resting island: compact live activity on both sides; in the middle the track title, any module the user placed here, or
+// the glance (the most useful thing right now, else the assistant's quiet line).
 Item {
     id: c
     property string scrName: ""
@@ -12,7 +14,17 @@ Item {
     readonly property bool playing: Media.has && Media.playing
     readonly property real side: Math.max(left.implicitWidth, right.implicitWidth)
     implicitHeight: Island.restH
-    implicitWidth: Math.max(Theme.sp(Settings.islandWidth), mid.implicitWidth + 2 * side + Theme.sp(40))
+    // without side islands the clock has nowhere else to be
+    readonly property var midIds: {
+        const o = Settings.center.filter(i => i !== "media");
+        if (!Island.sidesShown && o.indexOf("clock") < 0) o.push("clock");
+        return o;
+    }
+    readonly property bool titled: midIds.length === 0 && playing && Media.title !== ""
+    // with no music, timer or running work in the middle's place, it shows the glance
+    readonly property bool glancing: midIds.length === 0 && !titled && !AiService.busy && AiService.runningTimers.length === 0 && !Focus.running
+    readonly property real midW: titled ? trk.width : glancing ? glance.implicitWidth : mid.implicitWidth
+    implicitWidth: Math.max(Theme.sp(Settings.islandWidth * 0.75), midW + 2 * side + Theme.sp(40))
 
     property bool _watchingMedia: false
     function syncWatch() {
@@ -28,19 +40,21 @@ Item {
     Component.onCompleted: syncWatch()
     Component.onDestruction: if (_watchingMedia) { _watchingMedia = false; Media.watchers = Math.max(0, Media.watchers - 1); }
 
-    ModuleRow { id: mid; anchors.centerIn: parent; ids: Settings.center; screenObj: c.screenObj; compact: true; plain: true }
-
+    ModuleRow { id: mid; anchors.centerIn: parent; ids: c.midIds; screenObj: c.screenObj; compact: true; plain: true }
+    Label { id: trk; visible: c.titled; anchors.centerIn: parent; text: Media.title; font.weight: Font.Medium; elide: Text.ElideRight
+        width: Math.min(Theme.sp(150), Math.ceil(trkM.advanceWidth) + 1)
+        TextMetrics { id: trkM; font: trk.font; text: trk.text } }
+    GlanceView { id: glance; visible: c.glancing; anchors.centerIn: parent; width: implicitWidth }
     Row {
         id: left
         anchors.left: parent.left; anchors.leftMargin: Theme.sp(10); anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.sp(6)
-        Rectangle { id: art; visible: c.playing; width: Theme.sp(22); height: width; radius: Theme.sp(6); color: Theme.chip; clip: true
+        Rectangle { id: art; visible: c.playing; width: Theme.sp(22); height: width; radius: Theme.sp(6); color: Theme.chip
             anchors.verticalCenter: parent.verticalCenter
-            Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 48; visible: status === Image.Ready }
+            RoundImage { anchors.fill: parent; source: Media.art; radius: parent.radius; pixels: 64 }
             Icon { anchors.centerIn: parent; name: "music"; size: Theme.sp(12); color: Theme.muted; visible: Media.art === "" }
-            Rectangle { visible: c.playing && Media.length > 0; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                height: Math.max(2, Theme.sp(2)); color: Theme.alpha("#000000", 0.35)
-                Rectangle { height: parent.height; width: parent.width * Math.max(0, Math.min(1, Media.position / Math.max(1, Media.length))); color: Theme.accent } }
+            Bar { visible: c.playing && Media.length > 0; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                anchors.margins: 2; height: Math.max(3, Theme.sp(3)); value: Media.position / Math.max(1, Media.length); ink: "#ffffff"; fill: Theme.accent; animate: false }
             HoverHandler { enabled: Settings.mediaHover && !Settings.splitOn; onHoveredChanged: if (hovered) Island.mediaIn(c.scrName) } }
         // assistant timers: a small progress ring and the live countdown (the end date drives it, so it cannot drift)
         Row { id: tmr; visible: AiService.runningTimers.length > 0; spacing: Theme.sp(5); anchors.verticalCenter: parent.verticalCenter

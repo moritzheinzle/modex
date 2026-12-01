@@ -4,8 +4,10 @@ import Quickshell.Wayland
 import "../core"
 import "../services"
 
-// Light along one screen edge (shaders/edgegauge.frag): volume, timer and assistant on the right, brightness and battery on the
-// left. Each shows only while there is something to show; the window does not exist otherwise and never takes input.
+// Optional light along one screen edge (shaders/edgegauge.frag): volume, timer and assistant on the right, brightness and
+// battery on the left. It never repeats the island: a kind lights only while the island does not show it (its event
+// switched off; for timer and assistant, the centre covered by something else). Off by default; the window does not exist
+// otherwise and never takes input.
 PanelWindow {
     id: w
     required property var scr
@@ -22,14 +24,15 @@ PanelWindow {
     Connections { target: Island
         function onGauged(kind, v) {
             if (v < 0) return;
-            if (kind === (w.right ? "volume" : "brightness") && w.on(kind)) { w.value = v; w.showMain = true; mainT.restart(); }
-            else if (!w.right && kind === "power" && w.on("battery")) { w.batt = v; w.showBatt = true; battT.restart(); }
+            if (kind === (w.right ? "volume" : "brightness") && w.on(kind) && !Settings.eventOn(kind)) { w.value = v; w.showMain = true; mainT.restart(); }
+            else if (!w.right && kind === "power" && w.on("battery") && !Settings.eventOn("power")) { w.batt = v; w.showBatt = true; battT.restart(); }
         } }
     Timer { id: mainT; interval: 1600; onTriggered: w.showMain = false }
     Timer { id: battT; interval: 2400; onTriggered: w.showBatt = false }
     readonly property var tm: AiService.runningTimers.length > 0 ? AiService.runningTimers[0] : null
-    readonly property bool showTimer: right && on("timer") && tm !== null
-    readonly property bool showAi: right && on("ai") && AiService.busy
+    readonly property bool covered: ["idle", "activity", "split", "ai", "answer", "timer"].indexOf(Island.stateFor(scr.name)) < 0
+    readonly property bool showTimer: right && on("timer") && tm !== null && covered
+    readonly property bool showAi: right && on("ai") && AiService.busy && covered
     readonly property bool any: showMain || showBatt || showTimer || showAi
     visible: any || linger.running
     onAnyChanged: if (!any) linger.restart()

@@ -1,6 +1,7 @@
 import QtQuick
 import "../../core"
 import ".."
+import "../../shared/ui"
 // Thick horizontal slider with its icon inside; click, drag and wheel.
 Item {
     id: s
@@ -11,9 +12,8 @@ Item {
     signal moved(real v)
     signal iconClicked()
     implicitHeight: Math.round(Theme.tile * 0.7); implicitWidth: Theme.tile * 4
-    Rectangle { id: track; anchors.fill: parent; radius: Theme.corner(height); color: Theme.chip; border.width: s.highlighted ? 2 : 0; border.color: Theme.text; clip: true
-        Rectangle { height: parent.height; width: Math.max(height, parent.width * Math.min(1, Math.max(0, s.value))); radius: parent.radius; color: Theme.accent
-            Behavior on width { enabled: Theme.motion && !dh.active; NumberAnimation { duration: 90 } } } }
+    Bar { anchors.fill: parent; radius: Theme.corner(height); value: s.value; fill: Theme.accent; ink: Theme.text; animate: Theme.motion && !dh.active }
+    Rectangle { anchors.fill: parent; radius: Theme.corner(height); color: "transparent"; visible: s.highlighted; border.width: 2; border.color: Theme.text }
     Icon { x: Theme.s3 + Theme.s1; anchors.verticalCenter: parent.verticalCenter; name: s.icon; size: Theme.sp(20); color: s.value > 0.12 ? Theme.accentText : Theme.text
         MouseArea { anchors.fill: parent; anchors.margins: -Theme.s2; onClicked: s.iconClicked() } }
     Label { anchors.right: parent.right; anchors.rightMargin: Theme.s3 + Theme.s1; anchors.verticalCenter: parent.verticalCenter; text: Math.round(s.value * 100); color: s.value > 0.9 ? Theme.accentText : Theme.text; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }

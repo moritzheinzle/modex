@@ -4,6 +4,7 @@ import Quickshell
 import "../core"
 import "../services"
 import "../components"
+import "../shared/ui"
 import "../components/kit"
 
 // The control center's tile grid: 4 columns, small = 1, wide = 2 (rich tiles: 2 and 4). In edit mode tiles
@@ -107,8 +108,8 @@ Flow {
                     Component.onDestruction: Media.watchers = Math.max(0, Media.watchers - 1)
                     Column { anchors.fill: parent; anchors.margins: Theme.s3; spacing: Theme.s2
                         Row { width: parent.width; spacing: Theme.s3
-                            Rectangle { width: Theme.sp(38); height: width; radius: Theme.s2; color: Theme.chipHover; clip: true
-                                Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; sourceSize.width: 80; sourceSize.height: 80; asynchronous: true } }
+                            Rectangle { width: Theme.sp(38); height: width; radius: Theme.s2; color: Theme.chipHover
+                                RoundImage { anchors.fill: parent; source: Media.art; radius: parent.radius; pixels: 96 } }
                             Column { width: parent.width - Theme.sp(38) - (slot.wide ? Theme.sp(96) : 0) - Theme.s3 * (slot.wide ? 2 : 1); anchors.verticalCenter: parent.verticalCenter
                                 Label { width: parent.width; text: Media.has ? Media.title : "Nothing playing"; font.weight: Font.DemiBold }
                                 Label { width: parent.width; text: Media.artist; color: Theme.muted; font.pixelSize: Theme.fsSmall } }

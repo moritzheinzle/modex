@@ -59,6 +59,7 @@ Singleton {
     property string splitScreen: ""      // output whose pill is split by hover (set after 60 ms of intent; cleared 250 ms after leaving)
     property bool splitPinned: false     // a click on the group keeps it open until dismissed
     property string splitPending: ""
+    property real testSep: -1            // test only: hold the split at this point of its morph
     property var testActs: []            // test only: force activities on ("music", "timer", "focus", "ai", "charging", "files")
     readonly property var activitiesRaw: {
         const t = testActs, has = k => t.indexOf(k) >= 0, on = k => Settings.splitKinds.indexOf(k) >= 0;
@@ -78,21 +79,21 @@ Singleton {
     property var activities: []          // only replaced when the set changes (the raw list is re-evaluated every second by the timers)
     onActivitiesKeyChanged: activities = activitiesRaw
     Component.onCompleted: activities = activitiesRaw
-    // order of the drops: the clock in the middle, the others alternate right, left, right, left; more than 4 become 3 plus "+N"
+    // order of the drops: the most important activity in the middle, the others alternate right, left; more than 5 become 4 plus "+N"
     function splitOrder(acts) {
-        let others = acts.slice();
-        if (others.length > 4) others = others.slice(0, 3).concat([{ id: "more", kind: "more", w: 140, n: others.length - 3 }]);
+        let list = acts.slice();
+        if (list.length > 5) list = list.slice(0, 4).concat([{ id: "more", kind: "more", w: 140, n: list.length - 4 }]);
         const left = [], right = [];
-        others.forEach((a, i) => { if (i % 2 === 0) right.push(a); else left.push(a); });
-        return left.reverse().concat([{ id: "clock", kind: "clock", w: others.length === 0 ? 200 : 160 }], right);
+        list.slice(1).forEach((a, i) => { if (i % 2 === 0) right.push(a); else left.push(a); });
+        return list.length === 0 ? [] : left.reverse().concat([list[0]], right);
     }
-    // Pure: widths in, rectangles out (relative to the group box). One row when it fits (odd count: the clock is exactly in the
+    // Pure: widths in, rectangles out (relative to the group box). One row when it fits (odd count: the middle drop is exactly in the
     // middle of the box, even count: the whole row is centred), otherwise two rows below each other, each centred.
     function splitLayout(order0, maxW, gap, H, k) {
         const order = order0.map(a => Object.assign({}, a, { w: Math.round(a.w * (k || 1)) }));
         const n = order.length;
-        if (n === 0) return { cw: 0, ch: 0, items: [], clockOff: 0 };
-        const ci = order.findIndex(a => a.kind === "clock");
+        if (n === 0) return { cw: 0, ch: 0, items: [] };
+        const ci = Math.floor((n - 1) / 2);
         let lext = 0, rext = 0, total = (n - 1) * gap;
         order.forEach((a, i) => { total += a.w; if (i < ci) lext += a.w + gap; else if (i > ci) rext += a.w + gap; });
         const wc = order[ci].w, e = Math.max(lext, rext);
@@ -101,13 +102,13 @@ Singleton {
         if (cw1 <= maxW || n < 2) {
             let x = n % 2 === 1 ? e - lext : 0;
             order.forEach(a => { items.push({ a: a, x: x, y: 0, w: a.w, h: H }); x += a.w + gap; });
-            return { cw: cw1, ch: H, items: items, clockOff: items[ci].x + wc / 2 - cw1 / 2 };
+            return { cw: cw1, ch: H, items: items };
         }
         const r1 = Math.ceil(n / 2), rows = [order.slice(0, r1), order.slice(r1)];
         const tot = r => r.reduce((s, a) => s + a.w, 0) + (r.length - 1) * gap;
         const cw = Math.max(tot(rows[0]), tot(rows[1]));
         rows.forEach((r, ri) => { let x = (cw - tot(r)) / 2; r.forEach(a => { items.push({ a: a, x: x, y: ri * (H + gap), w: a.w, h: H }); x += a.w + gap; }); });
-        return { cw: cw, ch: 2 * H + gap, items: items, clockOff: 0 };
+        return { cw: cw, ch: 2 * H + gap, items: items };
     }
 
     readonly property bool hasActivity: (Media.has && Media.playing) || Focus.running || AiService.busy || AiService.runningTimers.length > 0
@@ -125,7 +126,7 @@ Singleton {
             if (answerShow) return "answer";
             if (osdItem !== null && osdItem.screen === s) return "osd";
         }
-        if (splitScreen === s && userState === "" && Settings.splitOn) return "split";
+        if (splitScreen === s && userState === "" && Settings.splitOn && activities.length > 0) return "split";
         if (mediaOpen && mediaScreen === s && Media.has) return "media";
         if (ev && Suggest.show) return "suggest";
         return hasActivity ? "activity" : "idle";
@@ -241,12 +242,12 @@ Singleton {
             n++;
             const off = (r.cw - sl.cw) / 2;
             const xs = sl.items.map(it => r.cx + off + it.x), xe = sl.items.map((it, i) => xs[i] + it.w);
-            const clk = sl.items.find(it => it.a.kind === "clock");
+            const mi = Math.floor((sl.items.length - 1) / 2), clk = sl.items[mi];
             const mid = (Math.min.apply(null, xs) + Math.max.apply(null, xe)) / 2;
             const oneRow = sl.ch === sc(96);
-            const bad = Math.abs(r.cx + r.cw / 2 - W / 2) > 1 || Math.min.apply(null, xs) < r.lx + r.lw - 0.5 || Math.max.apply(null, xe) > r.rx + 0.5
+            const bad = order.length > 0 && (Math.abs(r.cx + r.cw / 2 - W / 2) > 1 || Math.min.apply(null, xs) < r.lx + r.lw - 0.5 || Math.max.apply(null, xe) > r.rx + 0.5
                 || (order.length % 2 === 1 && oneRow && Math.abs(r.cx + off + clk.x + clk.w / 2 - W / 2) > 1.5)
-                || (order.length % 2 === 0 && oneRow && Math.abs(mid - W / 2) > 1.5);
+                || (order.length % 2 === 0 && oneRow && Math.abs(mid - W / 2) > 1.5));
             if (bad) return "split violation " + JSON.stringify({ W: W, k: k, na: na, conn: conn, cw: sl.cw, r: r, mid: mid });
         }
         return "ok " + n;
@@ -257,9 +258,18 @@ Singleton {
     function osd(kind, icon, text, value, ms, sub) {
         gauged(kind, value === undefined ? -1 : value);
         if (kind !== "custom" && !Settings.eventOn(kind)) return;
-        osdItem = { kind: kind, icon: icon || "", text: text || "", sub: sub || "", value: value === undefined ? -1 : value, ms: ms || 0, screen: focusScreen };
+        const it = { kind: kind, icon: icon || "", text: text || "", sub: sub || "", value: value === undefined ? -1 : value, ms: ms || 0, screen: focusScreen };
+        // one visual per change: what the user did with their hands shows in the island; what happened by itself flows out
+        // of the status island (or into the island too where there is no status island)
+        if (sidesShown && dropKinds.indexOf(kind) >= 0) { notice = it; if (!noticeHeld) noticeTimer.restart(); return; }
+        osdItem = it;
         osdTimer.restart(); osdStale.restart();
     }
+    readonly property var dropKinds: ["network", "bluetooth", "power", "theme", "focus"]
+    property var notice: null            // the drop under the status island
+    property bool noticeHeld: false      // the pointer is on it
+    onNoticeHeldChanged: { if (noticeHeld) noticeTimer.stop(); else if (notice !== null) noticeTimer.restart(); }
+    Timer { id: noticeTimer; interval: 2800; onTriggered: root.notice = null }
     function answerReady() { if (userState === "" && Settings.eventOn("notifications")) { answerShow = true; answerTimer.restart(); } }
     function dragEnter(s) { dragScreen = s; }
     function dragLeave(s) { if (dragScreen === s) dragScreen = ""; }
@@ -296,12 +306,14 @@ Singleton {
     function reset() {
         AiInput.closed(); splitClose();
         userState = ""; answerShow = false; dropHold = false; dragScreen = ""; mediaOpen = false;
-        osdItem = null; Notifs.clearToasts(); Suggest.dismiss();
+        osdItem = null; notice = null; Notifs.clearToasts(); Suggest.dismiss();
     }
-    function openLauncher(s) { Ui.closePanels(); answerShow = false; dropHold = false; spotView = Settings.spotlightMerge && AiService.busy ? "answer" : "search"; userState = "launcher"; userScreen = s; }
+    property bool spotAssistant: false   // the merged panel was opened as the assistant, not as search
+    function openLauncher(s) { spotAssistant = false; Ui.closePanels(); answerShow = false; dropHold = false; spotView = Settings.spotlightMerge && AiService.busy ? "answer" : "search"; userState = "launcher"; userScreen = s; }
     function openAi(s, text, submit) {
         Ui.closePanels(); answerShow = false; dropHold = false;
         if (Settings.spotlightMerge) {           // one centre state for search and assistant
+            spotAssistant = true;
             userState = "launcher"; userScreen = s;
             if (submit && text) { spotView = "answer"; AiService.ask(text); aiPrefill = ""; }
             else { spotView = "search"; spotPrefill = text || ""; }
@@ -312,7 +324,7 @@ Singleton {
         if (submit && text) AiService.ask(text);
     }
     function toggleLauncher(s) { if (userState === "launcher") { userState = ""; return false; } openLauncher(s); return true; }
-    function toggleAi(s) { if (userState === "ai") { userState = ""; return false; } if (Settings.spotlightMerge) return toggleLauncher(s); if (userState === "ai") { userState = ""; return false; } openAi(s, "", false); return true; }
+    function toggleAi(s) { if (userState === "ai") { userState = ""; return false; } if (Settings.spotlightMerge) { const was = userState === "launcher"; if (was) userState = ""; else openAi(s, "", false); return !was; } if (userState === "ai") { userState = ""; return false; } openAi(s, "", false); return true; }
 
     Timer { id: osdTimer; interval: root.osdItem && root.osdItem.ms > 0 ? root.osdItem.ms : 1400
         running: root.osdItem !== null && root.stateFor(root.osdItem.screen) === "osd" && !root.paused

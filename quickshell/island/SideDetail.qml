@@ -4,7 +4,7 @@ import "../services"
 import "../components"
 
 // The one detail view of a side island, shown in whichever side is open.
-//  left : the hub (workspaces and their windows, then the cards)
+//  left : the hub (workspaces and their windows, then the cards), the calendar (clock) or the performance panel
 //  right: one focused status view per icon (sound, network, battery, notifications, tray, system) or the full control center.
 // Moving to another icon swaps the content in place: it slides in the direction of travel with a short cross-fade while the
 // panel morphs to the size of the new view. Closed panels unload their content, so the next opening staggers in again.
@@ -19,16 +19,16 @@ Item {
 
     readonly property var rightMap: ({ volume: "v-sound", network: "v-net", battery: "v-power", notifications: "v-notifs", tray: "v-tray", cpu: "v-sys", ram: "v-sys", disk: "v-sys", temp: "v-sys" })
     readonly property var files: ({ "v-sound": "views/SoundView.qml", "v-net": "views/NetView.qml", "v-power": "views/PowerView.qml", "v-notifs": "views/NotifsView.qml",
-        "v-tray": "views/TrayView.qml", "v-sys": "views/SysView.qml", cc: "ControlCenter.qml", hub: "HubContent.qml" })
+        "v-tray": "views/TrayView.qml", "v-sys": "views/SysView.qml", calendar: "views/ClockView.qml", stats: "views/StatsView.qml", cc: "ControlCenter.qml", hub: "HubContent.qml" })
     readonly property var glyphs: ({ "v-sound": "volume:2", "v-net": "wifi:3", "v-power": "battery:1", "v-notifs": "bell", "v-tray": "menu", "v-sys": "cpu", cc: "grid" })
     function valid(p, sd) {
-        if (sd === "left") return p === "hub";
+        if (sd === "left") return p === "hub" || p === "calendar" || p === "stats";
         return sd === "right" && p !== "" && (p === "settings" || Settings.right.indexOf(p) >= 0);
     }
     // which view the panel shows now
     readonly property string viewKey: {
         if (pid === "") return "";
-        if (side === "left") return pid === "hub" ? "hub" : "";
+        if (side === "left") return valid(pid, side) ? pid : "";
         const p = Island.ccPage;
         if (p.startsWith("v-")) return p;
         if (p !== "") return "cc";

@@ -22,7 +22,7 @@ Item {
         { id: "looks", icon: "brush", label: "Looks", keys: ["layout", "material", "shape", "density", "radius", "borderWidth", "accent", "scale", "barOpacity", "dock", "dockAutohide", "theme", "refraction", "refractStrength", "dispersion", "glassTint", "blurLook", "statusStyle"] },
         { id: "islands", icon: "square", label: "Islands", keys: ["topGap", "islandWidth", "islandScale", "spring", "events", "spotlightMerge", "mediaHover"] },
         { id: "motion", icon: "play", label: "Motion", keys: ["animation", "motionStyle"] },
-        { id: "modules", icon: "menu", label: "Bar and modules", keys: ["left", "center", "right", "clock24", "showSeconds"] },
+        { id: "modules", icon: "menu", label: "Bar and modules", keys: ["left", "center", "right", "clock24", "showSeconds", "clockDate", "centerRest"] },
         { id: "control", icon: "sliders", label: "Control center", keys: ["hub", "focusMinutes"] },
         { id: "notifs", icon: "bell", label: "Notifications", keys: ["notifSeconds", "osd"] },
         { id: "wall", icon: "image", label: "Wallpaper", keys: ["wallpaper"] },
@@ -153,7 +153,7 @@ Item {
                         Toggle { checked: Settings.splitOn; onToggled: v => Settings.set("splitOn", v) } }
                     Repeater { model: [{ k: "music", n: "Music" }, { k: "timer", n: "Timers" }, { k: "focus", n: "Focus session" }, { k: "ai", n: "Assistant" }, { k: "charging", n: "Charging" }, { k: "files", n: "Drop shelf" }]
                         SettingRow { required property var modelData; label: modelData.n; Toggle { checked: Settings.splitKinds.indexOf(modelData.k) >= 0; onToggled: v => Settings.setSplitKind(modelData.k, v) } } } }
-                Section { title: "Edge lights"; desc: "Light along the screen edge. It never takes clicks and shows only while there is something to show."; visible: c.m("edge lights gauge volume brightness battery timer assistant")
+                Section { title: "Edge lights"; desc: "Optional light along the screen edge. It only shows what the island itself is not showing, and never takes clicks."; visible: c.m("edge lights gauge volume brightness battery timer assistant")
                     Repeater { model: [{ k: "volume", n: "Volume" }, { k: "brightness", n: "Brightness" }, { k: "battery", n: "Battery" }, { k: "timer", n: "Running timer" }, { k: "ai", n: "Assistant at work" }]
                         SettingRow { required property var modelData; label: modelData.n; Toggle { checked: Settings.gauges.indexOf(modelData.k) >= 0; onToggled: v => Settings.setGauge(modelData.k, v) } } } }
                 Section { title: "Suggestions"; desc: "A quiet offer with one tap actions. Worked out on this computer; nothing is sent unless you tap."; visible: c.m("suggestions offer clipboard link screenshot battery calendar download")
@@ -192,7 +192,10 @@ Item {
                             Segmented { options: [{ id: "left", label: "Left" }, { id: "center", label: "Island" }, { id: "right", label: "Right" }, { id: "", label: "Hidden" }]; current: where; onPicked: id => Settings.place(modelData, id) } } } }
                 Section { title: "Clock"; desc: ""; visible: c.m("clock 24 hour seconds")
                     SettingRow { label: "24 hour clock"; desc: "Off shows AM and PM."; Toggle { checked: Settings.clock24; onToggled: v => Settings.set("clock24", v) } }
-                    SettingRow { label: "Show seconds"; desc: "Updates the clock every second."; Toggle { checked: Settings.showSeconds; onToggled: v => Settings.set("showSeconds", v) } } }
+                    SettingRow { label: "Date beside the clock"; Toggle { checked: Settings.clockDate; onToggled: v => Settings.set("clockDate", v) } }
+                        SettingRow { label: "Resting island"; desc: "A glance shows the next event, fresh weather or waiting notifications; otherwise a quiet line."
+                            Segmented { options: [{ id: "glance", label: "Glance" }, { id: "line", label: "Line only" }]; current: Settings.centerRest; onPicked: id => Settings.set("centerRest", id) } }
+                        SettingRow { label: "Show seconds"; desc: "Updates the clock every second."; Toggle { checked: Settings.showSeconds; onToggled: v => Settings.set("showSeconds", v) } } }
             }
 
             // ================= Control center and hub

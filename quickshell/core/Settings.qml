@@ -48,13 +48,14 @@ Singleton {
         { id: "retro-platinum", name: "Retro Platinum", layout: "frame", theme: "retro-platinum", material: "platinum", shape: "rectangle", density: "normal", dock: false, motion: "snappy", border: 3 },
         { id: "hairline-zen", name: "Hairline Zen", layout: "hairline", theme: "obsidian", material: "solid", shape: "pill", density: "compact", dock: false }]
     readonly property var themeIds: ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum"]
-    readonly property var allModules: ["workspaces", "title", "clock", "media", "volume", "brightness", "network", "bluetooth", "battery", "cpu", "ram", "disk", "temp", "tray", "notifications", "focus", "ai"]
+    readonly property var allModules: ["clock", "workspaces", "stats", "title", "media", "volume", "brightness", "network", "bluetooth", "battery", "cpu", "ram", "disk", "temp", "tray", "notifications", "focus", "ai"]
+    readonly property var gaugeKinds: ["volume", "brightness", "battery", "timer", "ai"]
     readonly property var eventKeys: ["volume", "brightness", "mic", "power", "network", "bluetooth", "workspace", "theme", "focus", "notifications"]
     readonly property var eventNames: ({ volume: "Volume and mute", brightness: "Brightness", mic: "Microphone mute", power: "Charging and low battery",
         network: "Wi-Fi", bluetooth: "Bluetooth", workspace: "Workspace change", theme: "Theme change", focus: "Focus timer", notifications: "Notifications" })
     readonly property var allHub: ["calendar", "events", "clipboard", "media", "system", "notifications", "shelf", "ask", "widget"]
     readonly property var moduleNames: ({
-        workspaces: "Workspaces", title: "Window title", clock: "Clock", media: "Media", volume: "Volume",
+        workspaces: "Workspaces", stats: "Performance", title: "Window title", clock: "Clock", media: "Media", volume: "Volume",
         brightness: "Brightness", network: "Network", bluetooth: "Bluetooth", battery: "Battery", cpu: "CPU",
         ram: "Memory", disk: "Disk", temp: "Temperature", tray: "Tray", notifications: "Notifications", focus: "Focus timer", ai: "AI status"
     })
@@ -63,12 +64,12 @@ Singleton {
     readonly property var defaults: ({
         theme: "glass", layout: "islands", material: "liquid", shape: "pill", density: "normal", dock: false, dockAutohide: false, dockPinned: [], userPresets: [], borderWidth: -1, motionStyle: "liquid", topGap: 10, islandWidth: 150, islandScale: 1, spring: 1, notifSeconds: 5, accent: "", scale: 1, radius: -1, animation: 1,
         clock24: true, showSeconds: false,
-        left: ["workspaces", "title"], center: ["clock"],
+        left: ["clock", "workspaces", "stats", "title"], center: [], clockDate: true,
         right: ["tray", "volume", "network", "battery", "notifications"],
         hub: ["calendar", "events", "clipboard", "notifications", "system", "media", "shelf", "ask"],
         refraction: "wallpaper", refractStrength: 0.6, dispersion: 0.35, glassTint: 0.5, blurLook: 0.35,
-        statusStyle: "rings", spotlightMerge: true, mediaHover: true, splitOn: true, splitKinds: ["music", "timer", "focus", "ai", "charging", "files"], gauges: ["volume", "brightness", "battery", "timer", "ai"], suggest: ["link", "screenshot", "battery", "calendar", "download"], hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
-        barOpacity: 1, wallpaper: "", ai: { perMinute: 10, perDay: 200 }, osd: true, focusMinutes: 25
+        statusStyle: "rings", spotlightMerge: true, mediaHover: true, splitOn: true, splitKinds: ["music", "timer", "focus", "ai", "charging", "files"], gauges: [], suggest: ["link", "screenshot", "battery", "calendar", "download"], hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
+        centerRest: "glance", barOpacity: 1, wallpaper: "", ai: { perMinute: 10, perDay: 200 }, osd: true, focusMinutes: 25
     })
 
     property var cfg: ({})
@@ -124,7 +125,9 @@ Singleton {
         o.spotlightMerge = bool(c.spotlightMerge, d.spotlightMerge);
         o.mediaHover = bool(c.mediaHover, d.mediaHover);
         o.splitOn = bool(c.splitOn, d.splitOn);
-        o.gauges = Array.isArray(c.gauges) ? c.gauges.filter(x => d.gauges.indexOf(x) >= 0) : d.gauges;
+        o.gauges = Array.isArray(c.gauges) ? c.gauges.filter(x => gaugeKinds.indexOf(x) >= 0) : d.gauges;
+        o.clockDate = bool(c.clockDate, d.clockDate);
+        o.centerRest = c.centerRest === "line" ? "line" : d.centerRest;
         o.suggest = Array.isArray(c.suggest) ? c.suggest.filter(x => d.suggest.indexOf(x) >= 0) : d.suggest;
         o.splitKinds = Array.isArray(c.splitKinds) ? c.splitKinds.filter(x => d.splitKinds.indexOf(x) >= 0) : d.splitKinds;
         o.hubWidget = widgetKinds.indexOf(c.hubWidget) >= 0 ? c.hubWidget : "";
@@ -169,6 +172,8 @@ Singleton {
     readonly property int animation: v.animation
     readonly property bool clock24: v.clock24
     readonly property bool showSeconds: v.showSeconds
+    readonly property bool clockDate: v.clockDate
+    readonly property string centerRest: v.centerRest     // what the resting centre island says: "glance" or "line"
     readonly property var left: v.left
     readonly property var center: v.center
     readonly property var right: v.right
@@ -351,7 +356,7 @@ Singleton {
         set("hub", a);
     }
 
-    readonly property int schema: 1
+    readonly property int schema: 2
     Process { id: writer; stdinEnabled: true; onStarted: { write(root.lastWritten); stdinEnabled = false; } }
     Process { id: mk; command: ["mkdir", "-p", root.configDir]; running: true }
     Process {
@@ -377,9 +382,27 @@ Singleton {
             writer.running = true;
         }
     }
+    // Schema 2: the clock and the performance stats live in the left island. Applied once (the file then says version 2),
+    // so a clock the user later puts back into the centre stays there. Keys this shell does not know are kept.
+    function migrate(c) {
+        const placed = ["left", "center", "right"].filter(k => Array.isArray(c[k]));
+        if (Number(c.version) >= 2 || placed.length === 0) return c;
+        const o = Object.assign({}, c);
+        const old = ["cpu", "ram", "disk", "temp"];
+        let left = Array.isArray(c.left) ? c.left.filter(i => old.indexOf(i) < 0 && i !== "clock" && i !== "stats") : null;
+        if (Array.isArray(c.center)) o.center = c.center.filter(i => i !== "clock" && i !== "stats");
+        if (Array.isArray(c.right)) o.right = c.right.filter(i => old.indexOf(i) < 0 && i !== "clock" && i !== "stats");
+        if (left === null) left = ["workspaces", "title"];
+        const at = left.indexOf("workspaces");
+        left.splice(at + 1, 0, "stats");
+        o.left = ["clock"].concat(left);
+        o.version = 2;
+        saveTimer.restart();
+        return o;
+    }
     function parse(t) {
         if (t === lastWritten) return;
-        try { const o = JSON.parse(t); cfg = (o && typeof o === "object" && !Array.isArray(o)) ? o : {}; }
+        try { const o = JSON.parse(t); cfg = migrate((o && typeof o === "object" && !Array.isArray(o)) ? o : {}); }
         catch (e) { console.warn("modex: shell.json is not valid JSON, keeping previous settings"); }
         loaded = true;
     }

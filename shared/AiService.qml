@@ -29,6 +29,7 @@ Singleton {
     property var widgets: []          // validated widgets of the current answer, max 6: {key, kind, data}
     property var history: []          // this session only, in memory: {prompt, response, widgets, tools, model, error}
     property var lastByKind: ({})     // last validated data per widget kind (hub pin, control center weather tile)
+    property real weatherAt: 0          // when the shown weather arrived (ms), for "is it still fresh"
     property var timers: []           // validated timers {id,label,durationSec,startedAt,endsAt,status}
     property bool pendingSubmit: false
     property string pendingPrompt: ""    // text the field starts with
@@ -139,6 +140,7 @@ Singleton {
         a.push(w);
         widgets = a.slice(-6);
         const m = Object.assign({}, lastByKind); m[w.kind] = w.data; lastByKind = m;
+        if (w.kind === "weather") weatherAt = Date.now();
         if (w.kind === "timer") {
             const known = {}; for (const t of timers) known[t.id] = t;
             for (const t of w.data.timers) known[t.id] = t;

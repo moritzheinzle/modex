@@ -20,6 +20,7 @@ Item {
     property bool attachTR: flatTR
     property real cutTop: 0
     property bool plate: true
+    property real contentOpacity: 1
     property real dim: 1                  // 1 normal; < 1 dimmed and slightly smaller (a centre state is open)
     property string edge: "centre"        // which edge the island is anchored to: left | right | centre
     property color tint: Theme.surface
@@ -81,6 +82,6 @@ Item {
         Behavior on opacity { enabled: Theme.motion; NumberAnimation { duration: Theme.dur } }
         Behavior on scale { enabled: Theme.motion; NumberAnimation { duration: Theme.dur; easing.type: Easing.OutCubic } }
         // content never leaves the glass while it morphs (the shadow is drawn by the surface, outside this)
-        Item { id: inner; anchors.fill: parent; clip: true }
+        Item { id: inner; anchors.fill: parent; clip: true; opacity: mi.contentOpacity; enabled: mi.contentOpacity > 0.5 }
     }
 }

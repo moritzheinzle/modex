@@ -20,27 +20,35 @@ Item {
     readonly property var optional: ["tray", "cpu", "ram", "disk", "temp", "brightness", "bluetooth", "focus", "ai"]
     readonly property bool avail: modId === "battery" ? Sys.hasBattery : modId === "brightness" ? Sys.brightAvail : modId === "temp" ? Sys.hasTemp : true
     // minimal status graphics (Settings.statusStyle): rings, bars or a capsule instead of glyph + number
-    readonly property var styledIds: ["battery", "volume", "brightness", "network", "cpu", "ram", "disk", "temp", "notifications"]
+    // graphics only for the load modules; in the status island everything else is a plain, evenly spaced icon
+    readonly property var styledIds: tight ? ["cpu", "ram", "disk", "temp"] : ["battery", "volume", "brightness", "network", "cpu", "ram", "disk", "temp", "notifications"]
+    readonly property bool iconOnly: tight && ["volume", "brightness", "network", "bluetooth", "notifications", "ai"].indexOf(modId) >= 0
     readonly property bool styled: Settings.statusStyle !== "icons" && styledIds.indexOf(modId) >= 0
     readonly property bool hiddenByStyle: Settings.statusStyle === "minimal" && ["volume", "brightness", "network_", "cpu", "ram", "disk", "temp", "bluetooth", "notifications"].indexOf(modId) >= 0
     TextMetrics { id: tm; text: m.info.t; font.family: Theme.font; font.pixelSize: Theme.fs; font.weight: Font.Medium }
     TextMetrics { id: tmT; text: Niri.windowTitle; font.family: Theme.font; font.pixelSize: Theme.fs; font.weight: Font.Medium }
+    TextMetrics { id: tmC; text: Clock.timeFull; font.family: Theme.font; font.pixelSize: Theme.fs + 1; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+    TextMetrics { id: tmD; text: Clock.dateShort; font.family: Theme.font; font.pixelSize: Theme.fsSmall }
     readonly property int wsCount: Niri.wsFor(screenObj ? screenObj.name : "").length
     // width this module needs at compaction level l (0 = hidden at that level)
     function widthAt(l) {
         if (!avail || hiddenByStyle) return 0;
         if (tight && l >= 3 && optional.indexOf(modId) >= 0) return 0;
         const pad = tight ? Theme.sp(6) : Theme.sp(12), gw = Theme.sp(16), s5 = Theme.sp(8);
-        if (modId === "__gear") return l >= 4 ? 0 : Theme.sp(18);
+        if (modId === "__gear") return l >= 4 ? 0 : Theme.sp(26);
+        if (iconOnly) return l >= 4 ? 0 : Theme.sp(28);
         if (styled) return (l >= 4 && modId !== "battery") ? 0 : (tight ? Math.max(Theme.sp(22), glyphW() + Theme.sp(2)) : pad + glyphW());
+        if (modId === "clock" && !plain) return pad + Math.ceil(tmC.width) + (l === 0 && Settings.clockDate ? Theme.sp(7) + Math.ceil(tmD.width) : 0);
         switch (modId) {
+        case "stats": return l >= 4 ? 0 : l >= 2 ? pad + Theme.sp(Sys.hasTemp ? 27 : 16) : l === 1 ? pad + Theme.sp(83) : pad + Theme.sp(Sys.hasTemp ? 166 : 130);
         case "workspaces": return pad + (wsCount > 0 ? Theme.sp(20) + (wsCount - 1) * Theme.sp(7) + (wsCount - 1) * s5 : 0);
-        case "title": return l >= 3 ? 0 : (l === 2 ? Theme.sp(30) : pad + Theme.sp(24) + Math.min(Theme.sp(l === 0 ? 170 : 80), tmT.width));
-        case "tray": return (l >= 4 || SystemTray.items.values.length === 0) ? 0 : SystemTray.items.values.length * Theme.sp(tight ? 20 : 22) + (tight ? Theme.sp(4) : pad);
+        case "title": return l >= 3 || Niri.windowTitle === "" ? 0 : (l === 2 ? Theme.sp(30) : pad + Theme.sp(24) + Math.min(Theme.sp(l === 0 ? 170 : 80), tmT.width));
+        case "tray": return (l >= 4 || SystemTray.items.values.length === 0) ? 0 : SystemTray.items.values.length * Theme.sp(tight ? 24 : 22) + (tight ? Theme.sp(9) : pad);
         default: {
             if (l >= 4 && modId !== "battery") return 0;
             const hasG = info.g !== "", showT = info.t !== "" && (l < 3 || modId === "battery");
-            return pad + (hasG ? gw : 0) + (showT ? (hasG ? s5 : 0) + Math.ceil(tm.width) : 0);
+            const g = tight && modId === "battery" ? Theme.sp(22) : gw, sg = tight ? Theme.sp(5) : s5;
+            return (tight ? Theme.sp(12) : pad) + (hasG ? g : 0) + (showT ? (hasG ? sg : 0) + Math.ceil(tm.width) : 0);
         }
         }
     }
@@ -74,7 +82,7 @@ Item {
         case "ram": return { g: "ram", t: Sys.ram + "%", c: Sys.ram > 85 ? Theme.warn : Theme.text };
         case "disk": return { g: "disk", t: Sys.disk + "%", c: Sys.disk > 90 ? Theme.warn : Theme.text };
         case "temp": return { g: "temp", t: Sys.temp + "\u00b0", c: Sys.temp > 85 ? Theme.bad : Sys.temp > 70 ? Theme.warn : Theme.text };
-        case "notifications": return { g: Notifs.dnd ? "bell-off" : "bell", t: Notifs.unread > 0 ? String(Notifs.unread) : "", c: Notifs.unread > 0 ? Theme.accent : Theme.text };
+        case "notifications": return { g: Notifs.dnd ? "bell-off" : "bell", t: Notifs.unread > 0 ? String(Notifs.unread) : "", c: Notifs.unread > 0 && !tight ? Theme.accent : Theme.text };
         case "focus": return { g: "hourglass", t: (Focus.running || Focus.done || Focus.remaining < Settings.focusMinutes * 60) ? Focus.text : "", c: Focus.running ? Theme.accent : Theme.text };
         case "__gear": return { g: "settings", t: "", c: Theme.muted };
         case "ai": return { g: "sparkle", t: "", c: AiService.attention ? Theme.warn : AiService.busy ? Theme.accent : Theme.muted };
@@ -97,7 +105,7 @@ Item {
     Loader {
         id: loader
         width: m.width; height: m.height
-        sourceComponent: modId === "workspaces" ? wsC : modId === "title" ? titleC : modId === "tray" ? trayC : genericC
+        sourceComponent: modId === "workspaces" ? wsC : modId === "stats" ? statsC : modId === "clock" && !plain ? clockC : modId === "title" ? titleC : modId === "tray" ? trayC : genericC
     }
 
     Component {
@@ -108,12 +116,34 @@ Item {
             Loader { visible: m.styled; active: m.styled; anchors.centerIn: parent
                 sourceComponent: StatusGlyph { modId: m.modId; sty: Settings.statusStyle === "minimal" ? "bars" : Settings.statusStyle } }
             Row {
-                id: row; visible: !m.styled; anchors.centerIn: parent; spacing: Theme.sp(8)
+                id: row; visible: !m.styled; anchors.centerIn: parent; spacing: Theme.sp(m.tight ? 5 : 8)
                 Pulse { visible: m.modId === "ai" && (AiService.busy || AiService.attention); running: visible; tone: AiService.attention ? Theme.warn : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-                Icon { visible: m.info.g !== "" && !(m.modId === "ai" && AiService.busy); name: m.info.g; charging: m.modId === "battery" && Sys.charging; color: m.info.c; size: Theme.sp(16); anchors.verticalCenter: parent.verticalCenter }
-                Label { visible: m.info.t !== "" && (m.level < 3 || m.modId === "battery") && !(m.tight && m.styled); text: m.info.t; color: m.info.c; anchors.verticalCenter: parent.verticalCenter
+                Icon { visible: m.info.g !== "" && !(m.modId === "ai" && AiService.busy); name: m.info.g; charging: m.modId === "battery" && Sys.charging; color: m.info.c; size: Theme.sp(m.tight && m.modId === "battery" ? 22 : 16); anchors.verticalCenter: parent.verticalCenter }
+                Label { visible: m.info.t !== "" && (m.level < 3 || m.modId === "battery") && !m.iconOnly; text: m.info.t; color: m.info.c; anchors.verticalCenter: parent.verticalCenter
                     font.weight: Font.Medium; font.pixelSize: Theme.fs; font.features: { "tnum": 1 } }
             }
+            // unread notifications: a small counted badge on the bell
+            Rectangle { visible: m.iconOnly && m.modId === "notifications" && Notifs.unread > 0
+                x: parent.width / 2 + Theme.sp(1); y: parent.height / 2 - Theme.sp(13)
+                width: Math.max(height, bn.implicitWidth + Theme.sp(6)); height: Theme.sp(13); radius: height / 2; color: Theme.accent
+                Text { id: bn; anchors.centerIn: parent; text: Notifs.unread > 9 ? "9+" : String(Notifs.unread); color: Theme.accentText; font.family: Theme.font; font.pixelSize: Theme.sp(9); font.weight: Font.Bold; textFormat: Text.PlainText } }
+        }
+    }
+    Component {
+        id: clockC
+        HoverPopout {
+            popId: "calendar"; screenObj: m.screenObj; side: m.side; interactive: m.hov
+            onWheel: dy => m.doWheel(dy)
+            Row { anchors.centerIn: parent; spacing: Theme.sp(7)
+                Label { id: ct; text: Clock.timeFull; font.pixelSize: Theme.fs + 1; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter }
+                Label { visible: m.level === 0 && Settings.clockDate; text: Clock.dateShort; color: Theme.muted; font.pixelSize: Theme.fsSmall; elide: Text.ElideNone; anchors.verticalCenter: parent.verticalCenter } }
+        }
+    }
+    Component {
+        id: statsC
+        HoverPopout {
+            popId: "stats"; screenObj: m.screenObj; side: m.side; interactive: m.hov
+            StatsGlance { anchors.centerIn: parent; level: m.level }
         }
     }
     Component {
@@ -154,20 +184,23 @@ Item {
     }
     Component {
         id: trayC
-        Row {
-            spacing: Theme.sp(m.tight ? 4 : 6); leftPadding: Theme.sp(m.tight ? 2 : 6); rightPadding: Theme.sp(m.tight ? 2 : 6)
+        Item {
+            Rectangle { visible: m.tight; anchors.right: parent.right; anchors.rightMargin: Theme.sp(3); anchors.verticalCenter: parent.verticalCenter; width: 1; height: Theme.sp(16); color: Theme.alpha(Theme.text, 0.16) }
+            Row {
+            spacing: m.tight ? 0 : Theme.sp(6); x: m.tight ? Theme.sp(1) : Theme.sp(6); height: parent.height
             Repeater { model: SystemTray.items
                 Item {
                     id: ti
                     required property var modelData
-                    width: Theme.sp(16); height: Theme.bar
-                    Image { anchors.centerIn: parent; width: Theme.sp(16); height: width; source: modelData.icon; sourceSize.width: 32; sourceSize.height: 32; asynchronous: true }
+                    width: Theme.sp(m.tight ? 24 : 16); height: Theme.bar
+                    Image { anchors.centerIn: parent; width: Theme.sp(15); height: width; source: modelData.icon; sourceSize.width: 32; sourceSize.height: 32; asynchronous: true; smooth: true; opacity: th.hovered ? 1 : 0.88 }
                     QsMenuAnchor { id: ma; menu: modelData.menu; anchor.item: ti; anchor.edges: Edges.Bottom | Edges.Left; anchor.gravity: Edges.Bottom | Edges.Right }
                     TapHandler { acceptedButtons: Qt.LeftButton; onTapped: { if (modelData.onlyMenu && modelData.hasMenu) ma.open(); else modelData.activate(); } }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (modelData.hasMenu) ma.open() }
                     TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: modelData.secondaryActivate() }
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    HoverHandler { id: th; cursorShape: Qt.PointingHandCursor }
                 } }
+            }
         }
     }
 }
