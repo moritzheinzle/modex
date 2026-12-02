@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 THEME = ROOT / "scripts/modex-theme"
 MIGRATE = ROOT / "scripts/modex-migrate"
-IDS = ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum"]
+IDS = json.loads((ROOT / "shared/ids.json").read_text(encoding="utf-8"))["themes"]
 sys.path.insert(0, str(ROOT / "scripts"))
 from importlib.machinery import SourceFileLoader  # noqa: E402
 
@@ -27,6 +27,11 @@ def run(*cmd, env=None):
 
 
 class ThemeFiles(unittest.TestCase):
+    def test_ids_match_theme_files(self):
+        files = {p.stem for p in (ROOT / "themes").glob("*.json")}
+        self.assertEqual(len(IDS), len(set(IDS)))
+        self.assertEqual(set(IDS), files)
+
     def test_schema_and_contrast(self):
         for i in IDS:
             t = mt.load_theme(i)

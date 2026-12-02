@@ -37,6 +37,12 @@ _SECRET_WORDS = re.compile(r"(?i)password|passwort|passwd|\bpin\b|api[ _-]?key|\
 _LONG_TOKEN = re.compile(r"[A-Za-z0-9+/_=-]{28,}")
 
 
+def looks_secret(text: str) -> bool:
+    """True when text appears to contain a password, API key, token, or private credential."""
+    s = str(text or "")
+    return bool(_SECRET_WORDS.search(s) or _LONG_TOKEN.search(s))
+
+
 def vault_dir(cfg: dict[str, Any] | None = None) -> Path:
     """MODEX_VAULT, else shell.json ai.vault (a normal folder inside the home directory), else ~/Documents/Modex."""
     home = tools_extra.home()

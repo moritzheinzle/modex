@@ -42,10 +42,19 @@ Column {
             Line { id: rl; required property var modelData; title: modelData.name; sub: modelData.schedule + "  ·  " + modelData.prompt
                 Pill { text: rl.modelData.enabled ? "On" : "Off"; on: rl.modelData.enabled; onTapped: AiSettings.toggleRoutine(rl.modelData.id) }
                 Pill { text: "Delete"; onTapped: AiSettings.removeRoutine(rl.modelData.id) } } } }
+    Part { title: "Live Feeds & Integrations"
+        CText { visible: AiSettings.feeds.length === 0; text: "Hourly API feeds (Weather, Spotify, Transit, News, Finance, Arch, Calendar, GitHub, Email)."; px: 12; color: Pal.muted; maxW: p.width }
+        Repeater { model: AiSettings.feeds
+            Line { id: fdl; required property var modelData; title: modelData.name; sub: modelData.summary
+                Pill { text: fdl.modelData.status === "ok" ? "Live" : (fdl.modelData.configured ? "Ready" : "Setup"); on: fdl.modelData.status === "ok"; onTapped: AiSettings.refreshFeeds() } } }
+        Pill { text: "Refresh all feeds"; onTapped: AiSettings.refreshFeeds() } }
     Part { title: "Memory"
+        CText { visible: AiSettings.memoryStatsLine !== ""; text: AiSettings.memoryStatsLine; px: 12; color: Pal.muted; maxW: p.width }
         Row1 { width: p.width; icon: "clock"; label: "Keep a daily history"; sub: AiSettings.history ? "on" : "off"; onClicked: AiSettings.setHistory(!AiSettings.history) }
         Repeater { model: AiSettings.notes
             Line { id: nl; required property var modelData; title: modelData.shown; sub: modelData.text
                 Pill { text: "Forget"; onTapped: AiSettings.forget(nl.modelData.note) } } }
-        Pill { text: "Open vault"; onTapped: AiSettings.openVault() } }
+        Row { spacing: 8
+            Pill { text: "Open vault"; onTapped: AiSettings.openVault() }
+            Pill { text: "Consolidate profile"; onTapped: AiSettings.consolidateMemory() } } }
 }

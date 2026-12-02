@@ -67,7 +67,7 @@ Item {
     }
     IpcHandler {
         target: "modex"
-        function setTheme(id: string): string { Settings.setTheme(id); return "theme=" + Settings.theme; }
+        function setTheme(id: string): string { return Settings.setTheme(id) ? ("theme=" + Settings.theme) : ("unknown theme: " + id); }
         function cycleTheme(): string { Settings.cycleTheme(); return "theme=" + Settings.theme; }
         function setBarStyle(id: string): string { Settings.setBarStyle(id); return "barStyle=" + Settings.layout; }
         function setPreset(id: string): string { return Settings.applyPreset(id) ? "preset=" + id : "unknown preset"; }
@@ -75,9 +75,28 @@ Item {
         function cycleBarStyle(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.layout; }
         function setLayout(id: string): string { Settings.setBarStyle(id); return "barStyle=" + Settings.layout; }
         function cycleLayout(): string { Settings.cycleBarStyle(); return "barStyle=" + Settings.layout; }
+        function setMode(mode: string): string { return "mode: not in Islands"; }
+        function setRest(rest: string): string { return "rest: not in Islands"; }
+        function setMaterial(id: string): string {
+            if (Settings.materials.indexOf(id) < 0) return "unknown material: " + id;
+            Settings.set("material", id);
+            return "material=" + Settings.material;
+        }
         // the calendar opens in the centre island, the hub in the left one (both pinned, like a click)
         function toggleCalendar(): string { return "calendar=" + root.toggleOn("calendar"); }
         function toggleHub(): string { return "hub=" + root.toggleHub(); }
+        function toggleClipboard(): string { return "clipboard=" + root.toggleHub(); }
+        function toggleNotes(): string { return "notes: not in Islands"; }
+        function togglePower(): string { return toggleControlCenter("power"); }
+        function toggleThemes(): string {
+            const s = root.scr();
+            if (Ui.isOpen("settings", s) && Ui.pinned && Island.userState === "" && Island.settingsPage !== "looks") {
+                Island.settingsPage = "looks";
+                return "themes=open";
+            }
+            Island.settingsPage = "looks";
+            return "themes=" + root.toggleOn("settings");
+        }
         // control center on the right island, optionally on a page or a focused view (see viewKeyFor)
         function toggleControlCenter(page: string): string {
             const s = root.scr(), want = root.viewKeyFor(page);

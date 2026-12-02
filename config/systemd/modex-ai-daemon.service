@@ -1,0 +1,14 @@
+# Persistent local AI daemon for Modex (Unix socket harness, background memory learning, hourly API feeds).
+[Unit]
+Description=Modex AI Daemon
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/modex/ai
+ExecStart=%h/modex/ai/.venv/bin/python %h/modex/ai/modex_ai.py --daemon
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

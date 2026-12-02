@@ -36,11 +36,17 @@ every field; text is plain, nothing is loaded from a URL, links and files open o
 
 ## IPC (`qs -c modex ipc call modex ...`)
 
-Both shells answer: `setTheme cycleTheme setBarStyle cycleBarStyle setLayout cycleLayout setPreset cyclePreset
-toggleCalendar toggleHub toggleMedia toggleSettings toggleControlCenter toggleLauncher toggleSpotlight toggleAssistant
-openAssistant toggleVoice askSelection askScreen toggleFocus dismiss showCustom showOsd islandState layoutState`.
-Every call returns a string; `islandState` is "state|output|kbd". Current only: `setMode setRest setMaterial
-toggleClipboard toggleNotes togglePower toggleThemes`. Test calls (`MODEX_TEST=1`) are in `ModexIpc.qml` and `Ipc.qml`.
+Both shells expose the same 34 production functions on `IpcHandler { target: "modex" }`; every call returns a string
+(`islandState` is `"state|output|kbd"`):
+
+- Both shells: `setTheme cycleTheme setMaterial toggleCalendar toggleHub toggleMedia toggleClipboard togglePower
+  toggleThemes toggleControlCenter toggleSettings toggleLauncher toggleSpotlight toggleAssistant openAssistant
+  toggleVoice askSelection askScreen dismiss showCustom showOsd islandState layoutState layoutCheck`.
+- Islands only (Current answers `"barStyle=current"` or `"not in Current"`): `setBarStyle cycleBarStyle setLayout
+  cycleLayout setPreset cyclePreset toggleFocus`.
+- Current only (Islands answers `"not in Islands"`): `setMode setRest toggleNotes`.
+
+Test calls (`MODEX_TEST=1`) are in `ModexIpc.qml` and `Ipc.qml`.
 
 ## Windows
 

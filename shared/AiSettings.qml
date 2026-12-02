@@ -43,6 +43,8 @@ Singleton {
     property int noteCount: 0
     property string vault: ""
     property var routines: []         // {id, name, schedule, prompt, enabled}
+    property var feeds: []            // {id, name, status, configured, enabled, summary}
+    property string memoryStatsLine: ""
     property string indexLine: ""
     function str(x, n) { return typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, n) : ""; }
     function handle(line) {
@@ -58,13 +60,28 @@ Singleton {
                 id: String(j.id), name: str(j.name, 60), schedule: str(j.schedule, 60), prompt: str(j.prompt, 160), enabled: j.enabled !== false }));
         } else if (e.type === "index") {
             indexLine = (Number(e.files) || 0) + " files indexed" + (e.running === true ? ", updating" : "");
+        } else if (e.type === "feeds") {
+            feeds = (Array.isArray(e.providers) ? e.providers : []).slice(0, 16).filter(p => p && typeof p.id === "string").map(p => ({
+                id: str(p.id, 32), name: str(p.name, 48), status: str(p.status, 20),
+                configured: p.configured === true, enabled: p.enabled !== false,
+                summary: str(p.summary || (p.configured ? "Ready" : "Not configured"), 160) }));
+        } else if (e.type === "memory_stats") {
+            memoryStatsLine = (Number(e.activeMemories) || 0) + " active · " + (Number(e.episodes) || 0) + " episodes · " + (Number(e.links) || 0) + " links";
         } else if ((e.type === "memory_forget" || e.type === "routine") && e.ok !== true) error = str(e.error, 200) || "That did not work.";
         else if (e.type === "error") error = str(e.text, 200);
     }
     function refresh() {
         error = "";
         if (Host.test) { testData(); return; }
-        for (const p of [memProc, jobProc, idxProc]) if (!p.running) p.running = true;
+        for (const p of [memProc, jobProc, idxProc, feedsProc, statsProc]) if (!p.running) p.running = true;
+    }
+    function refreshFeeds() {
+        if (Host.test) return;
+        act(["--feeds-poll"]);
+    }
+    function consolidateMemory() {
+        if (Host.test) return;
+        act(["--memory-consolidate"]);
     }
     function act(args) {
         if (Host.test || actProc.running) return;
@@ -91,11 +108,19 @@ Singleton {
         handle(JSON.stringify({ type: "routines", jobs: [{ id: "a1b2c3", name: "Morning brief", schedule: "daily 08:00", prompt: "Weather and today's events", enabled: true },
             { id: "d4e5f6", name: "Weekly tidy", schedule: "Fri 17:00", prompt: "List large new downloads", enabled: false }] }));
         handle(JSON.stringify({ type: "index", files: 1284 }));
+        handle(JSON.stringify({ type: "memory_stats", activeMemories: 14, episodes: 42, links: 9 }));
+        handle(JSON.stringify({ type: "feeds", providers: [
+            { id: "weather", name: "Weather & Air Quality", status: "ok", configured: true, enabled: true, summary: "Graz: 12°C Clear · AQI 18" },
+            { id: "transit", name: "Verbundlinie Transit (TRIAS)", status: "ok", configured: true, enabled: true, summary: "Jakominiplatz: 1 Eggenberg 11:33 (+3m)" },
+            { id: "spotify", name: "Spotify", status: "unconfigured", configured: false, enabled: true, summary: "Not configured (modex-ctl connect spotify)" }
+        ] }));
     }
 
     component Listing: Process { environment: AiService.env; stdout: SplitParser { onRead: l => root.handle(l) } }
     Listing { id: memProc; command: AiService.base().concat(["--memory"]) }
     Listing { id: jobProc; command: AiService.base().concat(["--routines"]) }
     Listing { id: idxProc; command: AiService.base().concat(["--index", "--status"]) }
-    Listing { id: actProc; onExited: { if (!memProc.running) memProc.running = true; if (!jobProc.running) jobProc.running = true; } }
+    Listing { id: feedsProc; command: AiService.base().concat(["--feeds"]) }
+    Listing { id: statsProc; command: AiService.base().concat(["--memory-stats"]) }
+    Listing { id: actProc; onExited: { if (!memProc.running) memProc.running = true; if (!jobProc.running) jobProc.running = true; if (!feedsProc.running) feedsProc.running = true; if (!statsProc.running) statsProc.running = true; } }
 }

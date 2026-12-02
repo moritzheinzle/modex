@@ -26,7 +26,7 @@ Flickable {
             width: col.width; height: Math.max(20, pq.implicitHeight)
             Text { id: pq; width: col.width - (pm.visible ? pm.width + 10 : 0); text: AiService.prompt; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                 color: Pal.text; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.DemiBold; textFormat: Text.PlainText; renderType: Text.NativeRendering }
-            CText { id: pm; visible: AiService.model !== ""; x: col.width - width; y: 0; text: AiService.model; px: 12; color: Pal.muted; maxW: 160 }
+            CText { id: pm; visible: AiService.model !== "" || AiService.tier !== ""; x: col.width - width; y: 0; text: (AiService.tier !== "" ? (AiService.tier === "Balanced" ? "Deep" : AiService.tier) + " · " : "") + AiService.model; px: 12; color: AiService.tier === "Local" ? Pal.ok : Pal.muted; maxW: 200 }
         }
 
         // the steps: one line per tool action, the running one last
@@ -72,6 +72,8 @@ Flickable {
                                     : wi.k === "system" ? "System"
                                     : wi.k === "files" ? ("Files" + (wi.d.count > 0 ? " (" + wi.d.count + (wi.d.truncated ? "+" : "") + ")" : ""))
                                     : wi.k === "sources" ? "Sources"
+                                    : wi.k === "feed" ? String(wi.d.provider || "Feed").replace(/_/g, " ").toUpperCase()
+                                    : wi.k === "spotify" ? (wi.d.title ? (wi.d.title + (wi.d.artist ? " — " + wi.d.artist : "")) : "Spotify")
                                     : (wi.d.title || wi.k)
                                 color: Pal.text; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.DemiBold
                                 wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; textFormat: Text.PlainText; renderType: Text.NativeRendering
@@ -84,6 +86,21 @@ Flickable {
                     CText { visible: wi.k === "weather"; text: "H " + Math.round(wi.d.highC || 0) + "°  L " + Math.round(wi.d.lowC || 0) + "°  ·  Feels " + Math.round(wi.d.feelsLikeC || 0) + "°, wind " + Math.round(wi.d.windKmh || 0) + " km/h, humidity " + Math.round(wi.d.humidityPct || 0) + "%"; px: 12; color: Pal.muted; maxW: wc.width }
                     CText { visible: wi.k === "weather" && Array.isArray(wi.d.forecast) && wi.d.forecast.length > 0
                         text: (wi.d.forecast || []).slice(0, 4).map(f => (f.date || "").slice(5) + " " + Math.round(f.lowC || 0) + "/" + Math.round(f.highC || 0) + "°").join("   "); px: 12; color: Pal.muted; maxW: wc.width }
+
+                    // Live feed body
+                    CText { visible: wi.k === "feed" && (wi.d.summary || "") !== ""; text: wi.d.summary || ""; px: 12; color: Pal.muted; maxW: wc.width }
+                    Repeater {
+                        model: wi.k === "feed" && Array.isArray(wi.d.items) ? wi.d.items : []
+                        CText { required property var modelData; text: (modelData.label ? modelData.label + "  ·  " : "") + (modelData.value || ""); px: 12; color: Pal.text; maxW: wc.width }
+                    }
+
+                    // Spotify body
+                    CText { visible: wi.k === "spotify" && ((wi.d.album || "") !== "" || (wi.d.device || "") !== "")
+                        text: [wi.d.album || "", wi.d.device || ""].filter(x => x !== "").join("  ·  "); px: 12; color: Pal.muted; maxW: wc.width }
+                    Repeater {
+                        model: wi.k === "spotify" && Array.isArray(wi.d.tracks) ? wi.d.tracks : []
+                        CText { required property var modelData; text: "♫  " + (modelData.name || "") + " — " + (modelData.artist || ""); px: 12; color: Pal.text; maxW: wc.width }
+                    }
 
                     // Timer body
                     Repeater {

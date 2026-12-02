@@ -52,12 +52,42 @@ Item {
                 textFormat: Text.PlainText; renderType: Text.NativeRendering }
         }
         Item { width: parent.width; height: Theme.sp(24); visible: !c.asking && (c.hasPair || c.typing)
-            AiThread { id: th; y: (Theme.sp(24) - height) / 2; amp: Theme.sp(8); maxLen: c.answerOnly ? c.width - 2 * c.padX : Theme.sp(200)
+            AiThread { id: th; y: (Theme.sp(24) - height) / 2; amp: Theme.sp(8); maxLen: c.answerOnly ? c.width - 2 * c.padX : Theme.sp(180)
                 readyLen: c.answerOnly ? c.width - 2 * c.padX : Theme.sp(48)
                 state: AiService.attention ? "confirm" : (AiService.busy ? "thinking" : (AiService.error !== "" ? "error" : "ready"))
                 stream: Math.min(1, AiService.response.length / 220) }
-            Text { x: Theme.sp(216); anchors.verticalCenter: parent.verticalCenter; visible: AiService.busy && AiService.status !== ""; width: parent.width - x
+            Text { x: Theme.sp(192); anchors.verticalCenter: parent.verticalCenter; visible: AiService.busy && AiService.status !== ""; width: parent.width - x - (tierPill.visible ? tierPill.width + Theme.sp(8) : 0)
                 text: AiService.status; color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(11); textFormat: Text.PlainText; elide: Text.ElideRight }
+            Rectangle { id: tierPill; visible: AiService.tier !== ""; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                width: tierTxt.implicitWidth + Theme.sp(14); height: Theme.sp(18); radius: height / 2
+                color: Theme.alpha(AiService.tier === "Local" ? Theme.ok : (AiService.tier === "Balanced" ? Theme.accent : Theme.text), 0.14)
+                Text { id: tierTxt; anchors.centerIn: parent
+                    text: AiService.tier === "Balanced" ? "Deep" : AiService.tier
+                    color: AiService.tier === "Local" ? Theme.ok : (AiService.tier === "Balanced" ? Theme.accent : Theme.muted)
+                    font.family: Theme.font; font.pixelSize: Theme.sp(10); font.weight: Font.DemiBold; textFormat: Text.PlainText } }
+        }
+        // Quick-action agent chips & live feed pulse when idle
+        Column { width: parent.width; spacing: Theme.sp(8); visible: !c.answerOnly && !c.asking && !c.hasPair && !c.typing
+            Item { width: parent.width; height: Theme.sp(6) }
+            Flow { width: parent.width; spacing: Theme.sp(6)
+                Repeater {
+                    model: [
+                        { label: "Weather", prompt: "weather" },
+                        { label: "Transit", prompt: "check my transit departures feed" },
+                        { label: "Spotify", prompt: "spotify status" },
+                        { label: "News", prompt: "summarize my news feed" },
+                        { label: "Updates", prompt: "check my arch_pulse feed" },
+                        { label: "Memory", prompt: "what do you remember about me" }
+                    ]
+                    Btn { required property var modelData
+                        width: qcl.implicitWidth + Theme.sp(20); height: Theme.sp(26); radius: height / 2
+                        onClicked: AiService.ask(modelData.prompt)
+                        Text { id: qcl; anchors.centerIn: parent; text: parent.modelData.label
+                            color: Theme.muted; font.family: Theme.font; font.pixelSize: Theme.sp(11); font.weight: Font.Medium; textFormat: Text.PlainText } }
+                }
+            }
+            Text { visible: Feeds.glanceLine !== ""; width: parent.width; text: Feeds.glanceLine; color: Theme.muted
+                font.family: Theme.font; font.pixelSize: Theme.sp(11); elide: Text.ElideRight; textFormat: Text.PlainText; renderType: Text.NativeRendering }
         }
         Item { width: parent.width; height: card.tall + Theme.sp(14); visible: c.asking
             AskCard { id: card; y: Theme.sp(14); width: parent.width } }

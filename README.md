@@ -27,8 +27,7 @@ them for another user.
 6. Pointer and keyboard control by the assistant needs ydotool: `systemctl --user enable --now ydotool`. If it cannot
    open `/dev/uinput`, run `~/modex/scripts/modex-ctl fix-ydotool` as your normal user (not with
    sudo). It asks for the password once, to install a narrow udev rule that stays after reboots.
-7. Check with `~/modex/scripts/modex-ctl doctor` (read only). It also looks for `~/.config/niri/modex-shell.kdl` and
-   `~/.local/bin/modex-ctl`; the layout above does not need them, so those two warnings are harmless.
+7. Check with `~/modex/scripts/modex-ctl doctor` (read only).
 
 ## Keys (`config/niri/modex-shell.kdl`)
 
@@ -44,7 +43,8 @@ them for another user.
 | Mod+Shift+T | next theme |
 | Mod+Shift+S | switch between islands and Current |
 | Mod+Backspace | close any overlay |
-| Mod+Alt+V, Mod+Ctrl+N, Mod+Alt+P, Mod+Alt+T | clipboard, notes, power, themes (**Current only**) |
+| Mod+Alt+V, Mod+Alt+P, Mod+Alt+T | clipboard, power, themes |
+| Mod+Ctrl+N | notes (**Current only**) |
 
 A screen region is asked about with the Screen button in the assistant or `modex-ctl ask-screen`.
 
@@ -55,7 +55,7 @@ A screen region is asked about with the Screen button in the assistant or `modex
     mode <clean|liquid>   rest <hidden|minimal|line>                      (Current)
     assistant [prompt]   spotlight   launcher   voice   ask-selection   ask-screen
     settings   calendar   media   hub   focus   dismiss
-    clipboard   notes   power   themes                                    (Current)
+    clipboard   power   themes   notes (Current)
     brightness <up|down|0-100>   osd <kind> [0..1]   custom <title> [subtitle] [icon] [ms]
 
 ## What it does

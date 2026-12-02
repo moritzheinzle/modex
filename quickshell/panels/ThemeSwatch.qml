@@ -10,7 +10,8 @@ Rectangle {
     signal picked()
     readonly property var fallback: ({
         "glass": ["#5A1A2226", "#FFFFFF", "#9ED0FF"], "glass-light": ["#99F4F6F8", "#1C1F22", "#2F6FED"], "obsidian": ["#0E1011", "#E9EEEC", "#7FC4B0"],
-        "midnight": ["#000000", "#F4F5F5", "#F4F5F5"], "paper": ["#F3F1EC", "#1C1B19", "#1C1B19"], "sand": ["#E9DFCE", "#2B251C", "#7A4F25"], "wallpaper": ["#1C302F", "#E6F0EA", "#E2B585"] })
+        "midnight": ["#000000", "#F4F5F5", "#F4F5F5"], "paper": ["#F3F1EC", "#1C1B19", "#1C1B19"], "sand": ["#E9DFCE", "#2B251C", "#7A4F25"], "wallpaper": ["#1C302F", "#E6F0EA", "#E2B585"],
+        "slate": ["#1B2128", "#EEF2F6", "#8FB8E8"], "retro-blue": ["#1F5FBF", "#FFFFFF", "#9CFF9C"], "retro-platinum": ["#D8D8D8", "#000000", "#000080"] })
     property var c: fallback[themeId] || fallback["obsidian"]
     property var wall: ["#243B44", "#4D6A63", "#B08A62"]
     FileView {

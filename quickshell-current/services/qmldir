@@ -14,3 +14,4 @@ singleton SysStats SysStats.qml
 singleton AiInput ../shared/AiInput.qml
 singleton Suggest ../shared/Suggest.qml
 singleton AiSettings ../shared/AiSettings.qml
+singleton Feeds ../shared/Feeds.qml

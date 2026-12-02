@@ -6,13 +6,14 @@
 
 set -euo pipefail
 
-THEMES="glass glass-light obsidian midnight paper sand wallpaper slate retro-blue retro-platinum"
-BARS="islands island-only connected notch tabs frame strip hairline dock"
-PRESETS="liquid-islands liquid-frame liquid-light black-island black-dock paper-islands paper-frame sand-round slate-rectangle outline-minimal connected-glass wallpaper-dock hairline-zen"
+THEMES=""
+BARS=""
+PRESETS=""
 MODES="clean liquid"
 RESTS="hidden minimal line"
 
 usage() {
+    load_ids
     cat <<USAGE >&2
 Usage: modex-ctl <command> [args]
 
@@ -21,7 +22,7 @@ Usage: modex-ctl <command> [args]
   bar <layout|cycle>     styles: $BARS   (alias: layout)
   mode <clean|liquid>   animation feel (Current shell)
   rest <hidden|minimal|line>   what shows at rest (Current shell)
-  calendar | launcher | media | clipboard | notes | power | themes | settings | hub | dismiss
+  calendar | launcher | spotlight | focus | media | clipboard | notes | power | themes | settings | hub | dismiss
   osd <volume|brightness|mic|power|network|bluetooth|workspace|theme|focus> [0..1]
   brightness <up|down|0-100>   backlight (works without the shell and without brightnessctl)
   doctor                check tools, versions, config, links and the running shell (read-only, prints fixes)
@@ -50,6 +51,24 @@ QS="${MODEX_QS:-qs}"
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 CUR_DIR="${MODEX_CURRENT_DIR:-$(cd "$HERE/.." && pwd)/quickshell-current}"
 CONF_DIR="${MODEX_CONFIG_DIR:-$HOME/.config/modex}"
+
+load_ids() { # lazy-load IDs from shared/ids.json only for theme/bar/preset/usage (never hotkeys)
+    [ -n "$THEMES" ] && return 0
+    local ids_file="$HERE/../shared/ids.json" lines
+    lines=$(python3 - "$ids_file" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+print(" ".join(d["themes"]))
+print(" ".join(d["barStyles"]))
+print(" ".join(p["id"] for p in d["presets"]))
+PY
+    ) || die "cannot read $ids_file"
+    {
+        IFS= read -r THEMES
+        IFS= read -r BARS
+        IFS= read -r PRESETS
+    } <<< "$lines"
+}
 
 shell_conf() { # the validated "shell" key of shell.json: islands (default) or current
     python3 - "$CONF_DIR/shell.json" <<'PY' 2>/dev/null || echo islands
@@ -170,6 +189,7 @@ case "$CMD" in
         if [ "$1" = "cycle" ]; then
             ipc_call cycleTheme
         else
+            load_ids
             in_list "$1" "$THEMES" || die "unknown theme '$1' (known: $THEMES)"
             ipc_call setTheme "$1"
         fi
@@ -179,11 +199,13 @@ case "$CMD" in
         if [ "$1" = "cycle" ]; then
             ipc_call cycleBarStyle
         else
+            load_ids
             in_list "$1" "$BARS" || die "unknown bar style '$1' (known: $BARS)"
             ipc_call setBarStyle "$1"
         fi
         ;;
     preset)
+        load_ids
         [ $# -ge 1 ] || die "preset needs <id|cycle> (known: $PRESETS or a saved one)"
         if [ "$1" = cycle ]; then ipc_call cyclePreset; else ipc_call setPreset "$1"; fi
         ;;
@@ -207,6 +229,13 @@ case "$CMD" in
     settings)  ipc_call toggleSettings ;;
     dismiss)   ipc_call dismiss ;;
     hub)       ipc_call toggleHub ;;
+    connect)
+        [ $# -eq 1 ] || die "connect needs <spotify|google|github|email>"
+        AI_DIR="${MODEX_AI_DIR:-$(cd "$HERE/.." && pwd)/ai}"
+        PY="$AI_DIR/.venv/bin/python"
+        [ -x "$PY" ] || PY="python3"
+        exec "$PY" "$AI_DIR/connect.py" "$1"
+        ;;
     doctor)
         bad=0
         ok()   { printf '  ok    %s\n' "$*"; }
@@ -214,12 +243,13 @@ case "$CMD" in
         fail() { printf '  FAIL  %s\n' "$*"; bad=1; }
         CFG="${MODEX_CONFIG_DIR:-$HOME/.config/modex}"; STATE="${MODEX_STATE_DIR:-$HOME/.local/state/modex}"
         echo "Tools"
-        for t in qs niri; do command -v "$t" >/dev/null 2>&1 && ok "$t: $("$t" --version 2>&1 | head -n 1)" || fail "$t not found. Install quickshell / niri."; done
+        for t in "$QS" niri; do command -v "$t" >/dev/null 2>&1 && ok "$t: $("$t" --version 2>&1 | head -n 1)" || fail "$t not found. Install quickshell / niri."; done
         for t in "nmcli:Wi-Fi in the control center (networkmanager)" "bluetoothctl:Bluetooth (bluez-utils)" "wl-copy:copy buttons (wl-clipboard)" "busctl:brightness through logind (systemd)" "playerctl:media keys" "python3:theme tool"; do
             n=${t%%:*}; why=${t#*:}; command -v "$n" >/dev/null 2>&1 && ok "$n" || warn "$n missing: $why"
         done
         command -v brightnessctl >/dev/null 2>&1 && ok "brightnessctl (fallback only)" || ok "brightnessctl not needed (logind is used)"
-        if [ -x "$HOME/modex/ai/.venv/bin/python" ]; then ok "assistant: ~/modex/ai/.venv/bin/python"; elif command -v uv >/dev/null 2>&1; then ok "assistant: uv (slower start)"; else warn "assistant: neither ~/modex/ai/.venv nor uv found"; fi
+        AI_DIR="${MODEX_AI_DIR:-$(cd "$HERE/.." && pwd)/ai}"
+        if [ -x "$AI_DIR/.venv/bin/python" ]; then ok "assistant: $AI_DIR/.venv/bin/python"; elif command -v uv >/dev/null 2>&1; then ok "assistant: uv (slower start)"; else warn "assistant: neither $AI_DIR/.venv nor uv found"; fi
         command -v pw-record >/dev/null 2>&1 && ok "pw-record (voice input)" || warn "pw-record missing: voice input (pipewire)"
         command -v wl-paste >/dev/null 2>&1 && ok "wl-paste (ask about a selection or a screen region)" || warn "wl-paste missing: ask-selection and ask-screen (wl-clipboard)"
         [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR:-}" ] && ok "runtime folder for recordings and shots" || warn "XDG_RUNTIME_DIR unset: voice input and ask-screen do not work"
@@ -245,17 +275,24 @@ case "$CMD" in
         done
         if [ -e "$CFG/shell.json" ]; then python3 - "$CFG/shell.json" <<'PY' || true
 import json, sys
-d = json.load(open(sys.argv[1])) if True else {}
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(0)
 v = d.get("version") if isinstance(d, dict) else None
 print("  ok    schema version %s" % v if v else "  WARN  no schema version yet (it is added on the next settings change)")
 PY
         fi
         echo "Local model"
-        python3 - "$(cd "$HERE/.." && pwd)/ai" "$CFG/shell.json" <<'PY' || warn "local model check failed"
+        python3 - "$AI_DIR" "$CFG/shell.json" <<'PY' || warn "local model check failed"
 import json, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
-import local_ai
+try:
+    import local_ai
+except ImportError:
+    print("  WARN  local_ai.py not found in " + sys.argv[1])
+    sys.exit(0)
 try:
     cfg = json.load(open(sys.argv[2]))
 except Exception:
@@ -275,9 +312,9 @@ else:
         print("  WARN  no server at %s:%d. Fix: systemctl --user start modex-ollama (unit: config/systemd/)" % (st.host, st.port))
 PY
         echo "Links"
-        for l in "$HOME/.config/quickshell/modex" "$HOME/.config/niri/modex-shell.kdl" "$HOME/.local/bin/modex-ctl"; do
+        for l in "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/modex" "${MODEX_NIRI_DIR:-$HOME/.config/niri}/modex" "${MODEX_NIRI_DIR:-$HOME/.config/niri}/theme.kdl" "$CFG/themes"; do
             if [ -L "$l" ] && [ -e "$l" ]; then ok "$l -> $(readlink "$l")"
-            elif [ -L "$l" ]; then fail "$l is a dangling link. Re-run the installer or: ln -sfn <repo>/... $l"
+            elif [ -L "$l" ]; then fail "$l is a dangling link. Fix: ln -sfn <repo>/... $l"
             elif [ -e "$l" ]; then ok "$l (a regular file or directory)"
             else warn "$l missing"; fi
         done

@@ -24,7 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 THEME_TOOL = HERE / "modex-theme"
 LEGACY = {"apple": "obsidian", "graphite": "obsidian", "oled": "midnight"}
-KNOWN = {"glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum"}
+KNOWN = set(json.loads((HERE.parent / "shared/ids.json").read_text(encoding="utf-8"))["themes"])
 STATE_FILES = ("theme.json", "niri.kdl", "alacritty.toml", "rofi.rasi", "gtk.css")
 
 

@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../host"
+import "ids.js" as Ids
 
 // Quiet one-line offers (copied link, screenshot, low battery, event soon, finished download). scripts/modex-suggest holds the
 // rules and runs locally; this shows one offer at a time while the shell is free (Host.suggestFree) and runs a tapped action.
@@ -28,7 +29,7 @@ Singleton {
     function take(line) {
         let o;
         try { o = JSON.parse(line); } catch (e) { return false; }
-        if (!o || o.type !== "suggest" || ["link", "screenshot", "battery", "calendar", "download"].indexOf(o.kind) < 0 || typeof o.title !== "string") return false;
+        if (!o || o.type !== "suggest" || Ids.DATA.suggestKinds.indexOf(o.kind) < 0 || typeof o.title !== "string") return false;
         hovered = false; recent = null;
         offer = { id: clip(o.id, 80), kind: o.kind, title: clip(o.title, 60), detail: clip(o.detail, 120),
                   actions: (Array.isArray(o.actions) ? o.actions : []).map(clean).filter(a => a !== null).slice(0, 3) };

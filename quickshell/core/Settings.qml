@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../shared/ids.js" as Ids
 
 // One source of truth for ~/.config/modex/shell.json. Every key is validated;
 // unknown keys are kept and written back untouched.
@@ -16,40 +17,23 @@ Singleton {
     readonly property string uvPath: home + "/.local/bin/uv"
     readonly property string themeScript: modexDir + "/scripts/modex-theme"
 
-    readonly property var styles: ["islands", "island-only", "connected", "fused", "notch", "frame", "strip", "hairline", "dock"]
+    readonly property var styles: Ids.DATA.layouts
     // "fused" (one metaball surface) is not good enough yet: still accepted from old configs, but hidden from the gallery, the layout picker and cycling
-    readonly property var pickable: styles.filter(x => x !== "fused")
-    readonly property var layoutAlias: ({ tabs: "notch", capsules: "islands" })
-    readonly property var materials: ["liquid", "frosted", "solid", "black", "paper", "outline", "bevel", "platinum"]
+    readonly property var pickable: styles.filter(x => Ids.DATA.hiddenLayouts.indexOf(x) < 0)
+    readonly property var layoutAlias: Ids.DATA.layoutAliases
+    readonly property var materials: Ids.DATA.materials
     readonly property var motions: ["liquid", "snappy", "none"]
     // "windows" (live capture of the windows behind) crashed the shell on screen changes: old configs map to "wallpaper"
     readonly property var refractions: ["off", "wallpaper"]
     readonly property var statusStyles: ["icons", "rings", "bars", "minimal"]
     readonly property var widgetKinds: ["weather", "timer", "math", "system", "card"]
     readonly property var ccTileIds: ["wifi", "bt", "focus", "theme", "night", "power", "mic", "shot", "awake", "display", "weather", "timers", "calendar", "media"]
-    readonly property var shapes: ["pill", "round", "soft", "rectangle"]
-    readonly property var densities: ["compact", "normal", "roomy"]
-    readonly property var builtinPresets: [
-        { id: "liquid-islands", name: "Liquid Islands", layout: "islands", theme: "glass", material: "liquid", shape: "pill", density: "normal", dock: false, status: "rings" },
-        { id: "liquid-frame", name: "Liquid Frame", layout: "frame", theme: "glass", material: "liquid", shape: "round", density: "normal", dock: false, status: "rings" },
-        { id: "liquid-light", name: "Liquid Light", layout: "islands", theme: "glass-light", material: "liquid", shape: "pill", density: "normal", dock: false },
-        { id: "black-island", name: "Black Island", layout: "island-only", theme: "midnight", material: "black", shape: "pill", density: "normal", dock: false },
-        { id: "black-dock", name: "Black Dock", layout: "dock", theme: "midnight", material: "black", shape: "round", density: "normal", dock: true },
-        { id: "paper-islands", name: "Paper Islands", layout: "islands", theme: "paper", material: "paper", shape: "soft", density: "normal", dock: false },
-        { id: "paper-frame", name: "Paper Frame", layout: "frame", theme: "paper", material: "paper", shape: "soft", density: "normal", dock: false },
-        { id: "sand-round", name: "Sand Round", layout: "islands", theme: "sand", material: "solid", shape: "round", density: "roomy", dock: false },
-        { id: "slate-rectangle", name: "Slate Rectangle", layout: "notch", theme: "slate", material: "solid", shape: "rectangle", density: "compact", dock: false },
-        { id: "outline-minimal", name: "Outline Minimal", layout: "islands", theme: "obsidian", material: "outline", shape: "soft", density: "compact", dock: false },
-        { id: "connected-glass", name: "Connected Glass", layout: "connected", theme: "glass", material: "frosted", shape: "round", density: "normal", dock: false },
-        { id: "wallpaper-dock", name: "Wallpaper Dock", layout: "islands", theme: "wallpaper", material: "frosted", shape: "round", density: "normal", dock: true },
-        { id: "rings-minimal", name: "Rings Minimal", layout: "islands", theme: "glass", material: "liquid", shape: "pill", density: "normal", dock: false, status: "rings" },
-        { id: "bars-minimal", name: "Bars Minimal", layout: "islands", theme: "midnight", material: "black", shape: "pill", density: "compact", dock: false, status: "bars" },
-        { id: "retro-blue", name: "Retro Blue", layout: "notch", theme: "retro-blue", material: "bevel", shape: "rectangle", density: "normal", dock: false, motion: "snappy", border: 3 },
-        { id: "retro-platinum", name: "Retro Platinum", layout: "frame", theme: "retro-platinum", material: "platinum", shape: "rectangle", density: "normal", dock: false, motion: "snappy", border: 3 },
-        { id: "hairline-zen", name: "Hairline Zen", layout: "hairline", theme: "obsidian", material: "solid", shape: "pill", density: "compact", dock: false }]
-    readonly property var themeIds: ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum"]
+    readonly property var shapes: Ids.DATA.shapes
+    readonly property var densities: Ids.DATA.densities
+    readonly property var builtinPresets: Ids.DATA.presets
+    readonly property var themeIds: Ids.DATA.themes
     readonly property var allModules: ["clock", "workspaces", "stats", "title", "media", "volume", "brightness", "network", "bluetooth", "battery", "cpu", "ram", "disk", "temp", "tray", "notifications", "focus", "ai"]
-    readonly property var gaugeKinds: ["volume", "brightness", "battery", "timer", "ai"]
+    readonly property var gaugeKinds: Ids.DATA.gauges
     readonly property var eventKeys: ["volume", "brightness", "mic", "power", "network", "bluetooth", "workspace", "theme", "focus", "notifications"]
     readonly property var eventNames: ({ volume: "Volume and mute", brightness: "Brightness", mic: "Microphone mute", power: "Charging and low battery",
         network: "Wi-Fi", bluetooth: "Bluetooth", workspace: "Workspace change", theme: "Theme change", focus: "Focus timer", notifications: "Notifications" })
@@ -68,7 +52,7 @@ Singleton {
         right: ["tray", "volume", "network", "battery", "notifications"],
         hub: ["calendar", "events", "clipboard", "notifications", "system", "media", "shelf", "ask"],
         refraction: "wallpaper", refractStrength: 0.6, dispersion: 0.35, glassTint: 0.5, blurLook: 0.35,
-        statusStyle: "rings", spotlightMerge: true, mediaHover: true, splitOn: true, splitKinds: ["music", "timer", "focus", "ai", "charging", "files"], gauges: [], suggest: ["link", "screenshot", "battery", "calendar", "download"], hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
+        statusStyle: "rings", spotlightMerge: true, mediaHover: true, splitOn: true, splitKinds: Ids.DATA.splitKinds, gauges: [], suggest: Ids.DATA.suggestKinds, hubWidget: "", ccTiles: [], ccExpanded: false, focusAllowed: [], focusSleepMute: false, focusSleepDark: true,
         centerRest: "glance", barOpacity: 1, wallpaper: "", ai: { perMinute: 10, perDay: 200 }, osd: true, focusMinutes: 25
     })
 
@@ -280,11 +264,12 @@ Singleton {
     function setAi(key, value) { const old = cfg.ai && typeof cfg.ai === "object" ? cfg.ai : {}; set("ai", Object.assign({}, old, ai, { [key]: value })); }
 
     function setTheme(id) {
-        if (!/^[a-z0-9-]{1,32}$/.test(id)) return;
+        if (themeIds.indexOf(id) < 0) return false;
         const changed = id !== theme;
         set("theme", id);
         checkScript.running = true;
         if (changed && loaded) Island.osd("theme", "", id, -1);
+        return true;
     }
     function cycleTheme() { setTheme(themeIds[(themeIds.indexOf(theme) + 1) % themeIds.length]); }
     function setBarStyle(id) { const l = styles.indexOf(id) >= 0 ? id : layoutAlias[id]; if (l) { const c = Object.assign({}, cfg); c.layout = l; delete c.barStyle; cfg = c; saveTimer.restart(); } }

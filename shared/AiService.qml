@@ -15,6 +15,7 @@ Singleton {
     property string response: ""
     property string error: ""
     property string model: ""
+    property string tier: ""            // "Local" | "Fast" | "Balanced"
     property var tools: []            // {icon,label}
     property string confirmCmd: ""
     property string confirmReason: ""
@@ -128,6 +129,23 @@ Singleton {
             const items = Array.isArray(d.items) ? d.items.slice(0, 12).filter(x => x && typeof x === "object").map(x => ({ label: str(x.label, 80), value: str(String(x.value === undefined ? "" : x.value), 200) })) : [];
             return { kind: kind, data: { title: str(d.title, 120), subtitle: str(d.subtitle, 160), icon: str(d.icon, 8), items: items, footer: str(d.footer, 160) } };
         }
+        case "feed": {
+            const prov = str(d.provider, 32);
+            const raw = (d.data && typeof d.data === "object") ? d.data : ({});
+            let rows = [];
+            if (Array.isArray(raw.departures)) rows = raw.departures.slice(0, 6).map(x => ({ label: str(x.line, 12) + " " + str(x.destination, 48), value: str(x.time, 12) + (typeof x.delayMin === "number" && x.delayMin > 0 ? " (+" + Math.round(x.delayMin) + "m)" : "") }));
+            else if (Array.isArray(raw.items)) rows = raw.items.slice(0, 6).map(x => ({ label: str(x.source, 24), value: str(x.title, 96) }));
+            else if (Array.isArray(raw.notifications)) rows = raw.notifications.slice(0, 6).map(x => ({ label: str(x.repo, 36), value: str(x.title, 80) }));
+            else if (Array.isArray(raw.recent)) rows = raw.recent.slice(0, 6).map(x => ({ label: str(x.from, 32), value: str(x.subject, 80) }));
+            else if (Array.isArray(raw.events)) rows = raw.events.slice(0, 6).map(x => ({ label: str(x.start, 16), value: str(x.title, 80) }));
+            else if (Array.isArray(raw.crypto)) rows = raw.crypto.slice(0, 6).map(x => ({ label: str(x.id, 20).toUpperCase(), value: String(num(x.price, 0, 1e9, 0)) + " " + str(x.currency, 8) }));
+            return { kind: kind, data: { provider: prov, summary: str(d.summary, 200), updatedAt: num(d.updatedAt, 0, 4102444800, 0), items: rows } };
+        }
+        case "spotify": {
+            const tracks = Array.isArray(d.tracks) ? d.tracks.slice(0, 6).map(t => ({ name: str(t.name, 80), artist: str(t.artist, 64), uri: str(t.uri, 80) })) : [];
+            const playlists = Array.isArray(d.playlists) ? d.playlists.slice(0, 6).map(p => ({ name: str(p.name, 80), tracks: Math.round(num(p.tracks, 0, 100000, 0)), uri: str(p.uri, 80) })) : [];
+            return { kind: kind, data: { action: str(d.action, 24), playing: d.playing === true, title: str(d.title, 100), artist: str(d.artist, 100), album: str(d.album, 100), device: str(d.device, 48), source: str(d.source, 16), tracks: tracks, playlists: playlists } };
+        }
         }
         return null;
     }
@@ -178,7 +196,7 @@ Singleton {
         let e; try { e = JSON.parse(line); } catch (x) { return; }
         if (!e || typeof e !== "object") return;
         switch (e.type) {
-        case "route": model = str(e.model, 60); break;
+        case "route": model = str(e.model, 60); tier = str(e.tier, 20); break;
         case "tool": tools = tools.concat([{ icon: str(e.icon, 4), label: str(e.label, 60) }]).slice(-12); break;
         case "widget": addWidget(e.kind, e.data); break;
         case "confirm": confirmTool = e.kind === "tool"; confirmCmd = String(e.command || "").slice(0, 4000); confirmReason = str(e.reason, 300); confirmId = typeof e.id === "string" ? str(e.id, 64).replace(/[^A-Za-z0-9_.-]/g, "") : ""; break;
@@ -220,7 +238,7 @@ Singleton {
         const h = history[i]; if (!h || busy) return;
         prompt = h.prompt; lastPrompt = ""; copyable = false; response = h.response; widgets = h.widgets; tools = h.tools; model = h.model; error = h.error; confirmCmd = ""; remembered = [];
     }
-    function newChat() { cancel(); copyable = false; lastPrompt = ""; prompt = ""; response = ""; error = ""; status = ""; pendingDelta = ""; model = ""; tools = []; widgets = []; confirmCmd = ""; confirmReason = ""; confirmId = ""; runOutput = ""; remembered = []; nextFresh = true; }
+    function newChat() { cancel(); copyable = false; lastPrompt = ""; prompt = ""; response = ""; error = ""; status = ""; pendingDelta = ""; model = ""; tier = ""; tools = []; widgets = []; confirmCmd = ""; confirmReason = ""; confirmId = ""; runOutput = ""; remembered = []; nextFresh = true; }
     // how the assistant is started: the venv python when it exists (fast), else uv
     property bool hasVenv: false
     Process { running: !root.test; command: ["test", "-x", Host.aiDir + "/.venv/bin/python"]; onExited: code => root.hasVenv = code === 0 }

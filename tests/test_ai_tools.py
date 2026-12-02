@@ -264,10 +264,37 @@ class SmallTools(Base):
         self.assertFalse(self.tool("set_brightness", {"percent": 0})[0]["ok"])
 
     def test_modex_ctl_vocabulary_matches_the_script(self):
-        text = (Path(__file__).resolve().parent.parent / "scripts" / "modex-ctl").read_text()
-        for var, mine in (("THEMES", ai.THEME_IDS), ("BARS", ai.BAR_STYLES), ("PRESETS", ai.PRESET_IDS)):
-            line = next(l for l in text.splitlines() if l.startswith(f'{var}="'))
-            self.assertEqual(set(line.split('"')[1].split()), set(mine), var)
+        root = Path(__file__).resolve().parent.parent
+        ids = json.loads((root / "shared" / "ids.json").read_text(encoding="utf-8"))
+        self.assertEqual(tuple(ai.THEME_IDS), tuple(ids["themes"]))
+        self.assertEqual(tuple(ai.BAR_STYLES), tuple(ids["barStyles"]))
+        self.assertEqual(tuple(ai.PRESET_IDS), tuple(p["id"] for p in ids["presets"]))
+        self.assertEqual(len(ai.PRESET_IDS), 17)
+
+        ctl = str(root / "scripts" / "modex-ctl")
+        help_res = subprocess.run([ctl, "--help"], capture_output=True, text=True, timeout=10)
+        self.assertEqual(help_res.returncode, 2)
+        for tid in ai.THEME_IDS:
+            self.assertIn(tid, help_res.stderr)
+        for bid in ai.BAR_STYLES:
+            self.assertIn(bid, help_res.stderr)
+        for pid in ai.PRESET_IDS:
+            self.assertIn(pid, help_res.stderr)
+
+        t_err = subprocess.run([ctl, "theme", "nonexistent-theme-id"], capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(t_err.returncode, 0)
+        for tid in ai.THEME_IDS:
+            self.assertIn(tid, t_err.stderr)
+
+        b_err = subprocess.run([ctl, "bar", "nonexistent-bar-id"], capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(b_err.returncode, 0)
+        for bid in ai.BAR_STYLES:
+            self.assertIn(bid, b_err.stderr)
+
+        p_err = subprocess.run([ctl, "preset"], capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(p_err.returncode, 0)
+        for pid in ai.PRESET_IDS:
+            self.assertIn(pid, p_err.stderr)
 
     def test_preset_and_focus_use_modex_ctl_only(self):
         self.tool("set_preset", {"preset": "paper-frame"})

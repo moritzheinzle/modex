@@ -20,7 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-THEME_IDS = ("glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum")
+THEME_IDS = tuple(json.loads((Path(__file__).resolve().parent.parent / "shared/ids.json").read_text(encoding="utf-8"))["themes"])
 DEFAULT_ID = "obsidian"
 MARK_BEGIN = "/* modex:begin (managed by modex-theme) */"
 MARK_END = "/* modex:end */"

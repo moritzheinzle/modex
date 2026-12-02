@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../shared/ids.js" as Ids
 
 // Settings of the Current shell, from ~/.config/modex/shell.json. The look (theme, material, shape, density, accent, scale)
 // is the shared top-level one both shells use; what only Current has lives in its "current" object.
@@ -24,10 +25,10 @@ Singleton {
     readonly property var purposes: ["workspaces", "sound", "time", "apps", "none"]
     readonly property var purposeNames: ({ workspaces: "Workspaces", sound: "Sound and network", time: "Time and calendar", apps: "Apps and pocket", none: "Nothing" })
     readonly property var edgeNames: ["top", "right", "bottom", "left"]
-    readonly property var themeIds: ["glass", "glass-light", "obsidian", "midnight", "paper", "sand", "wallpaper", "slate", "retro-blue", "retro-platinum"]
-    readonly property var materials: ["liquid", "frosted", "solid", "black", "paper", "outline", "bevel", "platinum"]
-    readonly property var shapes: ["pill", "round", "soft", "rectangle"]
-    readonly property var densities: ["compact", "normal", "roomy"]
+    readonly property var themeIds: Ids.DATA.themes
+    readonly property var materials: Ids.DATA.materials
+    readonly property var shapes: Ids.DATA.shapes
+    readonly property var densities: Ids.DATA.densities
     readonly property var rests: ["hidden", "minimal", "line"]
     readonly property var defaults: ({ rest: "minimal", thickness: 3, fluidity: 1, swell: 14, delay: 40, closeDelay: 260, motion: true,
         mode: "liquid",
@@ -85,12 +86,12 @@ Singleton {
     readonly property int restH: Math.round(30 * scale * densK)
     readonly property int topZone: rest === "minimal" ? restH : rest === "line" ? thickness : 0
     readonly property var edges: cur.edges
-    readonly property var gaugeAll: ["volume", "brightness", "battery", "timer", "ai"]
+    readonly property var gaugeAll: Ids.DATA.gauges
     readonly property var gauges: Array.isArray(raw.gauges) ? raw.gauges.filter(x => gaugeAll.indexOf(x) >= 0) : gaugeAll
-    readonly property var suggestAll: ["link", "screenshot", "battery", "calendar", "download"]
+    readonly property var suggestAll: Ids.DATA.suggestKinds
     readonly property var suggest: Array.isArray(raw.suggest) ? raw.suggest.filter(x => suggestAll.indexOf(x) >= 0) : suggestAll
     readonly property bool splitOn: bool(raw.splitOn, true)
-    readonly property var splitAll: ["music", "timer", "focus", "ai", "charging", "files"]
+    readonly property var splitAll: Ids.DATA.splitKinds
     readonly property var splitKinds: Array.isArray(raw.splitKinds) ? raw.splitKinds.filter(x => splitAll.indexOf(x) >= 0) : splitAll
     readonly property var pinned: cur.pinned
     function pin(id) { if (pinned.indexOf(id) < 0) set("pinned", pinned.concat([id])); }
@@ -98,7 +99,10 @@ Singleton {
     readonly property bool clock24: cur.clock24
     readonly property bool seconds: cur.seconds
     readonly property int notifSeconds: cur.notifSeconds
-    readonly property var ai: cur.ai
+    readonly property var ai: {
+        const a = (raw.ai && typeof raw.ai === "object") ? raw.ai : cur.ai;
+        return { perMinute: Math.round(num(a.perMinute, 1, 600, 10)), perDay: Math.round(num(a.perDay, 1, 100000, 200)) };
+    }
     readonly property string themeId: (typeof raw.theme === "string" && themeIds.indexOf(raw.theme) >= 0) ? raw.theme : "glass"
     readonly property string wallpaper: typeof raw.wallpaper === "string" ? raw.wallpaper : ""
     readonly property string wallExpanded: { const w = wallpaper.trim(); return w.startsWith("~/") ? home + w.slice(1) : w; }

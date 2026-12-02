@@ -24,14 +24,16 @@ Test overrides: `MODEX_STATE_DIR`, `MODEX_CONFIG_DIR`, `MODEX_THEMES_DIR`, `MODE
 [../contract.md](../contract.md). Text and status colours must keep a contrast of at least 4.5:1
 (`tests/test_theme.py`).
 
-## Ids repeated in several places
+## Shared ids (`shared/ids.json` + `shared/ids.js`)
+
+`shared/ids.json` is the single source of truth for themes, bar styles/layouts, presets, materials, shapes, densities, gauges, split kinds and suggest kinds (read by `scripts/` and `ai/modex_ai.py`); `shared/ids.js` mirrors it for QML (`Settings.qml`, `Cfg.qml`, `shared/Suggest.qml`), verified by `tests/test_shared.py`.
 
 | Added thing | Update |
 |---|---|
-| theme | `themes/`, `modex-theme` `THEME_IDS`, `modex-migrate` `KNOWN`, `modex-ctl` `THEMES`, `Settings.themeIds`, `Cfg.themeIds`, `modex_ai.THEME_IDS`, tests |
-| bar layout | `Settings.styles`, `modex-ctl` `BARS`, `modex_ai.BAR_STYLES` |
-| preset | `Settings.builtinPresets`, `modex-ctl` `PRESETS`, `modex_ai.PRESET_IDS` |
-| IPC command | `ModexIpc.qml`, `quickshell-current/Ipc.qml`, `modex-ctl`, binds if wanted |
+| theme | `themes/<id>.json`, `shared/ids.json` (`themes`), `shared/ids.js`, `ThemeSwatch.qml` fallback if needed |
+| bar layout | `shared/ids.json` (`barStyles` / `layouts`), `shared/ids.js` |
+| preset | `shared/ids.json` (`presets`), `shared/ids.js` |
+| IPC command | `ModexIpc.qml`, `quickshell-current/Ipc.qml`, `modex-ctl`, binds if wanted (`tests/test_shared.py` checks parity) |
 
 ## Settings and state
 
@@ -49,5 +51,5 @@ Check with `niri validate -c <file>` before it reaches the live config.
 
 Links on this machine: `~/.config/quickshell/modex`, `~/.config/niri/config.kdl`, `~/.config/niri/modex`,
 `~/.config/niri/theme.kdl`, `~/.config/modex/themes`. There is no installer (the README lists the steps).
-`~/.local/bin/modex-ctl` is not needed (binds call the script by full path), but `doctor` looks for it and for
-`~/.config/niri/modex-shell.kdl`, so it warns about both.
+`modex-ctl doctor` checks `~/.config/quickshell/modex`, `~/.config/niri/modex`, `~/.config/niri/theme.kdl` and
+`~/.config/modex/themes` (respecting `XDG_CONFIG_HOME`, `MODEX_NIRI_DIR` and `MODEX_CONFIG_DIR`).

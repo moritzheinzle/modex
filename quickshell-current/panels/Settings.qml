@@ -4,6 +4,7 @@ import Quickshell
 import "../core"
 import "../services"
 import "../ui"
+import "../shared/ids.js" as Ids
 
 // All settings. Look settings are the ones both shells share; the rest belongs to Current.
 Item {
@@ -150,14 +151,17 @@ Item {
             Section {
                 width: col.width; title: "On hover and at the edges"; spacing: 4
                 Row1 { width: col.width; icon: "layers"; label: "Hovering the time shows activities"; sub: Cfg.splitOn ? "on" : "off"; onClicked: Cfg.set("splitOn", !Cfg.splitOn) }
+                Repeater { model: Ids.DATA.splitKinds
+                    Row1 { required property string modelData; width: col.width; label: Ids.DATA.splitLabels[modelData] || modelData; readonly property bool has: Cfg.splitKinds.indexOf(modelData) >= 0; sub: has ? "on" : "off"
+                        onClicked: Cfg.set("splitKinds", has ? Cfg.splitKinds.filter(x => x !== modelData) : Cfg.splitKinds.concat([modelData])) } }
                 Head { text: "Edge lights" }
-                Repeater { model: [{ k: "volume", n: "Volume" }, { k: "brightness", n: "Brightness" }, { k: "battery", n: "Battery" }, { k: "timer", n: "Running timer" }, { k: "ai", n: "Assistant at work" }]
-                    Row1 { required property var modelData; width: col.width; label: modelData.n; readonly property bool has: Cfg.gauges.indexOf(modelData.k) >= 0; sub: has ? "on" : "off"
-                        onClicked: Cfg.set("gauges", has ? Cfg.gauges.filter(x => x !== modelData.k) : Cfg.gauges.concat([modelData.k])) } }
+                Repeater { model: Ids.DATA.gauges
+                    Row1 { required property string modelData; width: col.width; label: Ids.DATA.gaugeLabels[modelData] || modelData; readonly property bool has: Cfg.gauges.indexOf(modelData) >= 0; sub: has ? "on" : "off"
+                        onClicked: Cfg.set("gauges", has ? Cfg.gauges.filter(x => x !== modelData) : Cfg.gauges.concat([modelData])) } }
                 Head { text: "Suggestions" }
-                Repeater { model: [{ k: "link", n: "Copied link" }, { k: "screenshot", n: "New screenshot" }, { k: "battery", n: "Low battery" }, { k: "calendar", n: "Event soon" }, { k: "download", n: "Finished download" }]
-                    Row1 { required property var modelData; width: col.width; label: modelData.n; readonly property bool has: Cfg.suggest.indexOf(modelData.k) >= 0; sub: has ? "on" : "off"
-                        onClicked: Cfg.set("suggest", has ? Cfg.suggest.filter(x => x !== modelData.k) : Cfg.suggest.concat([modelData.k])) } }
+                Repeater { model: Ids.DATA.suggestKinds
+                    Row1 { required property string modelData; width: col.width; label: Ids.DATA.suggestLabels[modelData] || modelData; readonly property bool has: Cfg.suggest.indexOf(modelData) >= 0; sub: has ? "on" : "off"
+                        onClicked: Cfg.set("suggest", has ? Cfg.suggest.filter(x => x !== modelData) : Cfg.suggest.concat([modelData])) } }
             }
             Section {
                 width: col.width; title: "Shell"; spacing: 4

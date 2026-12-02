@@ -2,10 +2,12 @@
 
 ## Trees
 
-- `~/modex` (live, branch `live-snapshot`): at `8945321` when last looked, clean. It has the Current redesign and memory,
-  search, web, routines and autonomy.
-- `~/modex-next` (branch `rework`): ahead of it by voice/selection/screen input, hover split, edge lights, suggestions,
-  assistant view and settings, and these docs. Not live, not pushed.
+- `~/modex` (live, branch `live-snapshot`): at `762caa6`, clean. It has the Current redesign, memory, search, web,
+  routines, autonomy, voice/selection/screen input, hover split, edge lights, suggestions, assistant view/settings and
+  these docs.
+- `~/modex-next` (branch `rework`): Phase 1 cleanup on top of `762caa6` — dead file removal, `modex-ctl doctor`/`usage`
+  fixes, `shared/ids.{json,js}` single source of truth, and 34-function IPC alignment across both shells. Not live, not
+  pushed.
 
 ## Done
 
@@ -27,12 +29,10 @@ assistant settings. Checked with the Python tests and pictures from nested niri 
 
 ## Known gaps
 
-- The binds Mod+Alt+V, Mod+Ctrl+N, Mod+Alt+P, Mod+Alt+T and `modex-ctl clipboard|notes|power|themes` work only in
-  Current; the islands shell has no such IPC functions.
+- `toggleNotes` (`Mod+Ctrl+N` / `modex-ctl notes`), `setMode` and `setRest` are Current-only (they answer `"not in Islands"`
+  on the islands shell); `toggleClipboard`, `togglePower`, `toggleThemes` and `setMaterial` work on both shells.
 - Current: at most clock plus three split drops ("+N"), no focus drop, split only with rest "minimal"; opening a panel by
   hovering a bare edge is not wired; `openDrop` has no caller.
-- `modex-ctl doctor` expects two links this setup does not use (see [system.md](system.md)).
-- `modex-ctl` usage text omits `spotlight` and `focus`.
 
 ## Idea, not asked to build
 

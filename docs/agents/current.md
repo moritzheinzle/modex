@@ -26,15 +26,19 @@ here). Without the line the edge slab sits 1 px outside the screen. `Reserve` ke
 `hidden`, `modex-theme` writes negative niri struts so windows use the whole screen.
 
 The look (`theme`, `material`, `shape`, `density`, `accent`, `scale`) is the shared top-level one of `shell.json`, so
-switching shells keeps it; everything else lives in `current{}`. Colours come from `theme.json`. `shape` sets the
-corner and join radius, `scale` scales panel sizes and content.
+switching shells keeps it; everything else lives in `current{}`. Shared id lists (`themes`, `materials`, `shapes`,
+`densities`, `gauges`, `splitKinds`, `suggestKinds` and labels) come from `../shared/ids.js` (generated from
+`shared/ids.json`). Colours come from `theme.json`. `shape` sets the corner and join radius, `scale` scales panel sizes
+and content.
 
 Window namespaces: `modex-line`, `modex-panel` (blur layer rule), `modex-status`, `modex-reserve`, `modex-catcher`,
 `modex-wallpaper`.
 
-IPC is in `Ipc.qml`: the islands' function names, answering "not in Current" where there is no equivalent,
-plus `setRest`, `setMaterial`, `setMode` (clean|liquid) and test calls (`MODEX_TEST=1`, among them `testQuiet` to keep
-notifications out of pictures and `pose` to open any panel).
+IPC is in `Ipc.qml` (`target: "modex"`): both shells declare the same 34 production functions (including `setMaterial`,
+`toggleClipboard`, `togglePower`, `toggleThemes`, `toggleNotes`, `setMode` (`clean|liquid`) and `setRest`), answering
+`"not in Current"` or `"barStyle=current"` where Current has no equivalent (`setPreset`, `cyclePreset`, `toggleFocus`,
+bar/layout calls), plus test calls (`MODEX_TEST=1`, among them `testWidget`, `testQuiet` to keep notifications out of
+pictures and `pose` to open any panel).
 
 ## Hover split, edge lights, offers
 

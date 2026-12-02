@@ -23,7 +23,6 @@ Gemini also writes code here, and once asked to leave `ai/` alone during a shell
 | `knowledge.py` | FTS5 search index over the user's files |
 | `cron_jobs.py` | routines as systemd user timers, daily run cap |
 | `autonomy.py` | allowlist of everyday changes that run without asking (argv rebuilt, no shell) |
-| `test_backend.py` | older test script, outside the `tests/` suite |
 
 ## Rules that must hold
 
@@ -64,7 +63,7 @@ Handler `tool_<name>` in `modex_ai.py`, an `_fn(...)` entry in `TOOLS_SCHEMA`, a
 tests with a fake client (`tests/test_ai_tools.py`). A new widget or event type also needs `PROTOCOL.md` and
 `shared/AiService.qml` (listings: `shared/AiSettings.qml`), drawn by **both** shells.
 
-Theme, bar style and preset ids are copied into `modex_ai.py`; tests compare some of these lists.
+Theme, bar style and preset ids are read from `shared/ids.json` (the canonical source of truth, not duplicated in `modex_ai.py`); tests verify parity with `modex-ctl` and the shells.
 
 State in `~/.local/state/modex/`: `ai-quota.json`, `ai-session.json` (5 min), `ai-history.json` (5 min, shared by local and cloud), `ai-pending/` (10 min, single
 use), `ai-timers.json`, `ai-todos.json`, `ai-calendar.json`, `ai-knowledge.db`, `ai-crons.json`, `ai-routine-runs.json`,

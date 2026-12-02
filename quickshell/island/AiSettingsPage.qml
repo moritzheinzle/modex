@@ -41,10 +41,17 @@ ColumnLayout {
             Line { id: rl; required property var modelData; title: modelData.name; sub: modelData.schedule + "  ·  " + modelData.prompt
                 Toggle { checked: rl.modelData.enabled; onToggled: v => AiSettings.toggleRoutine(rl.modelData.id) }
                 Small { text: "Delete"; onClicked: AiSettings.removeRoutine(rl.modelData.id) } } } }
-    Section { title: "Memory"; desc: AiSettings.noteCount + " notes, as Markdown files you can read and edit."
+    Section { title: "Live Feeds & Integrations"; desc: "Hourly-polled local APIs (Weather, Spotify, Verbundlinie Transit, News, Finance, Arch Pulse, Calendar, GitHub, Email)."
+        Repeater { model: AiSettings.feeds
+            Line { id: fdl; required property var modelData; title: modelData.name; sub: modelData.summary
+                Label { text: fdl.modelData.status === "ok" ? "Live" : (fdl.modelData.configured ? "Ready" : "Setup"); color: fdl.modelData.status === "ok" ? Theme.ok : Theme.muted; font.pixelSize: Theme.fsSmall } } }
+        Small { text: "Refresh all feeds"; onClicked: AiSettings.refreshFeeds() } }
+    Section { title: "Memory"; desc: AiSettings.noteCount + " notes in vault" + (AiSettings.memoryStatsLine !== "" ? "  ·  " + AiSettings.memoryStatsLine : "")
         SettingRow { label: "Keep a daily history"; desc: "Questions and answers in dated notes in the vault."; Toggle { checked: AiSettings.history; onToggled: v => AiSettings.setHistory(v) } }
         Repeater { model: AiSettings.notes
             Line { id: nl; required property var modelData; title: modelData.shown; sub: modelData.text
                 Small { text: "Forget"; onClicked: AiSettings.forget(nl.modelData.note) } } }
-        Small { text: "Open vault"; onClicked: AiSettings.openVault() } }
+        RowLayout { spacing: Theme.s2
+            Small { text: "Open vault"; onClicked: AiSettings.openVault() }
+            Small { text: "Consolidate profile"; onClicked: AiSettings.consolidateMemory() } } }
 }

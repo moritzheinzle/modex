@@ -68,6 +68,7 @@ Item {
         // test only
         function testNotify(summary: string, body: string): string { if (!root.test) return "test mode off"; Notifs.queue = Notifs.queue.concat([{ id: ++Notifs.seq, app: "Test", summary: summary, body: body, urgent: false, time: "10:30", actions: [{ id: "ok", text: "Open" }], secs: 5 }]); Bus.notification({}); return "queued=" + Notifs.queue.length; }
         function testEvent(json: string): string { if (!root.test) return "test mode off"; AiService.handle(json); return "widgets=" + AiService.widgets.length; }
+        function testWidget(kind: string): string { if (!root.test) return "test mode off"; const d = AiService.testSet(kind); if (!d) return "unknown kind"; AiService.testEvent({ type: "widget", kind: kind, data: d }); return "widgets=" + AiService.widgets.length; }
         function testClearWidgets(): string { if (!root.test) return "test mode off"; AiService.widgets = []; AiService.timers = []; return "cleared"; }
         function hoverEdge(edge: string): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); const e = Cfg.edgeNames.indexOf(edge); if (!f || e < 0) return "bad edge"; f.hotMove(e, f.length(e) / 2, 1, true); return "hover=" + edge; }
         function leaveEdge(): string { if (!root.test) return "test mode off"; const f = Cur.focusField(); if (f) for (let e = 0; e < 4; e++) f.hotLeave(e, true); return "left"; }

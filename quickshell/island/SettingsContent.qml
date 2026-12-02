@@ -5,6 +5,7 @@ import "../services"
 import "../components"
 import "../components/kit"
 import "../panels"
+import "../shared/ids.js" as Ids
 
 // Settings inside the centre island: category rail, search, grouped cards with plain descriptions,
 // a live preview in Looks, undo and per-section reset. Built from the same kit as the control center.
@@ -151,14 +152,14 @@ Item {
                 Section { title: "Activities"; desc: "Hover the centre island and it separates into one sub-island per activity."; visible: c.m("activities hover split media music timer focus charging files sub island")
                     SettingRow { label: "Separate on hover"; desc: "Clock, music, timers, focus, assistant, charging and the drop shelf, side by side."
                         Toggle { checked: Settings.splitOn; onToggled: v => Settings.set("splitOn", v) } }
-                    Repeater { model: [{ k: "music", n: "Music" }, { k: "timer", n: "Timers" }, { k: "focus", n: "Focus session" }, { k: "ai", n: "Assistant" }, { k: "charging", n: "Charging" }, { k: "files", n: "Drop shelf" }]
-                        SettingRow { required property var modelData; label: modelData.n; Toggle { checked: Settings.splitKinds.indexOf(modelData.k) >= 0; onToggled: v => Settings.setSplitKind(modelData.k, v) } } } }
+                    Repeater { model: Ids.DATA.splitKinds
+                        SettingRow { required property string modelData; label: Ids.DATA.splitLabels[modelData] || modelData; Toggle { checked: Settings.splitKinds.indexOf(modelData) >= 0; onToggled: v => Settings.setSplitKind(modelData, v) } } } }
                 Section { title: "Edge lights"; desc: "Optional light along the screen edge. It only shows what the island itself is not showing, and never takes clicks."; visible: c.m("edge lights gauge volume brightness battery timer assistant")
-                    Repeater { model: [{ k: "volume", n: "Volume" }, { k: "brightness", n: "Brightness" }, { k: "battery", n: "Battery" }, { k: "timer", n: "Running timer" }, { k: "ai", n: "Assistant at work" }]
-                        SettingRow { required property var modelData; label: modelData.n; Toggle { checked: Settings.gauges.indexOf(modelData.k) >= 0; onToggled: v => Settings.setGauge(modelData.k, v) } } } }
+                    Repeater { model: Ids.DATA.gauges
+                        SettingRow { required property string modelData; label: Ids.DATA.gaugeLabels[modelData] || modelData; Toggle { checked: Settings.gauges.indexOf(modelData) >= 0; onToggled: v => Settings.setGauge(modelData, v) } } } }
                 Section { title: "Suggestions"; desc: "A quiet offer with one tap actions. Worked out on this computer; nothing is sent unless you tap."; visible: c.m("suggestions offer clipboard link screenshot battery calendar download")
-                    Repeater { model: [{ k: "link", n: "Copied link" }, { k: "screenshot", n: "New screenshot" }, { k: "battery", n: "Low battery" }, { k: "calendar", n: "Event soon" }, { k: "download", n: "Finished download" }]
-                        SettingRow { required property var modelData; label: modelData.n; Toggle { checked: Settings.suggest.indexOf(modelData.k) >= 0; onToggled: v => Settings.setSuggest(modelData.k, v) } } } }
+                    Repeater { model: Ids.DATA.suggestKinds
+                        SettingRow { required property string modelData; label: Ids.DATA.suggestLabels[modelData] || modelData; Toggle { checked: Settings.suggest.indexOf(modelData) >= 0; onToggled: v => Settings.setSuggest(modelData, v) } } } }
                 Section { title: "Shown in the island"; desc: "Which events may pop into the island."; visible: c.m("events volume brightness microphone battery wi-fi bluetooth workspace theme focus notification")
                     Repeater { model: Settings.eventKeys
                         SettingRow { required property string modelData; label: Settings.eventNames[modelData]; Toggle { checked: Settings.events[modelData] !== false; onToggled: v => Settings.setEvent(modelData, v) } } }
