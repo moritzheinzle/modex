@@ -47,6 +47,15 @@ Item {
         function toggleSpotlight(): string { return Cur.toggleUser("ai", ""); }
         function toggleAssistant(prompt: string): string { return Cur.toggleUser("ai", prompt, prompt !== ""); }
         function openAssistant(prompt: string): string { return Cur.toggleUser("ai", prompt, prompt !== ""); }
+        function toggleAgent(): string {
+            if (Cur.userOpen && Cur.userKind === "ai" && AiService.agentMode) {
+                AiService.setAgentMode(false);
+                return Cur.toggleUser("ai", "");
+            }
+            AiService.setAgentMode(true);
+            if (!Cur.userOpen || Cur.userKind !== "ai") return Cur.toggleUser("ai", "");
+            return "agent=open";
+        }
         // voice: one press records, the next sends; selection and screen region open the assistant with chips
         function toggleVoice(): string { return "voice=" + AiInput.toggleVoice(); }
         function askSelection(): string { return "selection=" + AiInput.takeSelection(); }

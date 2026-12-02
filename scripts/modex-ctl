@@ -227,6 +227,7 @@ case "$CMD" in
     power)     ipc_call togglePower ;;
     themes)    ipc_call toggleThemes ;;
     settings)  ipc_call toggleSettings ;;
+    agent)     ipc_call toggleAgent ;;
     dismiss)   ipc_call dismiss ;;
     hub)       ipc_call toggleHub ;;
     connect)

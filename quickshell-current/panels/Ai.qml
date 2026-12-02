@@ -21,6 +21,7 @@ Item {
     property bool navigated: false
     readonly property int rowH: 36
     readonly property bool asking: AiInput.recording || AiInput.attach !== null || AiInput.notice !== ""
+    Shortcut { sequences: ["Ctrl+Shift+A"]; enabled: p.visible; onActivated: { AiService.toggleAgentMode(); if (AiService.agentMode) p.view = "answer"; } }
 
     component Card: Item {}
 
@@ -283,6 +284,18 @@ Item {
             onPressed: m => { fld.focusEntry(); m.accepted = false; }
         }
 
+        // toggle Agent UI vs Compact UI
+        Rectangle {
+            id: agentPill
+            visible: !p.asking && fld.text === ""
+            x: (shotPill.visible ? shotPill.x : (actionPill.visible ? actionPill.x : parent.width - 8)) - width - 6
+            anchors.verticalCenter: parent.verticalCenter
+            width: agPillTxt.width + 18; height: 26; radius: 9
+            color: AiService.agentMode ? Pal.accent : (agMa.containsMouse ? Pal.chipHover : Pal.chip)
+            CText { id: agPillTxt; anchors.centerIn: parent; boxH: 18; px: 12; bold: true; text: AiService.agentMode ? "Compact" : "Agent"; color: AiService.agentMode ? Pal.accentText : Pal.accent }
+            MouseArea { id: agMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { AiService.toggleAgentMode(); if (AiService.agentMode) p.view = "answer"; } }
+        }
+
         // pick a region of the screen to ask about
         Rectangle {
             id: shotPill
@@ -470,23 +483,70 @@ Item {
         AskCard { id: askCol; x: 14; y: 12; width: Math.max(40, parent.width - 28) }
     }
 
-    // Elevated answer card
+    // Elevated answer / Agent card
     Card {
         id: ansCard
-        visible: !p.asking && p.view === "answer"
+        visible: !p.asking && (p.view === "answer" || AiService.agentMode)
         x: 12
         width: Math.max(80, parent.width - 24)
         y: fld.y - 10 - height
-        height: ans.height + 24
+        height: ansCol.implicitHeight + 24
 
-        Answer {
-            id: ans
-            x: 12
-            y: 12
+        Column {
+            id: ansCol
+            x: 12; y: 12
             width: Math.max(40, parent.width - 24)
-            maxH: Math.max(80, (p.slot ? p.slot.depthMax : 560) - 130)
-            field: p.field
-            onNewChat: { AiService.newChat(); p.view = "search"; p.note = ""; fld.text = ""; fld.focusEntry(); }
+            spacing: 10
+
+            // Agent mode header & quick-action chips
+            Column {
+                visible: AiService.agentMode
+                width: parent.width; spacing: 8
+                Row {
+                    spacing: 8
+                    Rectangle { width: 7; height: 7; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: AiService.busy ? Pal.accent : Pal.ok }
+                    CText { text: "Agent" + (AiService.tier !== "" ? "  ·  " + (AiService.tier === "Balanced" ? "Deep" : AiService.tier) : ""); px: 13; bold: true; color: Pal.text }
+                    CText { visible: AiService.history.length > 0; text: (AiService.history.length + (AiService.prompt !== "" ? 1 : 0)) + " turns"; px: 12; color: Pal.muted }
+                }
+                Flow {
+                    width: parent.width; spacing: 6
+                    Repeater {
+                        model: [
+                            { label: "Briefing", prompt: "Give me a concise briefing from my weather, transit, calendar, news, and arch_pulse feeds" },
+                            { label: "Weather", prompt: "weather" },
+                            { label: "Transit", prompt: "check my transit departures feed" },
+                            { label: "Spotify", prompt: "spotify status" },
+                            { label: "News", prompt: "summarize my news feed" },
+                            { label: "Updates", prompt: "check my arch_pulse feed" }
+                        ]
+                        Rectangle {
+                            required property var modelData
+                            width: cChip.width + 16; height: 24; radius: 12
+                            color: cMa.containsMouse ? Pal.chipHover : Pal.chip
+                            CText { id: cChip; anchors.centerIn: parent; px: 11; text: parent.modelData.label; color: Pal.text }
+                            MouseArea { id: cMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: p.ask(parent.modelData.prompt) }
+                        }
+                    }
+                }
+                CText { visible: Feeds.glanceLine !== ""; text: Feeds.glanceLine; px: 11; color: Pal.muted; maxW: parent.width }
+                Repeater {
+                    model: AiService.history.slice(-4)
+                    Column {
+                        required property var modelData
+                        width: ansCol.width; spacing: 3
+                        CText { text: "› " + String(modelData.prompt || ""); px: 12; bold: true; color: Pal.accent; maxW: parent.width }
+                        CText { visible: text !== ""; text: String(modelData.response || modelData.error || ""); px: 12; color: Pal.muted; maxW: parent.width }
+                    }
+                }
+            }
+
+            Answer {
+                id: ans
+                width: parent.width
+                maxH: Math.max(80, (p.slot ? p.slot.depthMax : 560) - (AiService.agentMode ? 220 : 130))
+                field: p.field
+                onNewChat: { AiService.newChat(); if (!AiService.agentMode) p.view = "search"; p.note = ""; fld.text = ""; fld.focusEntry(); }
+            }
         }
     }
 }

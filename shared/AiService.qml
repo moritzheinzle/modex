@@ -16,6 +16,9 @@ Singleton {
     property string error: ""
     property string model: ""
     property string tier: ""            // "Local" | "Fast" | "Balanced"
+    property bool agentMode: false      // false = compact normal UI, true = expanded multi-turn Agent UI
+    function toggleAgentMode() { agentMode = !agentMode; }
+    function setAgentMode(on) { agentMode = on === true; }
     property var tools: []            // {icon,label}
     property string confirmCmd: ""
     property string confirmReason: ""

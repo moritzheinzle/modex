@@ -181,6 +181,11 @@ Item {
                 color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.sp(20); font.weight: Font.Medium; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                 textFormat: Text.PlainText; renderType: Text.NativeRendering }
             MouseArea { anchors.fill: parent; enabled: c.pairAmt > 0.5; cursorShape: Qt.IBeamCursor; onPressed: m => { field.focusEntry(); m.accepted = false; } }
+            Shortcut { sequences: ["Ctrl+Shift+A"]; enabled: c.visible && c.merged; onActivated: { AiService.setAgentMode(true); Island.userState = "ai"; } }
+            Btn { id: spotAgentBtn; visible: c.merged && !c.typing; anchors.right: shotBtn.visible ? shotBtn.left : parent.right; anchors.rightMargin: shotBtn.visible ? Theme.sp(6) : 0; y: Theme.sp(3)
+                width: spotAgLbl.implicitWidth + Theme.sp(18); height: Theme.sp(26); radius: height / 2
+                onClicked: { AiService.setAgentMode(true); Island.userState = "ai"; }
+                Text { id: spotAgLbl; anchors.centerIn: parent; text: "Agent"; color: Theme.accent; font.family: Theme.font; font.pixelSize: Theme.sp(11); font.weight: Font.DemiBold; textFormat: Text.PlainText } }
             ScreenButton { id: shotBtn; visible: c.merged && !c.typing && !AiService.busy; anchors.right: parent.right; y: Theme.sp(2) }
         }
         // the thread: the hairline under the question, plucked by typing, braided while thinking

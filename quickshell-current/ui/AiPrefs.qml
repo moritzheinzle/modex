@@ -26,6 +26,7 @@ Column {
 
     CText { visible: AiSettings.error !== ""; text: AiSettings.error; color: Pal.bad; px: 12; maxW: p.width }
     Part { title: "Actions"
+        Row1 { width: p.width; icon: "shield"; label: "Full PC control (no safeguards)"; sub: AiSettings.fullControl ? "on" : "off"; onClicked: AiSettings.setFullControl(!AiSettings.fullControl) }
         Row1 { width: p.width; icon: "bell"; label: "Ask before every change"; sub: AiSettings.askFirst ? "on" : "off"; onClicked: AiSettings.setAskFirst(!AiSettings.askFirst) } }
     Part { title: "Local model"
         Row1 { width: p.width; icon: "play"; label: "Use the local model"; sub: AiSettings.localOn ? "on" : "off"; onClicked: AiSettings.setLocal("enabled", !AiSettings.localOn) }

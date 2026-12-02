@@ -21,8 +21,10 @@ ColumnLayout {
         RowLayout { id: slot; spacing: Theme.s1 } }
 
     Label { visible: AiSettings.error !== ""; Layout.fillWidth: true; text: AiSettings.error; color: Theme.bad; wrapMode: Text.Wrap }
-    Section { title: "Actions"; desc: "After the assistant has read outside content it always asks before changing anything."
-        SettingRow { label: "Ask before every change"; desc: "Off: a fixed list of everyday actions runs at once."
+    Section { title: "Actions"; desc: "Control how freely the assistant runs shell commands and edits configs on your PC."
+        SettingRow { label: "Full PC control (no safeguards)"; desc: "On: runs any command and edits configs directly without confirmation prompts."
+            Toggle { checked: AiSettings.fullControl; onToggled: v => AiSettings.setFullControl(v) } }
+        SettingRow { label: "Ask before every change"; desc: "Off: everyday actions run at once."
             Toggle { checked: AiSettings.askFirst; onToggled: v => AiSettings.setAskFirst(v) } } }
     Section { title: "Local model"; desc: "Answers simple questions on this computer."
         SettingRow { label: "Use the local model"; Toggle { checked: AiSettings.localOn; onToggled: v => AiSettings.setLocal("enabled", v) } }

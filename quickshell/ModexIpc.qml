@@ -135,6 +135,19 @@ Item {
             return "assistant=" + (Island.toggleAi(s) ? "open" : "closed");
         }
         function openAssistant(prompt: string): string { return toggleAssistant(prompt); }
+        function toggleAgent(): string {
+            const s = root.scr();
+            Ui.closePanels();
+            if (Island.userState === "ai" && AiService.agentMode) {
+                AiService.setAgentMode(false);
+                Island.userState = "";
+                return "agent=closed";
+            }
+            AiService.setAgentMode(true);
+            Island.openAi(s, "", false);
+            Island.userState = "ai";
+            return "agent=open";
+        }
         // voice: one press records, the next sends; selection and screen region open the assistant with chips
         function toggleVoice(): string { return "voice=" + AiInput.toggleVoice(); }
         function askSelection(): string { return "selection=" + AiInput.takeSelection(); }

@@ -145,6 +145,17 @@ class RouterAndOllamaTest(unittest.TestCase):
         self.assertEqual(out.kind, "escalate")
         self.assertEqual(begun, [])
 
+    def test_full_autonomy_runs_shell_and_tainted_tools_directly(self):
+        ai.set_runtime("en", {"ai": {"autonomy": "full"}})
+        self.assertEqual(ai.autonomy_level({"ai": {"autonomy": "full"}}), "full")
+        self.assertTrue(ai.full_autonomy())
+        ai._RUN["tainted"] = True
+        res, halt = ai.execute_tool("run_shell_command", {"command": "echo full-ok", "reason": "test"})
+        self.assertFalse(halt)
+        self.assertTrue(res.get("ok"))
+        self.assertIn("full-ok", res.get("stdout", ""))
+        self.assertNotIn("_pending", res)
+
     def test_ollama_service_allows_two_loaded_models(self):
         unit = (ROOT / "config" / "systemd" / "modex-ollama.service").read_text(encoding="utf-8")
         self.assertIn("OLLAMA_MAX_LOADED_MODELS=2", unit)

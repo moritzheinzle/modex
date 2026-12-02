@@ -11,7 +11,8 @@ Singleton {
     id: root
     readonly property var raw: Host.aiRaw && typeof Host.aiRaw === "object" && !Array.isArray(Host.aiRaw) ? Host.aiRaw : ({})
     readonly property var local: raw.local && typeof raw.local === "object" ? raw.local : ({})
-    readonly property bool askFirst: raw.autonomy !== undefined && raw.autonomy !== "high"
+    readonly property bool askFirst: raw.autonomy !== undefined && raw.autonomy !== "high" && raw.autonomy !== "full"
+    readonly property bool fullControl: raw.autonomy === "full"
     readonly property bool localOn: local.enabled !== false
     readonly property string model: typeof local.model === "string" ? local.model : "gemma4:e4b"
     readonly property bool history: raw.history !== false
@@ -20,6 +21,7 @@ Singleton {
 
     function put(key, value) { const o = Object.assign({}, raw); o[key] = value; Host.setAi(o); }
     function setAskFirst(on) { put("autonomy", on ? "ask" : "high"); }
+    function setFullControl(on) { put("autonomy", on ? "full" : "high"); }
     function setHistory(on) { put("history", on); }
     function setLocal(key, value) { const l = Object.assign({}, local); l[key] = value; put("local", l); }
     function setModel(text) {
