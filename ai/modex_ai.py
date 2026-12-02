@@ -430,12 +430,14 @@ class Quota:
     resetSec: when a limit is hit, seconds until calls work again (midnight for the day limit);
     otherwise seconds until the oldest call in the minute window expires (0 if none used)."""
 
-    def __init__(self, path: Path, per_minute: int, per_day: int, clock: Callable[[], float] = time.time):
+    def __init__(self, path: Path, per_minute: int, per_day: int, clock: Callable[[], float] = time.time,
+                 unlimited: bool = False):
         self.path = Path(path)
         self.lock_path = self.path.with_suffix(".lock")
         self.per_minute = per_minute
         self.per_day = per_day
         self.clock = clock
+        self.unlimited = unlimited
 
     def _day(self, now: float) -> str:
         return datetime.fromtimestamp(now).strftime("%Y-%m-%d")
@@ -473,6 +475,8 @@ class Quota:
         return f
 
     def status(self) -> dict[str, int]:
+        if self.unlimited:
+            return {"minuteLeft": 9999, "dayLeft": 99999, "resetSec": 0}
         f = self._locked()
         try:
             now = self.clock()
@@ -482,6 +486,8 @@ class Quota:
 
     def reserve(self) -> dict[str, int]:
         """Count one call atomically, or raise QuotaExceeded without counting."""
+        if self.unlimited:
+            return {"minuteLeft": 9999, "dayLeft": 99999, "resetSec": 0}
         f = self._locked()
         try:
             now = self.clock()
@@ -2396,7 +2402,9 @@ def run_turn(
     lang = lang or i18n.detect_lang(words)
     set_runtime(lang, _RUN["cfg"])
     gui = use_tools and wants_gui(words)
-    eff_hops = max_hops if max_hops is not None else (MAX_GUI_HOPS if gui else MAX_HOPS)
+    cfg_hops = _ai_cfg(_RUN["cfg"]).get("maxHops")
+    base_hops = int(cfg_hops) if isinstance(cfg_hops, int) and not isinstance(cfg_hops, bool) and 1 <= cfg_hops <= 30 else (MAX_GUI_HOPS if gui else MAX_HOPS)
+    eff_hops = max_hops if max_hops is not None else base_hops
     gui = gui and not routine
     schemas, allowed = cloud_tools(gui, web_search_backend(_RUN["cfg"]) == "google", routine)
     system = system_text or build_system(lang, ctx, extra_ctx, facts, words, gui=gui)
@@ -2576,7 +2584,7 @@ def _main(argv: list[str], client_factory: Callable[[str], Any], quota: Quota | 
     set_runtime("en", cfg)
     if quota is None:
         pm, pd = load_limits(cfg)
-        quota = Quota(state_dir() / "ai-quota.json", pm, pd)
+        quota = Quota(state_dir() / "ai-quota.json", pm, pd, unlimited=(_ai_cfg(cfg).get("unlimitedQuota") is True))
     if argv == ["--quota"]:
         emit(quota_event(quota.status()))
         return 0
@@ -2698,8 +2706,19 @@ def _prompt_turn(prompt: str, fresh_session: bool, cfg: dict[str, Any], client_f
         clear_session()  # even if this turn fails, the next one must not resume the old chat
     key = load_api_key()
     escalated = False
-    # Long, reasoning and screen requests (tier Balanced) and /fast, /deep go straight to the cloud.
-    if local_match or (tier == "Fast" and not _CLOUD_PREFIX.match(prompt)):
+    # If defaultModel is "deep" (and not explicitly /fast), prefer gemini-4-hydrogen for cloud turns.
+    if _ai_cfg(cfg).get("defaultModel") == "deep" and not re.match(r"^\s*/fast\b", prompt, re.I):
+        model, tier = MODEL_BALANCED, "Balanced"
+    # Only try local Ollama when /local is forced, no cloud key exists, localMode is not strict "router",
+    # or the prompt matches a trivial local control/lookup.
+    strict_router = _ai_cfg(cfg).get("localMode") == "router"
+    decision = model_router.route_intent(
+        prompt,
+        local_available=local_ai.settings(cfg) is not None,
+        has_cloud_key=bool(key),
+        router_only=strict_router,
+    )
+    if local_match or (not _CLOUD_PREFIX.match(prompt) and (not key or decision.target == "local_router" or (tier == "Fast" and not strict_router))):
         handled, speed = try_local_model(cfg, clean, lang, forced=bool(local_match), has_key=bool(key))
         if handled:
             return 0
@@ -2725,13 +2744,21 @@ def _prompt_turn(prompt: str, fresh_session: bool, cfg: dict[str, Any], client_f
         if send_context_enabled(cfg)
         else None
     )
+    recalled_facts = list(memory_store.context(_vault(), clean) or [])
+    try:
+        for h in _memory_db().recall(clean, limit=5, embed_fn=_local_embed_fn()):
+            line = f"{h.name}: {h.text}"
+            if line not in recalled_facts:
+                recalled_facts.append(line)
+    except Exception:
+        pass
     new_id = run_turn(
         client, quota, model, clean, ctx,
         extra_ctx=extra_ctx,
         previous_interaction_id=prev_id,
         tainted=prev_id is not None and session_tainted(),
         lang=lang,
-        facts=memory_store.context(_vault(), clean),
+        facts=recalled_facts,
         history=load_history(),
     )
     if new_id:

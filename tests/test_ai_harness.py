@@ -156,6 +156,14 @@ class RouterAndOllamaTest(unittest.TestCase):
         self.assertIn("full-ok", res.get("stdout", ""))
         self.assertNotIn("_pending", res)
 
+    def test_unlimited_quota_never_raises(self):
+        with tempfile.TemporaryDirectory() as td:
+            q = ai.Quota(Path(td) / "q.json", 1, 1, unlimited=True)
+            for _ in range(25):
+                st = q.reserve()
+                self.assertGreater(st["minuteLeft"], 1000)
+                self.assertGreater(st["dayLeft"], 1000)
+
     def test_ollama_service_allows_two_loaded_models(self):
         unit = (ROOT / "config" / "systemd" / "modex-ollama.service").read_text(encoding="utf-8")
         self.assertIn("OLLAMA_MAX_LOADED_MODELS=2", unit)
