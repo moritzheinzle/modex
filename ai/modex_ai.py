@@ -2011,6 +2011,7 @@ def _confirm_tool(name: str, args: dict[str, Any]) -> tuple[dict[str, Any], bool
 _REASONING_KEYWORDS = (
     "analyze", "analyse", "analysiere", "debug", "refactor", "proof", "prove", "beweis", "derive", "herleit",
     "step by step", "schritt für schritt", "in depth", "ausführlich erklär",
+    "config", "niri", "opacity", "transparen", "systemd", "fix ", "broken", "reparier", "konfigur",
 )
 # Only real requests to read or control the screen. Words like mail, calendar, screenshot or lock screen are not:
 # the compose, calendar and screenshot tools are core tools that both models have.

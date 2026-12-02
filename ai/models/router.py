@@ -47,8 +47,9 @@ _REASONING_KEYWORDS = (
     "analyze", "analyse", "compare", "debug", "explain why", "refactor", "design",
     "architecture", "plan ", "write a script", "prove ", "derive ", "optimize",
     "step by step", "step-by-step", "review ", "tradeoff", "trade-off",
+    "config", "niri", "opacity", "transparen", "systemd", "fix ", "broken",
     "analysiere", "vergleiche", "warum funktioniert", "erkläre warum", "entwirf",
-    "schritt für schritt", "beweise", "optimiere",
+    "schritt für schritt", "beweise", "optimiere", "reparier", "konfigur",
 )
 
 _GUI_RE = re.compile(

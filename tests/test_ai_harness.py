@@ -119,7 +119,7 @@ class RouterAndOllamaTest(unittest.TestCase):
         d5 = router.route_intent("/local hello", local_available=True, has_cloud_key=True)
         self.assertEqual(d5.target, "local_forced")
         d6 = router.route_intent("change the opacity of every window", local_available=True, has_cloud_key=True)
-        self.assertEqual(d6.target, "gemini_fast")
+        self.assertEqual(d6.target, "gemini_deep")
 
     def test_local_refusal_never_reaches_user_and_escalates_to_gemini(self):
         import local_ai
